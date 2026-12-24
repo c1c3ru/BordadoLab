@@ -91,9 +91,10 @@ de terceiros. O núcleo .NET 8 independe da interface WinForms.
 
 Reproduzir QA independente (exemplo Bash):
 ```sh
-dotnet run --project Tests -c Release -- --synthetic-only --dst-fixture /tmp/bordado-fixture.dst
+qa_dir=$(mktemp -d)
+dotnet run --project Tests -c Release -- --synthetic-only --dst-fixture "$qa_dir/bordado-fixture.dst"
 python -m pip install pyembroidery==1.5.1
-python tools/verify_dst.py /tmp/bordado-fixture.dst
+python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 ```
 
 ## BL-009 — materiais escolhidos pelo operador
@@ -128,3 +129,14 @@ python tools/verify_dst.py /tmp/bordado-fixture.dst
 - Destino novo .dst para inspeção somente. Nenhuma escrita se a conversão
   falhar. A validação de códigos, sentido, fixação, cortes, agulhas e máquina
   está pendente na BL-006. Não inferir o canal pelos exemplos privados.
+
+## BL-024 — preservar fixtures de controle
+
+- Cada execução de QA com `--dst-fixture` exige dois destinos novos: o
+  caminho indicado e o mesmo caminho com sufixo `.adornos.dst`.
+- Criar ambos exclusivamente antes de escrever. Se qualquer abertura
+  ou gravação falhar, remover somente arquivos criados nessa tentativa;
+  preservar nomes preexistentes e sair com código não zero e aviso.
+- A operação pressupõe diretório de QA exclusivo do operador; não é
+  transação durável após queda de energia. Use novo diretório a cada execução.
+- Não altera os bytes de controle, as asserções ou a verificação independente.

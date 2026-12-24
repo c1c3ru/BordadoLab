@@ -64,5 +64,5 @@ de terceiros. O núcleo .NET 8 independe da interface WinForms.
   determinística por linha e coluna. Essa ordem é apenas uma sequência
   geométrica de simulação, não indica acionamento físico do dosador.
 - Regressões sintéticas: diagonal em escala pequena (RED reproduziu
-  1,793 µm de distância para raio de 2 µm), anéis sobrepostos, ilha
+  1,793 nm de distância para raio de 2 nm), anéis sobrepostos, ilha
   em buraco, folga global e sequência, região mais estreita que o diâmetro.

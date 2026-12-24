@@ -43,3 +43,13 @@ de terceiros. O núcleo .NET 8 independe da interface WinForms.
   dez contornos fechados, zero abertos e dimensões esperadas.
 - Seleção DXF/PLT na interface; exemplo sintético distribuível, desenhos
   reais ignorados pelo Git. CSV permanece exclusivamente simulação.
+
+## Governança de testes (#12)
+- Pré-edição local distingue arquivos novos de testes já presentes em HEAD.
+  Uma exceção exige motivo explícito de pelo menos dez caracteres e registro local.
+- O CI compara a base comum com o commit da contribuição, sem usar o merge
+  sintético como origem da justificativa. Edição, remoção e mudança de nome
+  de teste existente exigem trailer Git válido no último commit.
+- A verificação local roda testes de governança, suíte sintética, build e,
+  se ambas as amostras estiverem disponíveis, regressão privada. Falhas e
+  ausência de resultados válidos impedem declarar sucesso.

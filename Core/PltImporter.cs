@@ -26,7 +26,7 @@ public sealed partial class PltImporter : IDrawingImporter
         var contours = new List<Contour>();
         var path = new List<(int X,int Y)>();
         (int X,int Y) position = (0,0);
-        bool initialized=false, down=false, absolute=true;
+        bool initialized=false, down=false, absolute=true, penSelected=true;
         int total=0, count=0;
 
         void FinishPath()
@@ -90,10 +90,13 @@ public sealed partial class PltImporter : IDrawingImporter
                 case "PA":absolute=true;Move(data);break;
                 case "PR":absolute=false;Move(data);break;
                 case "PU":FinishPath();down=false;Move(data);break;
-                case "PD":down=true;Move(data);break;
+                case "PD":
+                    if(!penSelected)throw new FormatException("PD após SP0: selecione a caneta 1 (SP1) antes de desenhar.");
+                    down=true;Move(data);break;
                 case "SP":
-                    if(data=="0"){FinishPath();down=false;}
-                    else if(data!="1")throw new FormatException("Somente a caneta 1 é suportada nesta versão.");
+                    if(data=="0"){FinishPath();down=false;penSelected=false;}
+                    else if(data=="1")penSelected=true;
+                    else throw new FormatException("Somente a caneta 1 é suportada nesta versão.");
                     break;
                 // Visual metadata of the reference export does not affect path geometry.
                 case "VS":case "PW":

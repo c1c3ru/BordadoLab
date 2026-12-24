@@ -6,7 +6,7 @@
 O **BordadoLab** é um aplicativo experimental para Windows que transforma contornos DXF e PLT em uma prévia de bordado. Você pode comparar o preenchimento Tatami com uma distribuição de lantejoulas, ajustar medidas em milímetros e inspecionar as posições em CSV.
 
 > [!IMPORTANT]
-> A versão 0.2 em desenvolvimento exporta somente CSV para análise. O arquivo não contém comandos de costura ou do dosador. Não o envie à máquina. Leitura e exportação DST/DHE e compatibilidade com a Sun Special DAHAO A15 ainda dependem de implementação e validação.
+> A versão 0.2 em desenvolvimento exporta CSV para análise e DST convencional experimental apenas para Tatami (linha). Não carregue arquivos gerados na máquina antes de validação controlada. Não exporta comandos de lantejoula nem DHE. Compatibilidade com a Sun Special DAHAO A15 permanece não validada.
 
 [Especificação](SPEC.md) · [Roadmap](ROADMAP.md) · [Issues](https://github.com/c1c3ru/BordadoLab/issues) · [Guia de contribuição e QA](GOVERNED-AGENT.md)
 
@@ -31,6 +31,7 @@ O núcleo e os testes também podem ser executados no Linux. A interface usa Win
 2. Selecione **Tatami** e clique em **Gerar simulação**. Com distância de 0,4 mm entre linhas e comprimento máximo de 3 mm, a abertura central deve continuar vazia.
 3. Mude para **Lantejoulas**. Use 3 mm de diâmetro e 0,4 mm de folga para reproduzir a configuração inicial. Gere a simulação novamente e confira as bordas.
 4. Clique em **Salvar CSV de simulação…**. Cada trajeto Tatami tem um identificador próprio. Não conecte o fim de um trajeto ao início do próximo ao analisar o CSV.
+5. No modo Tatami com simulação válida, **Salvar DST experimental (linha)…** permite gravar um novo arquivo para inspeção em leitor independente. Não substitui um arquivo existente. Desabilitado no modo lantejoulas. Não usar na máquina sem validação controlada.
 
 Para usar um desenho próprio, clique em **Abrir DXF / PLT…** e confira as dimensões antes de preencher. Contornos fechados aparecem em azul. O tracejado vermelho com extremidades marcadas indica caminhos abertos, excluídos do cálculo. Corrija as junções no editor vetorial e exporte novamente se a área deveria estar fechada.
 
@@ -41,6 +42,7 @@ Para usar um desenho próprio, clique em **Abrir DXF / PLT…** e confira as dim
 | DXF | ASCII 2D em mm, com `$INSUNITS=4`. Suporta `LINE`, `CIRCLE`, `SPLINE` por pontos de controle e `LWPOLYLINE` reta. | Converta blocos, hachuras e arcos em geometria compatível. Polilinhas com largura ou segmentos curvos não são aceitas. |
 | PLT | Subconjunto HP-GL ASCII a 40 unidades/mm, com coordenadas absolutas ou relativas. | Use a caneta 1 e mantenha a escala original. Arcos e transformações de escala são recusados. |
 | CSV | Saída com tipo, trajeto, índice, X, Y e diâmetro quando aplicável. | Importar com vírgula como separador e ponto decimal. Coordenadas em mm. |
+| DST convencional | Exportação experimental de Tatami, com saltos entre trajetos. | 0,1 mm; sem lantejoulas, corte de linha, compensação, DHE ou garantia física. |
 
 O preenchimento usa a regra par-ímpar. Um anel dentro de outro produz uma abertura. Objetos sobrepostos podem deixar vazios inesperados. Curvas são aproximadas por segmentos. O Tatami é horizontal e não planeja arremates, cortes, compensação de tração ou sequência industrial. A simulação de lantejoulas calcula centros em malha hexagonal e respeita a borda da região aproximada.
 

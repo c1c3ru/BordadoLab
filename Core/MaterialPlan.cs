@@ -1,7 +1,7 @@
 namespace BordadoLab.Core;
 
 public sealed record MaterialOptions(bool Thread, bool Sequins, bool Beads,
-    double Spacing, double MaxLength, double SequinDiameter, double BeadDiameter, double Gap);
+    double Spacing, double MaxLength, double SequinDiameter, double BeadDiameter, double Gap, bool ReserveFixing = false);
 
 /// <summary>Simulação geométrica para toda a arte. Não determina acionamentos.</summary>
 public sealed class MaterialPlan
@@ -11,11 +11,14 @@ public sealed class MaterialPlan
     public SequinPlan? Beads { get; }
     public bool CanExportDst => Runs is { Count: > 0 } && Sequins == null && Beads == null;
 
-    private MaterialPlan(IReadOnlyList<TatamiRun>? runs, SequinPlan? sequins, SequinPlan? beads)
+    public bool CanExportDecorations { get; }
+
+    private MaterialPlan(IReadOnlyList<TatamiRun>? runs, SequinPlan? sequins, SequinPlan? beads, bool reserve = false)
     {
         Runs = runs;
         Sequins = sequins;
         Beads = beads;
+        CanExportDecorations = reserve && (sequins != null || beads != null);
     }
 
     public static MaterialPlan Create(Drawing drawing, MaterialOptions options)
@@ -42,15 +45,21 @@ public sealed class MaterialPlan
         double sequin = Diameter(options.Sequins, options.SequinDiameter);
         double bead = Diameter(options.Beads, options.BeadDiameter);
         // Uma única malha evita a sobreposição de peças de materiais diferentes.
-        var grid = FillPlanner.Sequins(drawing, Math.Max(sequin, bead), options.Gap);
+        double envelope = Math.Max(sequin, bead) + (options.ReserveFixing ? 0.4 : 0);
+        var grid = FillPlanner.Sequins(drawing, envelope, options.Gap);
         bool both = options.Sequins && options.Beads;
         if (grid.Centers.Count < (both ? 2 : 1))
             throw new InvalidOperationException("A malha não comporta os adornos escolhidos. Revise medidas e folga.");
-        if (!both) return options.Sequins ? new(runs, grid, null) : new(runs, null, grid);
+        if (!both)
+        {
+            var pieces = new SequinPlan(Math.Max(sequin, bead), grid.Centers);
+            return options.Sequins ? new(runs, pieces, null, options.ReserveFixing)
+                : new(runs, null, pieces, options.ReserveFixing);
+        }
 
         var sequins = new SequinPlan(sequin, grid.Centers.Where((_, i) => i % 2 == 0).ToArray());
         var beads = new SequinPlan(bead, grid.Centers.Where((_, i) => i % 2 != 0).ToArray());
-        return new(runs, sequins, beads);
+        return new(runs, sequins, beads, options.ReserveFixing);
     }
 
     public void WriteCsv(TextWriter writer) => SimulationCsv.WriteMaterials(writer, Runs, Sequins, Beads);

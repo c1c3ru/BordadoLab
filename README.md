@@ -6,7 +6,7 @@
 O **BordadoLab** é um aplicativo experimental para Windows que transforma contornos DXF e PLT em uma prévia de bordado. O operador pode combinar linha, lantejoulas e miçangas na arte importada, ajustar medidas em milímetros e conferir a simulação em CSV.
 
 > [!IMPORTANT]
-> A versão 0.2 em desenvolvimento exporta CSV para análise e DST convencional experimental apenas para Tatami (linha). Não carregue arquivos gerados na máquina antes de validação controlada. Não exporta comandos de lantejoulas, miçangas ou DHE. Compatibilidade com a Sun Special DAHAO A15 permanece não validada.
+> A versão 0.2 em desenvolvimento exporta CSV e dois perfis experimentais de DST para inspeção. Não carregue esses arquivos na máquina. A fixação e o mapeamento dos dosadores da Sun Special DAHAO A15 ainda não foram validados. Não há exportação DHE.
 
 [Especificação](SPEC.md) · [Roadmap](ROADMAP.md) · [Issues](https://github.com/c1c3ru/BordadoLab/issues) · [Guia de contribuição e QA](GOVERNED-AGENT.md)
 
@@ -30,9 +30,10 @@ O núcleo e os testes também podem ser executados no Linux. A interface usa Win
 1. Clique em **Abrir DXF / PLT…** e selecione seu desenho. Qualquer arte que respeite os formatos abaixo pode ser usada. O botão **Abrir exemplo** é opcional e carrega uma moldura sintética.
 2. Confira dimensões e contornos. Caminhos abertos aparecem tracejados e ficam fora do cálculo. Se necessário, feche os contornos no editor e importe novamente.
 3. Em **Materiais para toda a arte**, marque **Linha (Tatami)**, **Lantejoulas**, **Miçangas** ou uma combinação. Escolha os diâmetros e a folga conforme as peças reais. Cada arquivo novo começa sem seleção.
-4. Clique em **Gerar simulação**. As miçangas aparecem em violeta, as lantejoulas em verde e a linha em traços. Na combinação de adornos, as posições alternam na mesma malha, calculada com o maior diâmetro. Essa escolha pode deixar áreas estreitas sem peças. Se algum material ficar sem posições no desenho inteiro, o cálculo avisa e bloqueia a exportação.
+4. Para analisar um DST com adornos, marque **Reservar 0,2 mm por lado para DST** antes de clicar em **Gerar simulação**. A reserva pode reduzir a quantidade de peças. As miçangas aparecem em violeta, as lantejoulas em verde e a linha em traços. Na combinação de adornos, as posições alternam na mesma malha, calculada com o maior diâmetro. Essa escolha pode deixar áreas estreitas sem peças. Se algum material ficar sem posições no desenho inteiro, o cálculo avisa e bloqueia a exportação.
 5. Use **Salvar CSV de simulação…** para analisar as posições em um arquivo novo com extensão .csv. Os tipos são `tatami`, `lantejoula` e `micanga`. Os trajetos são independentes e a ordem do CSV não determina a sequência da bordadeira.
 6. **Salvar DST experimental (linha)…** só fica disponível para linha isolada. A escolha dos materiais é feita no computador. O painel da máquina, a fixação e os dosadores ainda precisam de validação.
+7. Para trabalhos com adornos, clique em **Salvar DST de adornos (teste)…**. Informe o código do dispositivo e o lado do primeiro ponto para cada material. Se desconhecer o mapeamento, cancele e mantenha o CSV. Abra a saída em **Visualizar DST (somente leitura)…** para inspeção. Consulte o [perfil experimental e os limites](docs/BL010_DST_ADORNOS.md).
 
 A seleção vale para todas as áreas preenchíveis. A ferramenta **Comparar DXF e PLT…** permite ajustar as medidas de Tatami e lantejoulas em uma janela separada, sem alterar a simulação atual.
 
@@ -43,6 +44,7 @@ A seleção vale para todas as áreas preenchíveis. A ferramenta **Comparar DXF
 | DXF | ASCII 2D em mm, com `$INSUNITS=4`. Suporta `LINE`, `CIRCLE`, `SPLINE` por pontos de controle e `LWPOLYLINE` reta. | Converta blocos, hachuras e arcos em geometria compatível. Polilinhas com largura ou segmentos curvos não são aceitas. |
 | PLT | Subconjunto HP-GL ASCII a 40 unidades/mm, com coordenadas absolutas ou relativas. | Use a caneta 1 e mantenha a escala original. Arcos e transformações de escala são recusados. |
 | CSV | Saída com tipo, trajeto, índice, X, Y e diâmetro quando aplicável. | Importar com vírgula como separador e ponto decimal. Coordenadas em mm. |
+| DST de adornos | Perfil experimental de 1 a 15 com mapeamento manual e base de linha opcional. | Apenas inspeção. A contagem de saltos especiais não representa o número de peças. |
 | DST convencional | Exportação experimental de Tatami, com saltos entre trajetos. | 0,1 mm; sem lantejoulas, miçangas, corte de linha, compensação, DHE ou garantia física. |
 
 O preenchimento usa a regra par-ímpar. Um anel dentro de outro produz uma abertura. Objetos sobrepostos podem deixar vazios inesperados. Curvas são aproximadas por segmentos. O Tatami é horizontal e não planeja arremates, cortes, compensação de tração ou sequência industrial. A simulação de lantejoulas calcula centros em malha hexagonal e respeita a borda da região aproximada.

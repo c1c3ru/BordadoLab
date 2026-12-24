@@ -25,6 +25,8 @@ internal sealed class MainForm : Form
     private readonly Button generate=new(){Text="Gerar simulação",AutoSize=true,Enabled=false};
     private readonly Button export=new(){Text="Salvar CSV de simulação…",AutoSize=true,Enabled=false};
     private readonly Button exportDst=new(){Text="Salvar DST experimental (linha)…",AutoSize=true,Enabled=false};
+    private readonly Button exportDecorations=new(){Text="Salvar DST de adornos (teste)…",AutoSize=true,Enabled=false};
+    private readonly CheckBox reserve=new(){Text="Reservar 0,2 mm por lado para DST",AutoSize=true};
     private readonly CheckBox thread=new(){Text="Linha (Tatami)",AutoSize=true};
     private readonly CheckBox sequin=new(){Text="Lantejoulas",AutoSize=true};
     private readonly CheckBox bead=new(){Text="Miçangas",AutoSize=true};
@@ -37,7 +39,7 @@ internal sealed class MainForm : Form
     private readonly Label fileName=new(){Text="Nenhum desenho carregado",AutoSize=true,Font=new Font("Segoe UI",11,FontStyle.Bold)};
     private readonly Label metrics=new(){Text="—",AutoSize=true};
     private readonly Label status=new(){Text="Abra um DXF ou PLT em milímetros para começar.",AutoSize=true,MaximumSize=new Size(350,0)};
-    private readonly Label warning=new(){Text="CSV é simulação. DST experimental apenas para linha: não carregar na máquina antes da validação. Sem DHE ou comandos de lantejoulas e miçangas.",AutoSize=true,MaximumSize=new Size(350,0),ForeColor=Color.DarkRed};
+    private readonly Label warning=new(){Text="CSV é simulação. Para DST de adornos, marque a reserva antes de simular. DST apenas para inspeção. Não carregar na máquina. Sem DHE.",AutoSize=true,MaximumSize=new Size(350,0),ForeColor=Color.DarkRed};
     private Drawing? drawing;
     private MaterialPlan? plan;
     private bool busy;
@@ -65,7 +67,9 @@ internal sealed class MainForm : Form
         sidebar.Controls.Add(Field("Diâmetro da lantejoula (mm)",diameter));
         sidebar.Controls.Add(Field("Diâmetro da miçanga (mm)",beadDiameter));
         sidebar.Controls.Add(Field("Folga entre peças (mm)",gap));
+        sidebar.Controls.Add(reserve);
         sidebar.Controls.Add(outlines);sidebar.Controls.Add(generate);sidebar.Controls.Add(export);sidebar.Controls.Add(exportDst);
+        sidebar.Controls.Add(exportDecorations);
         sidebar.Controls.Add(status);sidebar.Controls.Add(warning);
         root.Controls.Add(sidebar,0,0);
         var right=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=2,ColumnCount=1,Padding=new Padding(8,0,0,0)};
@@ -81,6 +85,7 @@ internal sealed class MainForm : Form
         foreach(var material in new[]{thread,sequin,bead})
             material.CheckedChanged+=(_,_)=>{RefreshFields();ClearPlan();};
         foreach(var input in new[]{spacing,stitch,diameter,beadDiameter,gap})input.ValueChanged+=(_,_)=>ClearPlan();
+        reserve.CheckedChanged+=(_,_)=>ClearPlan();
         outlines.CheckedChanged+=(_,_)=>{preview.ShowContours=outlines.Checked;preview.Invalidate();};
         open.Click+=async (_,_)=>{
             using var dialog=new OpenFileDialog{Filter="Desenhos DXF e PLT (*.dxf;*.plt)|*.dxf;*.plt|DXF (*.dxf)|*.dxf|PLT (*.plt)|*.plt",CheckFileExists=true};
@@ -92,6 +97,7 @@ internal sealed class MainForm : Form
         generate.Click+=async (_,_)=>await Generate();
         export.Click+=(_,_)=>Export();
         exportDst.Click+=(_,_)=>ExportDst();
+        exportDecorations.Click+=async (_,_)=>await ExportDecorations();
         RefreshFields();
     }
 
@@ -113,18 +119,19 @@ internal sealed class MainForm : Form
         spacing.Enabled=stitch.Enabled=ready&&thread.Checked;
         diameter.Enabled=ready&&sequin.Checked;
         beadDiameter.Enabled=ready&&bead.Checked;
-        gap.Enabled=ready&&(sequin.Checked||bead.Checked);
+        reserve.Enabled=gap.Enabled=ready&&(sequin.Checked||bead.Checked);
         generate.Enabled=ready&&(thread.Checked||sequin.Checked||bead.Checked);
     }
     private void SetBusy(bool value){
         busy=value;open.Enabled=!value;sample.Enabled=!value;compare.Enabled=!value;inspectDst.Enabled=!value;
         export.Enabled=!value&&plan!=null;
+        exportDecorations.Enabled=!value&&plan?.CanExportDecorations==true;
         exportDst.Enabled=!value&&plan?.CanExportDst==true;
         RefreshFields();
     }
     private void ClearPlan(){
         plan=null;preview.Runs=null;preview.Sequins=null;preview.Beads=null;
-        preview.Invalidate();export.Enabled=false;exportDst.Enabled=false;
+        preview.Invalidate();export.Enabled=false;exportDst.Enabled=false;exportDecorations.Enabled=false;
         if(drawing!=null)status.Text=generate.Enabled?"Gere uma nova simulação.":"Marque um ou mais materiais.";
     }
     private bool ConfirmComparisonSettings(out double s,out double l,out double d,out double g){
@@ -198,7 +205,7 @@ internal sealed class MainForm : Form
         using var reader=File.OpenText(path);return importer.Read(reader);
     }
     private async Task LoadDrawing(string path){
-        thread.Checked=sequin.Checked=bead.Checked=false;
+        thread.Checked=sequin.Checked=bead.Checked=reserve.Checked=false;
         ClearPlan();drawing=null;preview.Drawing=null;fileName.Text="Carregando…";metrics.Text="—";preview.Invalidate();
         SetBusy(true);
         try{
@@ -218,7 +225,7 @@ internal sealed class MainForm : Form
         ClearPlan();SetBusy(true);status.Text="Calculando…";
         try{
             var options=new MaterialOptions(thread.Checked,sequin.Checked,bead.Checked,
-                (double)spacing.Value,(double)stitch.Value,(double)diameter.Value,(double)beadDiameter.Value,(double)gap.Value);
+                (double)spacing.Value,(double)stitch.Value,(double)diameter.Value,(double)beadDiameter.Value,(double)gap.Value,reserve.Checked);
             var result=await Task.Run(()=>MaterialPlan.Create(d,options));
             plan=result;
             preview.Runs=result.Runs;preview.Sequins=result.Sequins;preview.Beads=result.Beads;
@@ -233,16 +240,33 @@ internal sealed class MainForm : Form
         }catch(Exception ex){ClearPlan();status.Text="Não foi possível gerar: "+ex.Message;}
         finally{SetBusy(false);}
     }
+    private async Task ExportDecorations(){
+        if(busy||plan is not {CanExportDecorations:true} current)return;
+        using var settings=new DecorationDialog(current);
+        if(settings.ShowDialog(this)!=DialogResult.OK)return;
+        var s=settings.Sequins;
+        var b=settings.Beads;
+        SetBusy(true);
+        try{
+            status.Text="Verificando DST de adornos…";
+            var data=await Task.Run(()=>DstExport.EncodeDecorations(current,s,b));
+            SaveDst(data,"adornos-teste.dst");
+        }catch(Exception ex){status.Text="Falha no DST de adornos: "+ex.Message;}
+        finally{SetBusy(false);}
+    }
     private void ExportDst(){
         if(busy||plan?.CanExportDst!=true||plan.Runs is not { } runs)return;
         if(MessageBox.Show(this,"DST experimental apenas para análise. Não use na máquina antes da validação controlada. Continuar?",
             "Exportar DST experimental",MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK)return;
+        try{SaveDst(DstExport.Encode(runs),"bordado-experimental.dst");}
+        catch(Exception ex){status.Text="Falha ao gerar DST: "+ex.Message;}
+    }
+    private void SaveDst(byte[] data,string suggestedName){
         string? temporary=null;
         try{
-            var data=DstExport.Encode(runs);
-            using var dialog=new SaveFileDialog{Filter="DST convencional experimental (*.dst)|*.dst",
-                DefaultExt="dst",AddExtension=true,FileName="bordado-experimental.dst",OverwritePrompt=false};
-            if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+            using var dialog=new SaveFileDialog{Filter="DST experimental (*.dst)|*.dst",
+                DefaultExt="dst",AddExtension=true,FileName=suggestedName,OverwritePrompt=false};
+            if(dialog.ShowDialog(this)!=DialogResult.OK){status.Text="Exportação cancelada.";return;}
             string path=Path.GetFullPath(dialog.FileName);
             if(!Path.GetExtension(path).Equals(".dst",StringComparison.OrdinalIgnoreCase)||File.Exists(path))
                 throw new IOException("Escolha um novo arquivo com extensão .dst; arquivos existentes são preservados.");

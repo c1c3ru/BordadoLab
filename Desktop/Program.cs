@@ -250,7 +250,7 @@ internal sealed class MainForm : Form
         try{
             status.Text="Verificando DST de adornos…";
             var data=await Task.Run(()=>DstExport.EncodeDecorations(current,s,b));
-            await ReviewAndSaveDst(data,"adornos-teste.dst");
+            await ReviewAndSaveDst(data,"adornos-experimental.dst");
         }catch(Exception ex){status.Text="Falha no DST de adornos: "+ex.Message;}
         finally{SetBusy(false);}
     }
@@ -274,12 +274,12 @@ internal sealed class MainForm : Form
         if(review.ShowDialog(this)!=DialogResult.OK){status.Text="Exportação cancelada.";return;}
         string? temporary=null;
         try{
-            using var dialog=new SaveFileDialog{Filter="DST experimental (*.dst)|*.dst",
-                DefaultExt="dst",AddExtension=true,FileName=suggestedName,OverwritePrompt=false};
+            using var dialog=new SaveFileDialog{Title="Salvar para inspeção (nome termina em -experimental.dst)",
+                Filter="DST experimental (*.dst)|*.dst",DefaultExt="dst",AddExtension=true,FileName=suggestedName,OverwritePrompt=false};
             if(dialog.ShowDialog(this)!=DialogResult.OK){status.Text="Exportação cancelada.";return;}
             string path=Path.GetFullPath(dialog.FileName);
-            if(!Path.GetExtension(path).Equals(".dst",StringComparison.OrdinalIgnoreCase)||File.Exists(path))
-                throw new IOException("Escolha um novo arquivo com extensão .dst; arquivos existentes são preservados.");
+            if(!HoopCheck.HasExperimentalName(path)||File.Exists(path))
+                throw new IOException("Escolha um novo nome terminado em -experimental.dst; arquivos existentes são preservados.");
             string candidate=Path.Combine(Path.GetDirectoryName(path)!,".bordadolab-"+Guid.NewGuid().ToString("N")+".tmp");
             using(var output=new FileStream(candidate,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
                 temporary=candidate;output.Write(data);output.Flush(true);

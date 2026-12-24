@@ -5,6 +5,8 @@ namespace BordadoLab.Desktop;
 internal sealed class HoopDialog : Form
 {
     private readonly HoopCheck check;
+    private readonly TextBox reference = new() { AccessibleName = "Referência do equipamento e bastidor",
+        Width = 420, MaxLength = 120, PlaceholderText = "Não informado" };
     private readonly TextBox width = Measure("Largura útil");
     private readonly TextBox height = Measure("Altura útil");
     private readonly TextBox x = Measure("Origem X");
@@ -41,10 +43,14 @@ internal sealed class HoopDialog : Form
         body.Controls.Add(Note($"Arte importada · {art.Width:F2} × {art.Height:F2} mm (inclui contornos abertos)"));
         body.Controls.Add(Note($"Percurso DST · {(doc.MaxX-doc.MinX)/10m:F1} × {(doc.MaxY-doc.MinY)/10m:F1} mm   " +
             $"X [{doc.MinX/10m:F1} a {doc.MaxX/10m:F1}]   Y [{doc.MinY/10m:F1} a {doc.MaxY/10m:F1}]"));
-        body.Controls.Add(Note($"Origem DST (0, 0) mm   |   Primeiro ponto {PointText(check.FirstStitch)}   |   " +
+        body.Controls.Add(Note($"Origem DST (0, 0) mm   |   Primeiro registro ({check.FirstRecord.Kind switch { DstEventKind.Jump => "salto", DstEventKind.Stitch => "costura", _ => "evento" }}) {PointText(check.FirstRecord)} mm"));
+        body.Controls.Add(Note($"Primeiro ponto de costura {PointText(check.FirstStitch)}   |   " +
             $"Final {PointText(doc.Events[^1])} mm"));
         body.Controls.Add(Note("Informe a área retangular útil em mm. Meça a posição da origem DST a partir do canto " +
             "inferior esquerdo da área, com X para a direita e Y para cima. As medidas não alteram a arte."));
+        body.Controls.Add(Note(reference.AccessibleName! + " (obrigatória com área informada)"));
+        body.Controls.Add(reference);
+        reference.TextChanged += (_, _) => UpdateCheck();
         var fields = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         foreach (var field in new[] { width, height, x, y })
         {
@@ -99,7 +105,8 @@ internal sealed class HoopDialog : Form
         status.ForeColor = Color.DarkRed;
         try
         {
-            var area = HoopArea.Parse(width.Text, height.Text, x.Text, y.Text);
+            var setup = HoopSetup.Parse(reference.Text, width.Text, height.Text, x.Text, y.Text);
+            var area = setup.Area;
             var result = check.Evaluate(area);
             preview.Display(area, result.FirstOutside);
             status.Text = result.State switch {
@@ -107,6 +114,7 @@ internal sealed class HoopDialog : Form
                 HoopState.Outside => Describe(result.FirstOutside!),
                 _ => "O percurso cabe nos limites informados. A compatibilidade da máquina não foi validada."
             };
+            if(setup.Reference.Length>0)status.Text += $" Referência informada: {setup.Reference}.";
             if (result.State == HoopState.Inside)
             {
                 status.ForeColor = Color.DarkSlateGray;

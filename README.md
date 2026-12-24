@@ -39,13 +39,13 @@ A seleção vale para todas as áreas preenchíveis. A ferramenta **Comparar DXF
 
 ### Conferir o bastidor antes de salvar o DST
 
-O aplicativo lê o arquivo gerado e separa as dimensões da arte dos limites do percurso. Confira a origem, o primeiro ponto de costura e a posição final. Uma arte pequena pode exigir um deslocamento grande até o primeiro ponto.
+O aplicativo lê o arquivo gerado e separa as dimensões da arte dos limites do percurso. Confira a origem, o primeiro registro (que pode ser salto), o primeiro ponto de costura e a posição final. Uma arte pequena pode exigir um deslocamento grande até o primeiro ponto.
 
-Informe a largura e a altura úteis do retângulo em milímetros. Para **Origem X** e **Origem Y**, meça a posição do zero do DST a partir do canto inferior esquerdo da área útil, com X para a direita e Y para cima. Use vírgula ou ponto e até duas casas decimais. A conferência não move nem redimensiona a arte.
+Informe a referência do equipamento e bastidor e a largura e a altura úteis do retângulo em milímetros. A referência não é um perfil validado. Para **Origem X** e **Origem Y**, meça a posição do zero do DST a partir do canto inferior esquerdo da área útil, com X para a direita e Y para cima. Use vírgula ou ponto e até duas casas decimais. A conferência não move nem redimensiona a arte.
 
 As bordas contam como parte da área. Se o percurso sair dela, a tela indica o primeiro registro fora dos limites, inclusive em saltos ou fixações. Veja o [exemplo sintético de uma fixação fora do bastidor](docs/BL014-bastidor.svg).
 
-Com medidas incompletas ou inválidas, a gravação fica bloqueada. Se não souber as medidas, deixe os quatro campos vazios. Área desconhecida ou excedida exige confirmação explícita para salvar uma cópia de inspeção. **Mesmo dentro dos limites, o DST continua experimental e não deve ser carregado na máquina.**
+Com medidas incompletas ou inválidas, a gravação fica bloqueada. Se não souber as medidas, deixe os quatro campos vazios. Área desconhecida ou excedida exige confirmação explícita para salvar uma cópia de inspeção. A referência é opcional quando a área é desconhecida; o nome final deve terminar em `-experimental.dst`. **Mesmo dentro dos limites, o DST continua experimental e não deve ser carregado na máquina.**
 
 ## Formatos e limites
 

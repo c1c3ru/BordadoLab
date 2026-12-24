@@ -45,6 +45,25 @@ public sealed class HoopArea
         MinX <= x && x <= MaxX && MinY <= y && y <= MaxY;
 }
 
+/// <summary>Referência declarada do equipamento/bastidor; não equivale a um perfil aprovado.</summary>
+public sealed class HoopSetup
+{
+    public HoopArea? Area { get; }
+    public string Reference { get; }
+
+    private HoopSetup(HoopArea? area,string reference)
+    {
+        Area=area;Reference=reference;
+    }
+
+    public static HoopSetup Parse(string reference,string width,string height,string x,string y)
+    {
+        var area=HoopArea.Parse(width,height,x,y);
+        if(area!=null&&string.IsNullOrWhiteSpace(reference))
+            throw new FormatException("Informe a referência do equipamento e bastidor.");
+        return new HoopSetup(area,reference.Trim());
+    }
+}
 public enum HoopState { Unknown, Inside, Outside }
 public sealed record HoopViolation(int Number, DstEventKind? Kind, decimal X, decimal Y);
 public sealed record HoopResult(HoopState State, HoopViolation? FirstOutside = null);
@@ -54,6 +73,10 @@ public sealed class HoopCheck
 {
     public DstDocument Document { get; }
     public DstEvent FirstStitch { get; }
+    public DstEvent FirstRecord => Document.Events[0];
+
+    public static bool HasExperimentalName(string path)=>
+        Path.GetFileName(path).EndsWith("-experimental.dst",StringComparison.OrdinalIgnoreCase);
 
     private HoopCheck(DstDocument document)
     {

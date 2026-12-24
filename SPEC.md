@@ -146,10 +146,12 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - Usar os mesmos bytes do DST que serão gravados. Reabrir com DstReader
   antes da escolha do destino em ambos os fluxos. Exibir dimensões dos
   contornos importados separadas dos extremos do percurso quantizado,
-  origem (0, 0), primeira posição de costura e posição final.
+  origem (0, 0), primeiro registro (inclusive salto), primeira posição de
+  costura e posição final.
 - A área útil é retangular. O operador informa largura, altura e posição
   da origem DST a partir do canto inferior esquerdo útil, em mm, com
-  X para a direita e Y para cima. A referência é só para conferência.
+  X para a direita e Y para cima. A referência textual do equipamento e
+  bastidor é obrigatória com área informada, sem constituir perfil aprovado.
   Não transformar o arquivo nem preencher valores automaticamente.
 - Incluir origem, saltos, pontos de fixação e eventos especiais. Comparar
   em decimal, com bordas inclusivas. Se fora, mostrar o primeiro registro
@@ -157,5 +159,6 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   evento tem índice 0. Não usar limites declarados para decidir.
 - Campos vazios indicam área desconhecida. Dados parciais ou inválidos
   impedem continuar. Permitir somente cópia de inspeção, exigindo ciência
-  explícita de limites desconhecidos ou excedidos. Nenhum resultado
+  explícita de limites desconhecidos ou excedidos. O arquivo novo deve
+  terminar em `-experimental.dst`. Nenhum resultado
   indica homologação do equipamento ou aprovação para produção.

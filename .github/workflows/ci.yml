@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -24,3 +24,13 @@ jobs:
           python tools/verify_dst.py "$env:RUNNER_TEMP/bordado-fixture.dst"
       - name: Build Windows desktop
         run: dotnet build Desktop -c Release
+      - name: Publish and check self-contained Windows x64 startup
+        shell: pwsh
+        run: |
+          $sdk = dotnet --version
+          if ($LASTEXITCODE -ne 0 -or $sdk -notmatch '^10\.0\.\d+$') { throw "Unexpected SDK $sdk" }
+          Write-Host "SDK $sdk"
+          $qa = Join-Path $env:RUNNER_TEMP ("BordadoLab-QA-" + [guid]::NewGuid())
+          dotnet publish Desktop -c Release -r win-x64 --self-contained true -o $qa
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./tools/verify_windows.ps1 -PackagePath $qa

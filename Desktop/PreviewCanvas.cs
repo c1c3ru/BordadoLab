@@ -5,13 +5,13 @@ namespace BordadoLab.Desktop;
 
 internal sealed class PreviewCanvas : Control
 {
-    public Drawing? Drawing {get;set;}
-    public IReadOnlyList<TatamiRun>? Runs {get;set;}
-    public SequinPlan? Sequins {get;set;}
-    public SequinPlan? Beads {get;set;}
-    public bool ShowContours {get;set;}=true;
-    public DrawingBounds? SharedBounds {get;set;}
-    public double? SharedScale {get;set;}
+    internal Drawing? Drawing {get;set;}
+    internal IReadOnlyList<TatamiRun>? Runs {get;set;}
+    internal SequinPlan? Sequins {get;set;}
+    internal SequinPlan? Beads {get;set;}
+    internal bool ShowContours {get;set;}=true;
+    internal DrawingBounds? SharedBounds {get;set;}
+    internal double? SharedScale {get;set;}
     public PreviewCanvas(){
         DoubleBuffered=true;ResizeRedraw=true;BackColor=Color.White;
     }

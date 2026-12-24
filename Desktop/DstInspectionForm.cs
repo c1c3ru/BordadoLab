@@ -53,8 +53,8 @@ internal sealed class DstInspectionForm : Form
 internal sealed class DstPreviewCanvas : Control
 {
     private readonly DstDocument document;
-    public bool ShowJumps {get;set;}
-    public bool ShowSpecial {get;set;}=true;
+    internal bool ShowJumps {get;set;}
+    internal bool ShowSpecial {get;set;}=true;
     public DstPreviewCanvas(DstDocument document){
         this.document=document;DoubleBuffered=true;ResizeRedraw=true;BackColor=Color.White;
     }

@@ -1,0 +1,34 @@
+# SDD — BordadoLab 0.1 experimental
+
+Objetivo: importar DXF vetorial em milímetros, identificar anéis fechados e
+simular preenchimento com linha (Tatami) e lantejoulas. Sem dependências NuGet
+de terceiros. O núcleo .NET 8 independe da interface WinForms.
+
+## Contratos e critérios
+- I1: DXF ASCII, apenas ENTITIES, SPLINE planar (control points/knots/weights),
+  LWPOLYLINE reta, LINE e CIRCLE. Importação parcial é bloqueada se houver
+  entidades não suportadas; a mensagem identifica o motivo. Unidade diferente
+  de mm não é assumida. Sem INSERT, HATCH, ARCs, bulge, DXF binário ou 3D.
+- I2: splines avaliadas por de Boor racional, com amostragem por intervalo
+  não nulo de nó; aproximação poligonal de resolução fixa, não precisão CAD garantida.
+- G1: somente contornos explicitamente fechados e com área não nula entram no
+  preenchimento. Sem fechar automaticamente caminhos abertos, mesmo quase
+  coincidentes. Contorno marcado como fechado mas com lacuna >0,05 mm é rejeitado
+  para SPLINE. As polilinhas fechadas incluem seu segmento final por definição.
+- G2: regra par-ímpar sobre todos os anéis (buracos e ilhas); cruzamentos e
+  sobreposições não têm semântica de união automática. Conferir visualmente.
+- F1: Tatami: segmentos horizontais em linhas espaçadas, alternância de direção,
+  pontos subdivididos por comprimento máximo; trajetos independentes, sem
+  ligação através de vazios. Não é um plano industrial otimizado.
+- F2: lantejoulas: centros em malha hexagonal com distância mínima diâmetro+folga
+  e círculo inteiro dentro da região aproximada; folga entre peças, não comando
+  de dosador.
+- S1: limites de tamanho, número de vértices, linhas, candidatos e pontos;
+  parâmetros positivos e finitos; falhar explicitamente se ultrapassados.
+- V1: visualizar contornos abertos/fechados e simular percurso ou círculos, com
+  zoom ajustado ao desenho, métricas e controles.
+- E1: somente CSV de simulação (mm) contendo pontos e identificadores de
+  trajetos separados; não é arquivo para máquina, nem DST nem DHE.
+- T1: suíte executável sem dependência de pacote de teste, regressão real FRUTAS,
+  formas sintéticas com buracos, contorno aberto, parâmetros inválidos, spline.
+- H1: funcionamento no Windows e na DAHAO A15 precisa de validação específica.

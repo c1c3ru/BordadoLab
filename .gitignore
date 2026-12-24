@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+publish/
+.vs/
+*.user
+
+# User/customer design files: keep them local, outside Git.
+samples/*
+!samples/README.md
+!samples/example.plt
+BUILD-RESULTS.txt
+TEST-RESULTS.txt

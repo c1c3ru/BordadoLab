@@ -1,0 +1,70 @@
+using System.Drawing.Drawing2D;
+using BordadoLab.Core;
+
+namespace BordadoLab.Desktop;
+
+internal sealed class PreviewCanvas : Control
+{
+    public Drawing? Drawing {get;set;}
+    public IReadOnlyList<TatamiRun>? Runs {get;set;}
+    public SequinPlan? Sequins {get;set;}
+    public bool ShowContours {get;set;}=true;
+    public PreviewCanvas(){
+        DoubleBuffered=true;ResizeRedraw=true;BackColor=Color.White;
+    }
+    protected override void OnPaint(PaintEventArgs e){
+        base.OnPaint(e);
+        var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
+        var d=Drawing;
+        if(d==null){
+            TextRenderer.DrawText(g,"Abra um DXF ou o exemplo FRUTAS",Font,ClientRectangle,Color.DimGray,
+                TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+            return;
+        }
+        var points=d.Contours.SelectMany(c=>c.Points).ToArray();
+        if(points.Length==0||Width<80||Height<80)return;
+        double minX=points.Min(p=>p.X),maxX=points.Max(p=>p.X);
+        double minY=points.Min(p=>p.Y),maxY=points.Max(p=>p.Y);
+        double width=Math.Max(0.001,maxX-minX),height=Math.Max(0.001,maxY-minY);
+        double scale=Math.Min((Width-64)/width,(Height-64)/height);
+        double ox=(Width-width*scale)/2,oy=(Height-height*scale)/2;
+        PointF Map(Pt p)=>new((float)(ox+(p.X-minX)*scale),(float)(oy+(maxY-p.Y)*scale));
+        using var stitchPen=new Pen(Color.FromArgb(0,124,115),1);
+        using var sequinPen=new Pen(Color.FromArgb(0,96,90),1);
+        using var sequinBrush=new SolidBrush(Color.FromArgb(105,35,181,157));
+        using var closedPen=new Pen(Color.FromArgb(45,91,151),1.5f);
+        using var openPen=new Pen(Color.Firebrick,1.7f){DashStyle=DashStyle.Dash};
+        if(Runs!=null){
+            foreach(var run in Runs){
+                var pts=run.Points.Select(Map).ToArray();
+                if(pts.Length>=2)g.DrawLines(stitchPen,pts);
+                if(scale>=3)foreach(var p in pts)g.FillEllipse(sequinBrush,p.X-1,p.Y-1,2,2);
+            }
+        }
+        if(Sequins!=null){
+            float dia=(float)(Sequins.Diameter*scale);
+            foreach(var center in Sequins.Centers){
+                var p=Map(center);var rect=new RectangleF(p.X-dia/2,p.Y-dia/2,dia,dia);
+                g.FillEllipse(sequinBrush,rect);g.DrawEllipse(sequinPen,rect);
+            }
+        }
+        foreach(var contour in d.Contours){
+            if(!ShowContours&&contour.Closed)continue;
+            var pts=contour.Points.Select(Map).ToArray();
+            if(pts.Length<2)continue;
+            if(contour.Closed&&pts.Length>=3)g.DrawPolygon(closedPen,pts);
+            else{
+                g.DrawLines(openPen,pts);
+                foreach(var p in new[]{pts[0],pts[^1]})g.FillEllipse(Brushes.Firebrick,p.X-3,p.Y-3,6,6);
+            }
+        }
+        double ruler=10;
+        if(ruler*scale>Width/3)ruler=1;
+        if(ruler*scale>Width/3)ruler=0.1;
+        float len=(float)(ruler*scale);
+        g.DrawLine(Pens.Gray,16,Height-18,16+len,Height-18);
+        g.DrawLine(Pens.Gray,16,Height-22,16,Height-14);
+        g.DrawLine(Pens.Gray,16+len,Height-22,16+len,Height-14);
+        g.DrawString($"{ruler:g} mm",Font,Brushes.DimGray,16,Height-38);
+    }
+}

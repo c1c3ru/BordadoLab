@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using BordadoLab.Core;
 
@@ -5,12 +6,19 @@ namespace BordadoLab.Desktop;
 
 internal sealed class PreviewCanvas : Control
 {
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public Drawing? Drawing {get;set;}
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public IReadOnlyList<TatamiRun>? Runs {get;set;}
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public SequinPlan? Sequins {get;set;}
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public SequinPlan? Beads {get;set;}
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool ShowContours {get;set;}=true;
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public DrawingBounds? SharedBounds {get;set;}
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public double? SharedScale {get;set;}
     public PreviewCanvas(){
         DoubleBuffered=true;ResizeRedraw=true;BackColor=Color.White;

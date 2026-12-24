@@ -2,7 +2,7 @@
 
 Objetivo: importar DXF vetorial em milímetros, identificar anéis fechados e
 simular preenchimento com linha (Tatami) e lantejoulas. Sem dependências NuGet
-de terceiros. O núcleo .NET 8 independe da interface WinForms.
+de terceiros. O núcleo .NET 10 independe da interface WinForms.
 
 ## Contratos e critérios
 - I1: DXF ASCII, apenas ENTITIES, SPLINE planar (control points/knots/weights),
@@ -141,24 +141,22 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   transação durável após queda de energia. Use novo diretório a cada execução.
 - Não altera os bytes de controle, as asserções ou a verificação independente.
 
-## BL-014 — conferência do bastidor na exportação DST
+## BL-023 — estrutura da importação DXF e PLT
 
-- Usar os mesmos bytes do DST que serão gravados. Reabrir com DstReader
-  antes da escolha do destino em ambos os fluxos. Exibir dimensões dos
-  contornos importados separadas dos extremos do percurso quantizado,
-  origem (0, 0), primeiro registro (inclusive salto), primeira posição de
-  costura e posição final.
-- A área útil é retangular. O operador informa largura, altura e posição
-  da origem DST a partir do canto inferior esquerdo útil, em mm, com
-  X para a direita e Y para cima. A referência textual do equipamento e
-  bastidor é obrigatória com área informada, sem constituir perfil aprovado.
-  Não transformar o arquivo nem preencher valores automaticamente.
-- Incluir origem, saltos, pontos de fixação e eventos especiais. Comparar
-  em decimal, com bordas inclusivas. Se fora, mostrar o primeiro registro
-  físico (a partir de 1), tipo e posição. Origem anterior ao primeiro
-  evento tem índice 0. Não usar limites declarados para decidir.
-- Campos vazios indicam área desconhecida. Dados parciais ou inválidos
-  impedem continuar. Permitir somente cópia de inspeção, exigindo ciência
-  explícita de limites desconhecidos ou excedidos. O arquivo novo deve
-  terminar em `-experimental.dst`. Nenhum resultado
-  indica homologação do equipamento ou aprovação para produção.
+- DXF: validar a estrutura inteira antes de construir contornos. Exigir
+  HEADER e ENTITIES únicos, seções conhecidas sem repetição/aninhamento,
+  ENDSEC por seção e EOF único no final físico, sem pares posteriores.
+  Comentários 999 antes de EOF não são geometria. HEADER começa por
+  variável, não admite entidades e contém exatamente uma declaração
+  de $INSUNITS com único grupo 70 = 4. Recusar declaração fora de HEADER.
+- CLASSES, TABLES, BLOCKS, OBJECTS, THUMBNAILIMAGE e ACDSDATA podem ser
+  encapsulamentos completos, mas não fornecem geometria ao planejador;
+  não interpretar o conteúdo interno nem aceitar INSERT/entidades não
+  suportadas em ENTITIES. Seção desconhecida é recusada explicitamente.
+- PLT: IN conserva seleção implícita da caneta 1 para arquivos legados.
+  SP0 termina o caminho e desativa a seleção; PU/PA/PR podem reposicionar
+  com caneta levantada, mas PD é recusado até SP1. SP1 não abaixa a caneta
+  nem une caminhos separados. Preservar escala original de 40 unidades/mm.
+- O original é somente leitura; a tela já invalida desenho/plano e
+  exportações antes da tentativa de abertura. Esse contrato estático foi
+  registrado em teste; a navegação e reabertura interativas pertencem a #34.

@@ -9,6 +9,8 @@ internal sealed class PreviewCanvas : Control
     public IReadOnlyList<TatamiRun>? Runs {get;set;}
     public SequinPlan? Sequins {get;set;}
     public bool ShowContours {get;set;}=true;
+    public DrawingBounds? SharedBounds {get;set;}
+    public double? SharedScale {get;set;}
     public PreviewCanvas(){
         DoubleBuffered=true;ResizeRedraw=true;BackColor=Color.White;
     }
@@ -23,10 +25,12 @@ internal sealed class PreviewCanvas : Control
         }
         var points=d.Contours.SelectMany(c=>c.Points).ToArray();
         if(points.Length==0||Width<80||Height<80)return;
-        double minX=points.Min(p=>p.X),maxX=points.Max(p=>p.X);
-        double minY=points.Min(p=>p.Y),maxY=points.Max(p=>p.Y);
+        var bounds=SharedBounds??new DrawingBounds(points.Min(p=>p.X),points.Min(p=>p.Y),points.Max(p=>p.X),points.Max(p=>p.Y));
+        double minX=bounds.MinX,maxX=bounds.MaxX;
+        double minY=bounds.MinY,maxY=bounds.MaxY;
         double width=Math.Max(0.001,maxX-minX),height=Math.Max(0.001,maxY-minY);
-        double scale=Math.Min((Width-64)/width,(Height-64)/height);
+        double scale=SharedScale??Math.Min((Width-64)/width,(Height-64)/height);
+        if(scale<=0)return;
         double ox=(Width-width*scale)/2,oy=(Height-height*scale)/2;
         PointF Map(Pt p)=>new((float)(ox+(p.X-minX)*scale),(float)(oy+(maxY-p.Y)*scale));
         using var stitchPen=new Pen(Color.FromArgb(0,124,115),1);

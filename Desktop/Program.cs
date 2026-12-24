@@ -20,6 +20,7 @@ internal sealed class MainForm : Form
     private readonly PreviewCanvas preview=new(){Dock=DockStyle.Fill};
     private readonly Button open=new(){Text="Abrir DXF / PLT…",AutoSize=true};
     private readonly Button sample=new(){Text="Abrir exemplo",AutoSize=true};
+    private readonly Button compare=new(){Text="Comparar DXF e PLT…",AutoSize=true};
     private readonly Button generate=new(){Text="Gerar simulação",AutoSize=true,Enabled=false};
     private readonly Button export=new(){Text="Salvar CSV de simulação…",AutoSize=true,Enabled=false};
     private readonly ComboBox mode=new(){DropDownStyle=ComboBoxStyle.DropDownList,Width=180};
@@ -51,7 +52,7 @@ internal sealed class MainForm : Form
         var sidebar=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(4,4,10,4)};
         var heading=new Label{Text="BordadoLab",Font=new Font("Segoe UI",22,FontStyle.Bold),AutoSize=true};
         sidebar.Controls.Add(heading);sidebar.Controls.Add(fileName);
-        sidebar.Controls.Add(Row(open,sample));sidebar.Controls.Add(metrics);
+        sidebar.Controls.Add(Row(open,sample));sidebar.Controls.Add(compare);sidebar.Controls.Add(metrics);
         sidebar.Controls.Add(new Label{Text="Modo de preenchimento",AutoSize=true,Margin=new Padding(3,14,3,3)});
         mode.Items.AddRange(new object[]{"Tatami — linha","Lantejoulas — malha hexagonal"}); mode.SelectedIndex=0;
         sidebar.Controls.Add(mode);
@@ -79,6 +80,7 @@ internal sealed class MainForm : Form
             if(dialog.ShowDialog(this)==DialogResult.OK)await LoadDrawing(dialog.FileName);
         };
         sample.Click+=async (_,_)=>await LoadDrawing(Path.Combine(AppContext.BaseDirectory,"samples","example.plt"));
+        compare.Click+=async (_,_)=>await CompareDrawings();
         generate.Click+=async (_,_)=>await Generate();
         export.Click+=(_,_)=>Export();
         RefreshFields();
@@ -100,7 +102,7 @@ internal sealed class MainForm : Form
         spacing.Enabled=!busy&&tatami;stitch.Enabled=!busy&&tatami;diameter.Enabled=!busy&&!tatami;gap.Enabled=!busy&&!tatami;
     }
     private void SetBusy(bool value){
-        busy=value; open.Enabled=!value;sample.Enabled=!value;mode.Enabled=!value;
+        busy=value; open.Enabled=!value;sample.Enabled=!value;compare.Enabled=!value;mode.Enabled=!value;
         generate.Enabled=!value&&drawing!=null;export.Enabled=!value&&(runs!=null||sequins!=null);
         RefreshFields();
     }
@@ -108,18 +110,40 @@ internal sealed class MainForm : Form
         runs=null;sequins=null;preview.Runs=null;preview.Sequins=null;preview.Invalidate();export.Enabled=false;
         if(drawing!=null)status.Text="Parâmetros prontos. Gere uma nova simulação.";
     }
+    private async Task CompareDrawings(){
+        if(busy)return;
+        using var dx=new OpenFileDialog{Title="Escolha o desenho DXF",Filter="DXF (*.dxf)|*.dxf",CheckFileExists=true};
+        if(dx.ShowDialog(this)!=DialogResult.OK)return;
+        using var pl=new OpenFileDialog{Title="Escolha o desenho PLT",Filter="PLT (*.plt)|*.plt",CheckFileExists=true};
+        if(pl.ShowDialog(this)!=DialogResult.OK)return;
+        string oldStatus=status.Text,dxfPath=dx.FileName,pltPath=pl.FileName;
+        double s=(double)spacing.Value,l=(double)stitch.Value,d=(double)diameter.Value,g=(double)gap.Value;
+        SetBusy(true);status.Text="Calculando comparação…";
+        try{
+            var result=await Task.Run(()=>{
+                if(!Path.GetExtension(dxfPath).Equals(".dxf",StringComparison.OrdinalIgnoreCase)||
+                   !Path.GetExtension(pltPath).Equals(".plt",StringComparison.OrdinalIgnoreCase))
+                    throw new FormatException("Escolha um DXF e um PLT.");
+                return DrawingComparison.Create(ReadDrawing(dxfPath),ReadDrawing(pltPath),s,l,d,g);
+            });
+            using var window=new ComparisonForm(result,dxfPath,pltPath,s,l,d,g);
+            status.Text=oldStatus;window.ShowDialog(this);
+        }catch(Exception ex){status.Text="Comparação recusada: "+ex.Message;}
+        finally{SetBusy(false);}
+    }
+    private Drawing ReadDrawing(string path){
+        if(new FileInfo(path).Length>32*1024*1024)throw new FormatException("Desenho maior que 32 MB.");
+        var importer=Path.GetExtension(path).ToLowerInvariant() switch {
+            ".dxf"=>dxfImporter, ".plt"=>pltImporter,
+            _=>throw new FormatException("Extensão não suportada.")
+        };
+        using var reader=File.OpenText(path);return importer.Read(reader);
+    }
     private async Task LoadDrawing(string path){
         ClearPlan();drawing=null;preview.Drawing=null;fileName.Text="Carregando…";metrics.Text="—";preview.Invalidate();
         SetBusy(true);
         try{
-            var d=await Task.Run(()=>{
-                if(new FileInfo(path).Length>32*1024*1024)throw new FormatException("Desenho maior que 32 MB.");
-                var importer=Path.GetExtension(path).ToLowerInvariant() switch {
-                    ".dxf"=>dxfImporter, ".plt"=>pltImporter,
-                    _=>throw new FormatException("Extensão não suportada.")
-                };
-                using var reader=File.OpenText(path);return importer.Read(reader);
-            });
+            var d=await Task.Run(()=>ReadDrawing(path));
             drawing=d;preview.Drawing=d;preview.Invalidate();
             fileName.Text=Path.GetFileName(path);
             var pts=d.Contours.SelectMany(c=>c.Points).ToArray();

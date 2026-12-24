@@ -95,3 +95,20 @@ dotnet run --project Tests -c Release -- --synthetic-only --dst-fixture /tmp/bor
 python -m pip install pyembroidery==1.5.1
 python tools/verify_dst.py /tmp/bordado-fixture.dst
 ```
+
+## BL-009 — materiais escolhidos pelo operador
+
+- Carregar qualquer arte do subconjunto DXF/PLT documentado, sem vincular
+  comportamento à amostra, nome, posição ou quantidade de contornos.
+  Cada importação começa sem materiais marcados e sem plano anterior.
+- A seleção vale para todas as regiões preenchíveis da arte. Linha (Tatami),
+  lantejoulas e miçangas são independentes. Parâmetros inativos não participam.
+- Os adornos usam o envelope circular do diâmetro informado. Quando combinados,
+  alternar os centros válidos da malha dimensionada pelo maior diâmetro.
+  A malha conservadora pode deixar espaços livres. Não simular perfuração,
+  alimentação, fixação ou ordem de costura. Recusar planos parciais.
+- CSV de análise com identificadores de trajeto distintos e tipos tatami,
+  lantejoula e micanga. Somente linha isolada habilita o DST experimental.
+  A comparação DXF/PLT permanece uma ferramenta separada de linha e lantejoulas.
+
+[Referência visual da malha mista para QA](docs/BL009-malha.svg) gerada por cálculo independente sobre a moldura sintética. Não é uma captura do Windows.

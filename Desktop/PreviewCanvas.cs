@@ -8,6 +8,7 @@ internal sealed class PreviewCanvas : Control
     public Drawing? Drawing {get;set;}
     public IReadOnlyList<TatamiRun>? Runs {get;set;}
     public SequinPlan? Sequins {get;set;}
+    public SequinPlan? Beads {get;set;}
     public bool ShowContours {get;set;}=true;
     public DrawingBounds? SharedBounds {get;set;}
     public double? SharedScale {get;set;}
@@ -50,6 +51,16 @@ internal sealed class PreviewCanvas : Control
             foreach(var center in Sequins.Centers){
                 var p=Map(center);var rect=new RectangleF(p.X-dia/2,p.Y-dia/2,dia,dia);
                 g.FillEllipse(sequinBrush,rect);g.DrawEllipse(sequinPen,rect);
+            }
+        }
+        if(Beads!=null){
+            float r=(float)(Beads.Diameter*scale/2);
+            using var beadBrush=new SolidBrush(Color.FromArgb(195,84,49,142));
+            foreach(var center in Beads.Centers){
+                var p=Map(center);
+                g.FillEllipse(beadBrush,p.X-r,p.Y-r,2*r,2*r);
+                g.DrawEllipse(Pens.Indigo,p.X-r,p.Y-r,2*r,2*r);
+                if(r>=2)g.DrawLine(Pens.White,p.X-r/2,p.Y,p.X+r/2,p.Y);
             }
         }
         foreach(var contour in d.Contours){

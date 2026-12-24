@@ -24,6 +24,7 @@ cases = cases.Concat(SequinGeometryTests.Cases).ToArray();
 cases = cases.Concat(DstExportTests.Cases).ToArray();
 cases = cases.Concat(ComparisonTests.Cases).ToArray();
 cases = cases.Concat(DstReaderTests.Cases).ToArray();
+cases = cases.Concat(MaterialTests.Cases).ToArray();
 if(args.Contains("--synthetic-only",StringComparer.Ordinal)){
     Console.WriteLine("Modo CI: regressões reais de clientes não executadas; rode sem a opção com as amostras locais.");
     cases=cases.Where(c=>!c.Name.StartsWith("FRUTAS:",StringComparison.Ordinal)).ToArray();

@@ -112,3 +112,19 @@ python tools/verify_dst.py /tmp/bordado-fixture.dst
   A comparação DXF/PLT permanece uma ferramenta separada de linha e lantejoulas.
 
 [Referência visual da malha mista para QA](docs/BL009-malha.svg) gerada por cálculo independente sobre a moldura sintética. Não é uma captura do Windows.
+
+## BL-010 — DST experimental de adornos
+
+- Apenas simulações com reserva explícita de 0,2 mm por lado ao redor do
+  maior adorno, para comportar fixação e arredondamento a 0,1 mm.
+  A malha continua alternando as posições quando ambos estão presentes.
+- O perfil exige código 1 a 15 e lado do primeiro ponto por material ativo,
+  sem predefinir os canais da máquina. Não aceitar códigos iguais entre tipos.
+- Preservar Tatami, se presente, antes dos adornos. Para cada posição, chegar
+  ao primeiro ponto por salto convencional, costurar a entrada, ativar modo
+  especial, emitir deslocamento ao centro e código conforme a tabela de
+  múltiplas lantejoulas, costurar até o lado oposto e sair do modo.
+  Fim único. Limites e convenção do cabeçalho seguem BL-004.
+- Destino novo .dst para inspeção somente. Nenhuma escrita se a conversão
+  falhar. A validação de códigos, sentido, fixação, cortes, agulhas e máquina
+  está pendente na BL-006. Não inferir o canal pelos exemplos privados.

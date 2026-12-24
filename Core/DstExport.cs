@@ -2,7 +2,10 @@ using System.Text;
 
 namespace BordadoLab.Core;
 
-/// <summary>DST convencional, experimental, somente planos de linha.</summary>
+public enum AnchorSide { North, South, East, West }
+public sealed record DecorationSetting(int Code, AnchorSide Side);
+
+/// <summary>Perfis experimentais separados para linha e adornos.</summary>
 public static class DstExport
 {
     private const int MaxCoordinate=99_999, MaxDelta=121, MaxRecords=500_000;
@@ -15,7 +18,33 @@ public static class DstExport
     public static byte[] Encode(IReadOnlyList<TatamiRun> runs)
     {
         ArgumentNullException.ThrowIfNull(runs);
-        if(runs.Count==0||runs.Count>MaxRecords)
+        if(runs.Count==0)throw new ArgumentException("Informe trajetos de linha.",nameof(runs));
+        return Serialize(runs, null, null, null);
+    }
+
+    public static byte[] EncodeDecorations(MaterialPlan plan, DecorationSetting? sequins, DecorationSetting? beads)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (!plan.CanExportDecorations)
+            throw new ArgumentException("Simule os adornos com reserva para fixação DST.");
+        static void Validate(SequinPlan? pieces, DecorationSetting? setting)
+        {
+            if ((pieces == null) != (setting == null))
+                throw new ArgumentException("Informe exatamente os materiais do plano.");
+            if (setting != null && (setting.Code is < 1 or > 15 || !Enum.IsDefined(setting.Side)))
+                throw new ArgumentException("Código ou lado de fixação inválido.");
+        }
+        Validate(plan.Sequins, sequins);
+        Validate(plan.Beads, beads);
+        if (sequins?.Code == beads?.Code)
+            throw new ArgumentException("Use códigos distintos para lantejoulas e miçangas.");
+        return Serialize(plan.Runs ?? Array.Empty<TatamiRun>(), plan, sequins, beads);
+    }
+
+    private static byte[] Serialize(IReadOnlyList<TatamiRun> runs, MaterialPlan? plan,
+        DecorationSetting? sequins, DecorationSetting? beads)
+    {
+        if(runs.Count>MaxRecords)
             throw new ArgumentException("Informe um plano de linha não vazio e dentro do limite.",nameof(runs));
         var body=new List<byte>();
         var current=new GridPoint(0,0);
@@ -36,6 +65,47 @@ public static class DstExport
             minY=Math.Min(minY,target.Y);maxY=Math.Max(maxY,target.Y);
         }
 
+        void Travel(GridPoint start)
+        {
+            var from=current;
+            int dx=start.X-from.X,dy=start.Y-from.Y;
+            int steps=(Math.Max(Math.Abs(dx),Math.Abs(dy))+MaxDelta-1)/MaxDelta;
+            for(int i=1;i<=steps;i++)
+                Move(new(from.X+(int)((long)dx*i/steps),from.Y+(int)((long)dy*i/steps)),true);
+        }
+
+        void Toggle()
+        {
+            if(body.Count/3>=MaxRecords-1)throw new InvalidOperationException("Limite de registros DST excedido.");
+            body.Add(0);body.Add(0);body.Add(0x43);
+        }
+
+        void Place(SequinPlan pieces, DecorationSetting setting, int index)
+        {
+            // Primeiro décimo estritamente além do raio. A reserva na malha
+            // cobre até 0,1 mm de avanço mais o erro de quantização do centro.
+            double offset = Math.Floor(pieces.Diameter * 5) + 1;
+            if (!double.IsFinite(offset) || offset < 1 || offset > MaxDelta)
+                throw new ArgumentException("Fixação excede o deslocamento DST.");
+            int distance = (int)offset;
+            var (dx,dy) = setting.Side switch {
+                AnchorSide.North => (0,distance), AnchorSide.South => (0,-distance),
+                AnchorSide.East => (distance,0), AnchorSide.West => (-distance,0),
+                _ => throw new ArgumentException("Lado de fixação inválido.")
+            };
+            var center = Quantize(pieces.Centers[index]);
+            if (Math.Abs(center.X)+Math.Abs(dx)>MaxCoordinate || Math.Abs(center.Y)+Math.Abs(dy)>MaxCoordinate)
+                throw new ArgumentException("Fixação fora dos limites DST.");
+            var start = new GridPoint(center.X+dx,center.Y+dy);
+            Travel(start);
+            Move(start,false);
+            Toggle();
+            Move(center,true);
+            for(int i=1;i<setting.Code;i++)Move(center,true);
+            Move(new(center.X-dx,center.Y-dy),false);
+            Toggle();
+        }
+
         foreach(var run in runs)
         {
             if(run?.Points==null||run.Points.Count<2||run.Points.Count>MaxRecords-inputPoints)
@@ -43,11 +113,7 @@ public static class DstExport
             inputPoints+=run.Points.Count;
             var start=Quantize(run.Points[0]);
             // Um salto aproxima a agulha do início; nunca costurar entre trajetos.
-            var from=current;
-            int dx=start.X-from.X,dy=start.Y-from.Y;
-            int steps=(Math.Max(Math.Abs(dx),Math.Abs(dy))+MaxDelta-1)/MaxDelta;
-            for(int i=1;i<=steps;i++)
-                Move(new(from.X+(int)((long)dx*i/steps),from.Y+(int)((long)dy*i/steps)),true);
+            Travel(start);
             // Um ponto de entrada na posição inicial, sem macro de repetição.
             Move(start,false);
             bool hasMovement=false;
@@ -59,8 +125,19 @@ public static class DstExport
             }
             if(!hasMovement)throw new ArgumentException("Trajeto sem deslocamento na resolução DST de 0,1 mm.");
         }
+        if (plan != null)
+        {
+            // Desfazer a divisão par/ímpar da malha mista, mantendo sua ordem.
+            int ns=plan.Sequins?.Centers.Count ?? 0, nb=plan.Beads?.Centers.Count ?? 0;
+            for(int i=0;i<Math.Max(ns,nb);i++)
+            {
+                if(i<ns)Place(plan.Sequins!,sequins!,i);
+                if(i<nb)Place(plan.Beads!,beads!,i);
+            }
+        }
+        string label=plan==null ? "BORDADOLAB      " : "TESTE-ADORNOS   ";
         string header=FormattableString.Invariant(
-            $"LA:BORDADOLAB      \rST:{body.Count/3,7}\rCO:  0\r+X:{maxX,5}\r-X:{-minX,5}\r+Y:{maxY,5}\r-Y:{-minY,5}\rAX:{Signed(current.X)}\rAY:{Signed(current.Y)}\rMX:+    0\rMY:+    0\rPD:******\r");
+            $"LA:{label}\rST:{body.Count/3,7}\rCO:  0\r+X:{maxX,5}\r-X:{-minX,5}\r+Y:{maxY,5}\r-Y:{-minY,5}\rAX:{Signed(current.X)}\rAY:{Signed(current.Y)}\rMX:+    0\rMY:+    0\rPD:******\r");
         var result=new byte[512+body.Count+3];
         Array.Fill(result,(byte)' ',0,512);
         int headerLength=Encoding.ASCII.GetBytes(header,result);

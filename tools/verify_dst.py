@@ -29,7 +29,27 @@ def verify(path: Path) -> None:
     print("DST independent read: 6 stitches, 4 jumps, 1 end; coordinates, bounds and header verified.")
 
 
+def verify_decorations(path: Path) -> None:
+    """Check synthetic DST events, not the physical interpretation of a device code."""
+    raw = path.read_bytes()
+    assert raw.startswith(b"LA:TESTE-ADORNOS") and raw.endswith(b"\x00\x00\xf3")
+    assert len(raw) == 512 + 14 * 3 and b"ST:     13\r" in raw[:512]
+    pattern = pe.read_dst(str(path), {"trim_at": 1_000_000, "clipping": False})
+    events = [(x, -y, c & pe.COMMAND_MASK) for x, y, c in pattern.stitches]
+    expected = [
+        (12, 23, pe.JUMP), (12, 23, pe.STITCH), (12, 23, pe.SEQUIN_MODE),
+        (12, 12, pe.SEQUIN_EJECT), (12, 1, pe.STITCH), (12, 1, pe.SEQUIN_MODE),
+        (31, 12, pe.JUMP), (31, 12, pe.STITCH), (31, 12, pe.SEQUIN_MODE),
+        (42, 12, pe.SEQUIN_EJECT), (42, 12, pe.SEQUIN_EJECT),
+        (53, 12, pe.STITCH), (53, 12, pe.SEQUIN_MODE), (53, 12, pe.END),
+    ]
+    assert events == expected, events
+    print("Decoration DST independent read: 14 events, 2 centers, 4 toggles, codes 1 and 2 verified.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("fixture", type=Path)
-    verify(parser.parse_args().fixture)
+    fixture = parser.parse_args().fixture
+    verify(fixture)
+    verify_decorations(Path(str(fixture) + ".adornos.dst"))

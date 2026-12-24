@@ -1,6 +1,6 @@
 # BL-013 · Migração para .NET 10 LTS
 
-Core e Tests usam `net10.0`. Desktop usa `net10.0-windows` e WinForms. O [global.json](../global.json) aceita versões estáveis do SDK 10.0 a partir de 10.0.100. O CI solicita 10.0.x. O estado dos componentes de prévia e do diálogo é interno ao Desktop e não integra a serialização do designer. Os avisos de compilação continuam tratados como erros.
+Core e Tests usam `net10.0`. Desktop usa `net10.0-windows` e WinForms. O [global.json](../global.json) aceita versões estáveis do SDK 10.0 a partir de 10.0.100. O CI solicita 10.0.x. As nove propriedades de estado das prévias são preenchidas em tempo de execução. O atributo DesignerSerializationVisibility.Hidden exclui apenas essas propriedades da serialização do designer (WFO1000). Os avisos de compilação continuam tratados como erros.
 
 ## Regressão de arquivos
 

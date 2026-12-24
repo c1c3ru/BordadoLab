@@ -12,8 +12,8 @@ internal sealed class DecorationDialog : Form
 
     private readonly Channel? sequins;
     private readonly Channel? beads;
-    internal DecorationSetting? Sequins => sequins?.Selected;
-    internal DecorationSetting? Beads => beads?.Selected;
+    public DecorationSetting? Sequins => sequins?.Selected;
+    public DecorationSetting? Beads => beads?.Selected;
 
     internal DecorationDialog(MaterialPlan plan)
     {

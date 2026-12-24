@@ -1,94 +1,84 @@
-# BordadoLab 0.2-dev — protótipo experimental
+# BordadoLab
 
-Digitalização geométrica de bordado a partir de DXF e PLT em milímetros, para
-investigação com a Sun Special / DAHAO A15, sem dependência do emCAD PRO.
+[![Testes e compilação no Windows](https://github.com/c1c3ru/BordadoLab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/c1c3ru/BordadoLab/actions/workflows/ci.yml)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE)
 
-## Usar no Windows
+O **BordadoLab** é um aplicativo experimental para Windows que transforma contornos DXF e PLT em uma prévia de bordado. Você pode comparar o preenchimento Tatami com uma distribuição de lantejoulas, ajustar medidas em milímetros e inspecionar as posições em CSV.
 
-1. Extraia **todo** o ZIP em uma pasta. Não execute dentro do ZIP.
-2. Abra a pasta `Windows-x64` e execute `BordadoLab.exe`.
-3. Clique em **Abrir exemplo** para carregar um PLT sintético, ou em **Abrir DXF / PLT…**.
-4. Escolha Tatami (linha) ou lantejoulas e ajuste os parâmetros em milímetros.
-5. Clique em **Gerar simulação**. Azul = fechado; vermelho tracejado = aberto
-   (não processado); verde = simulação.
-6. Opcionalmente, salve CSV para inspeção. O CSV não contém comandos de bordado.
+> [!IMPORTANT]
+> A versão 0.2 em desenvolvimento exporta somente CSV para análise. O arquivo não contém comandos de costura ou do dosador. Não o envie à máquina. Leitura e exportação DST/DHE e compatibilidade com a Sun Special DAHAO A15 ainda dependem de implementação e validação.
 
-A distribuição é autocontida (.NET 8 Windows x64), não exige instalação
-separada do runtime. Destinada a Windows 10/11 x64. Não testada em Windows
-7/8 ou ARM. Executável não assinado. A compilação cruzada foi feita em
-Linux; a interface não foi executada em um Windows real nesta entrega.
+[Especificação](SPEC.md) · [Roadmap](ROADMAP.md) · [Issues](https://github.com/c1c3ru/BordadoLab/issues) · [Guia de contribuição e QA](GOVERNED-AGENT.md)
 
-## Resultados do arquivo de exemplo
+## Executar a partir do código
 
-| Medida | Resultado observado em testes |
+Use Windows 10 ou 11 x64, Git, PowerShell e o SDK .NET 8 com suporte a aplicativos desktop. Na primeira execução, o SDK pode precisar baixar componentes de compilação. Os comandos abaixo funcionam com os arquivos públicos do repositório.
+
+```powershell
+git clone https://github.com/c1c3ru/BordadoLab.git
+cd BordadoLab
+dotnet --version
+dotnet run --project Tests -c Release -- --synthetic-only
+dotnet build Desktop -c Release
+dotnet run --project Desktop -c Release
+```
+
+O núcleo e os testes também podem ser executados no Linux. A interface usa Windows Forms e exige Windows para a execução interativa.
+
+## Conferir a primeira simulação
+
+1. Clique em **Abrir exemplo**. O [PLT sintético](samples/example.plt) forma uma moldura de 60 × 40 mm com abertura central de 30 × 20 mm. Confira se o painel indica dois contornos fechados e nenhum aberto.
+2. Selecione **Tatami** e clique em **Gerar simulação**. Com distância de 0,4 mm entre linhas e comprimento máximo de 3 mm, a abertura central deve continuar vazia.
+3. Mude para **Lantejoulas**. Use 3 mm de diâmetro e 0,4 mm de folga para reproduzir a configuração inicial. Gere a simulação novamente e confira as bordas.
+4. Clique em **Salvar CSV de simulação…**. Cada trajeto Tatami tem um identificador próprio. Não conecte o fim de um trajeto ao início do próximo ao analisar o CSV.
+
+Para usar um desenho próprio, clique em **Abrir DXF / PLT…** e confira as dimensões antes de preencher. Contornos fechados aparecem em azul. O tracejado vermelho com extremidades marcadas indica caminhos abertos, excluídos do cálculo. Corrija as junções no editor vetorial e exporte novamente se a área deveria estar fechada.
+
+## Formatos e limites
+
+| Formato | O que o aplicativo interpreta | O que conferir |
+| --- | --- | --- |
+| DXF | ASCII 2D em mm, com `$INSUNITS=4`. Suporta `LINE`, `CIRCLE`, `SPLINE` por pontos de controle e `LWPOLYLINE` reta. | Converta blocos, hachuras e arcos em geometria compatível. Polilinhas com largura ou segmentos curvos não são aceitas. |
+| PLT | Subconjunto HP-GL ASCII a 40 unidades/mm, com coordenadas absolutas ou relativas. | Use a caneta 1 e mantenha a escala original. Arcos e transformações de escala são recusados. |
+| CSV | Saída com tipo, trajeto, índice, X, Y e diâmetro quando aplicável. | Importar com vírgula como separador e ponto decimal. Coordenadas em mm. |
+
+O preenchimento usa a regra par-ímpar. Um anel dentro de outro produz uma abertura. Objetos sobrepostos podem deixar vazios inesperados. Curvas são aproximadas por segmentos. O Tatami é horizontal e não planeja arremates, cortes, compensação de tração ou sequência industrial. A simulação de lantejoulas calcula centros em malha hexagonal e respeita a borda da região aproximada.
+
+## Desenvolvimento e QA
+
+| Área | Responsabilidade |
 | --- | --- |
-| Dimensões aproximadas | 226,04 × 43,96 mm |
-| Contornos explicitamente fechados | 9 |
-| Contornos abertos, excluídos | 3 |
-| Tatami, linhas 0,4 mm; ponto máx. 3 mm | 615 trajetos / 3.670 posições |
-| Lantejoula Ø 3 mm; folga 0,4 mm | 221 centros |
-| Suíte automatizada de núcleo e CSV | 11/11 |
+| [Core](Core) | Contratos, importadores, geometria, preenchimentos e CSV, independentes do WinForms. |
+| [Desktop](Desktop) | Abertura de arquivos, parâmetros, prévia e mensagens de estado. |
+| [Tests](Tests) | Programa executável de testes com código de saída diferente de zero em caso de falha. |
+| [samples](samples) | Exemplo público e orientação para regressões locais com arquivos privados. |
 
-O arquivo real permanece local, sem publicação (SHA-256:
-`a79c60784de5decebf9474569629a9db1e82ebbded0f3a19a8dfe6d5f356fc37`).
-Na origem o anexo materializado estava nomeado FRUTAS(1).dxf.
-
-## Regressão PLT (BL-001)
-
-FRUTAS.plt: 10 fechados, 0 abertos, 226 × 43,925 mm.
-Lantejoulas de 3 mm, folga de 0,4 mm: 229 centros geométricos (não comandos).
-A suíte completa exige as duas amostras reais locais. Para CI sem dados
-privados: `dotnet run --project Tests -c Release -- --synthetic-only`.
-
-## Desenvolver
-
-Requisitos: SDK .NET 8. Projetos sem dependências de terceiros.
-Na raiz do repositório, em PowerShell:
+A suíte usa `dotnet run --project Tests`. Um resultado de `dotnet test` isolado não comprova a execução desses casos. A opção `--synthetic-only` exclui as duas regressões privadas. Para a suíte completa, coloque as amostras autorizadas indicadas em [samples/README.md](samples/README.md) na pasta local e execute o comando abaixo.
 
 ```powershell
 dotnet run --project Tests -c Release
-dotnet build Desktop -c Release
-dotnet run --project Desktop -c Release
+```
+
+Os scripts `test.ps1` e `build-windows.ps1` também exigem as duas amostras. Registre no PR qual suíte foi executada, quais casos ficaram pendentes e o resultado da compilação.
+
+## CI e entrega para Windows
+
+O [workflow de CI](.github/workflows/ci.yml) executa os testes sintéticos e compila o Desktop em `windows-latest` nos eventos de push e pull request. A execução do workflow pode ser consultada em [Actions](https://github.com/c1c3ru/BordadoLab/actions). Não há publicação automática de releases nesse fluxo.
+
+Para produzir uma pasta autocontida para Windows x64 após os testes, execute na raiz do projeto, usando uma pasta de saída nova ou vazia.
+
+```powershell
 dotnet publish Desktop -c Release -r win-x64 --self-contained true -o publish
 ```
 
-O núcleo e a suíte de testes também executam no Linux. A compilação cruzada
-para Windows requer os pacotes de referência/runtime (restore). O projeto
-Core não usa WinForms ou APIs de plataforma; IDrawingImporter permite
-substituir a entrada sem alterar a interface. Classes separadas cuidam de
-importação, modelo, cálculo, CSV e visualização. SPEC.md registra critérios
-de aceitação e decisões técnicas. Execute os testes com as amostras locais conforme samples/README.md.
+Mantenha `BordadoLab.exe`, suas dependências e `samples/example.plt` juntos. Antes de distribuir, valide o pacote em Windows conforme o [roteiro de QA](GOVERNED-AGENT.md#qa-da-interface-windows), verifique os arquivos incluídos e obtenha aprovação do mantenedor.
 
-## Limitações e cuidados
+## Segurança e contribuições
 
-- Não é um substituto industrial do Wilcom ou emCAD PRO.
-- DXF ASCII 2D em mm: suporta SPLINE com pontos de controle e nós,
-  LWPOLYLINE sem largura/bulge, LINE e CIRCLE. Entidades não suportadas
-  interrompem a importação; reexporte como curvas compatíveis.
-- Não interpreta cores, camadas como agrupamentos, HATCH, CDR ou SVG. PLT suporta apenas o subconjunto definido em SPEC.md; comandos de escala e arcos são rejeitados.
-- Contornos abertos não são unidos nem fechados automaticamente. No CorelDRAW,
-  revise as junções das curvas antes de reexportar.
-- Regra par-ímpar para buracos/ilhas sobre todos os anéis, não união booleana
-  de objetos sobrepostos; regiões autointersectantes não são corrigidas.
-- Splines e círculos são aproximados, sem tolerância CAD garantida para toda
-  geometria possível. Conferir a simulação antes de utilizar o desenho.
-- Tatami apenas horizontal; sem underlay, compensação de tração, pontos
-  de amarração, corte, salto, otimização de sequência ou controle de tensão.
-  As trajetórias são independentes. O número de posições não equivale à
-  contagem de pontos de uma máquina.
-- Lantejoulas são centros/diâmetros geométricos: não há comandos de aplicação,
-  controle de dosador, orientação, velocidade ou verificação mecânica.
-- Não exporta DST nem DHE. CSV é exclusivamente uma representação experimental
-  de simulação. Não renomeie, não importe na controladora e não utilize para
-  operação da máquina.
-- O teste na DAHAO A15 depende de especificação autorizada de formatos,
-  amostras válidas, limites físicos e validação com operador e equipamento.
+- Trate desenhos e CSVs como dados privados. Use um exemplo sintético ao abrir uma issue. O `.gitignore` cobre as amostras dentro de `samples/`, sem impedir inclusões forçadas ou cópias em outras pastas.
+- Evite compartilhar credenciais, caminhos pessoais e capturas com desenhos de clientes. Relate problemas sensíveis em canal privado ao mantenedor.
+- Antes de alterar código, leia [AGENTS.md](AGENTS.md) e o [padrão de governança](GOVERNED-AGENT.md). Trabalhe em branch isolada, vincule a issue, acrescente testes e solicite revisão independente.
 
-## Próximas versões
+## Licença
 
-1. Validação Windows e comparação visual com o Wilcom para as frutas.
-2. Editor de fechamento manual/revisão e agrupamento por cor, união de formas.
-3. Ângulo variável de Tatami, tesselação adaptativa, pausa/ajuste de simulação.
-4. Exportador DST com validador independente e testes em ambiente controlado.
-5. Estudar formato DHE e comandos de lantejoula com documentação e amostras
-   válidas da controladora; não assumir compatibilidade.
+O código é distribuído sob a [licença MIT](LICENSE). A autorização para usar ou compartilhar desenhos de terceiros deve ser verificada separadamente.

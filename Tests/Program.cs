@@ -31,6 +31,11 @@ foreach(var test in cases) {
     catch(Exception ex) { failures++; Console.WriteLine($"FAIL {test.Name}: {ex.Message}"); }
 }
 Console.WriteLine($"{cases.Length-failures}/{cases.Length} passaram");
+int fixtureIndex=Array.IndexOf(args,"--dst-fixture");
+if(failures==0 && fixtureIndex>=0){
+    if(fixtureIndex+1>=args.Length){Console.Error.WriteLine("Informe caminho da fixture DST sintética.");return 1;}
+    DstExportTests.WriteFixture(args[fixtureIndex+1]);
+}
 return failures == 0 ? 0 : 1;
 static void Check(bool condition, string msg) { if(!condition) throw new Exception(msg); }
 static void Throws<T>(Action act) where T:Exception {

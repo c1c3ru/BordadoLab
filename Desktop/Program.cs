@@ -22,6 +22,7 @@ internal sealed class MainForm : Form
     private readonly Button sample=new(){Text="Abrir exemplo",AutoSize=true};
     private readonly Button generate=new(){Text="Gerar simulação",AutoSize=true,Enabled=false};
     private readonly Button export=new(){Text="Salvar CSV de simulação…",AutoSize=true,Enabled=false};
+    private readonly Button exportDst=new(){Text="Salvar DST experimental (linha)…",AutoSize=true,Enabled=false};
     private readonly ComboBox mode=new(){DropDownStyle=ComboBoxStyle.DropDownList,Width=180};
     private readonly NumericUpDown spacing=Numeric(0.40m,0.05m,20m);
     private readonly NumericUpDown stitch=Numeric(3m,0.10m,20m);
@@ -31,7 +32,7 @@ internal sealed class MainForm : Form
     private readonly Label fileName=new(){Text="Nenhum desenho carregado",AutoSize=true,Font=new Font("Segoe UI",11,FontStyle.Bold)};
     private readonly Label metrics=new(){Text="—",AutoSize=true};
     private readonly Label status=new(){Text="Abra um DXF ou PLT em milímetros para começar.",AutoSize=true,MaximumSize=new Size(350,0)};
-    private readonly Label warning=new(){Text="Simulação experimental. CSV não é arquivo de bordado. DHE/DST e DAHAO A15 não validados.",AutoSize=true,MaximumSize=new Size(350,0),ForeColor=Color.DarkRed};
+    private readonly Label warning=new(){Text="CSV é simulação. DST experimental apenas para linha: não carregar na máquina antes da validação. DHE e lantejoulas não suportados no DST.",AutoSize=true,MaximumSize=new Size(350,0),ForeColor=Color.DarkRed};
     private Drawing? drawing;
     private IReadOnlyList<TatamiRun>? runs;
     private SequinPlan? sequins;
@@ -59,7 +60,7 @@ internal sealed class MainForm : Form
         sidebar.Controls.Add(Field("Comprimento máx. do ponto (mm)",stitch));
         sidebar.Controls.Add(Field("Diâmetro da lantejoula (mm)",diameter));
         sidebar.Controls.Add(Field("Folga entre peças (mm)",gap));
-        sidebar.Controls.Add(outlines);sidebar.Controls.Add(generate);sidebar.Controls.Add(export);
+        sidebar.Controls.Add(outlines);sidebar.Controls.Add(generate);sidebar.Controls.Add(export);sidebar.Controls.Add(exportDst);
         sidebar.Controls.Add(status);sidebar.Controls.Add(warning);
         root.Controls.Add(sidebar,0,0);
         var right=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=2,ColumnCount=1,Padding=new Padding(8,0,0,0)};
@@ -81,6 +82,7 @@ internal sealed class MainForm : Form
         sample.Click+=async (_,_)=>await LoadDrawing(Path.Combine(AppContext.BaseDirectory,"samples","example.plt"));
         generate.Click+=async (_,_)=>await Generate();
         export.Click+=(_,_)=>Export();
+        exportDst.Click+=(_,_)=>ExportDst();
         RefreshFields();
     }
 
@@ -102,10 +104,11 @@ internal sealed class MainForm : Form
     private void SetBusy(bool value){
         busy=value; open.Enabled=!value;sample.Enabled=!value;mode.Enabled=!value;
         generate.Enabled=!value&&drawing!=null;export.Enabled=!value&&(runs!=null||sequins!=null);
+        exportDst.Enabled=!value&&runs is {Count:>0};
         RefreshFields();
     }
     private void ClearPlan(){
-        runs=null;sequins=null;preview.Runs=null;preview.Sequins=null;preview.Invalidate();export.Enabled=false;
+        runs=null;sequins=null;preview.Runs=null;preview.Sequins=null;preview.Invalidate();export.Enabled=false;exportDst.Enabled=false;
         if(drawing!=null)status.Text="Parâmetros prontos. Gere uma nova simulação.";
     }
     private async Task LoadDrawing(string path){
@@ -146,6 +149,30 @@ internal sealed class MainForm : Form
             preview.Invalidate();
         }catch(Exception ex){ClearPlan();status.Text="Não foi possível gerar: "+ex.Message;}
         finally{SetBusy(false);}
+    }
+    private void ExportDst(){
+        if(busy||runs is not {Count:>0}||sequins!=null)return;
+        if(MessageBox.Show(this,"DST experimental apenas para análise. Não use na máquina antes da validação controlada. Continuar?",
+            "Exportar DST experimental",MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK)return;
+        string? temporary=null;
+        try{
+            var data=DstExport.Encode(runs);
+            using var dialog=new SaveFileDialog{Filter="DST convencional experimental (*.dst)|*.dst",
+                DefaultExt="dst",AddExtension=true,FileName="bordado-experimental.dst",OverwritePrompt=false};
+            if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+            string path=Path.GetFullPath(dialog.FileName);
+            if(!Path.GetExtension(path).Equals(".dst",StringComparison.OrdinalIgnoreCase)||File.Exists(path))
+                throw new IOException("Escolha um novo arquivo com extensão .dst; arquivos existentes são preservados.");
+            string candidate=Path.Combine(Path.GetDirectoryName(path)!,".bordadolab-"+Guid.NewGuid().ToString("N")+".tmp");
+            using(var output=new FileStream(candidate,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+                temporary=candidate;output.Write(data);output.Flush(true);
+            }
+            File.Move(temporary,path,overwrite:false);temporary=null;
+            status.Text="DST experimental salvo. Visualize em leitor independente; não use na máquina.";
+        }catch(Exception ex){status.Text="Falha ao salvar DST: "+ex.Message;}
+        finally{
+            if(temporary!=null)try{File.Delete(temporary);}catch(IOException){}catch(UnauthorizedAccessException){}
+        }
     }
     private void Export(){
         if(runs==null&&sequins==null)return;

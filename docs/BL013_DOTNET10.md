@@ -10,7 +10,7 @@ Qualquer divergência exige investigar pontos, modos, trajetos, precisão e form
 
 ## Windows e teste local
 
-O alvo de QA é Windows x64. O CI usa um agente Windows com SDK instalado e registra a versão observada. A compilação não certifica todas as edições do Windows. Windows de estação de trabalho em instalação limpa, sem SDK e desconectado da rede, requer evidência própria.
+O alvo de QA é Windows x64. Na [execução 51686918009](https://github.com/c1c3ru/BordadoLab/actions/runs/51686918009), o Windows Server 2025 x64 (build 26100) compilou com o SDK 10.0.405. O executável abriu e fechou com a CLR local, com os dois runtimes na versão 10.0.16. Os quatro hashes coincidiram com as referências do .NET 8. O CI usa um agente Windows com SDK instalado e registra a versão observada. A compilação não certifica todas as edições do Windows. Windows de estação de trabalho em instalação limpa, sem SDK e desconectado da rede, requer evidência própria.
 
 1. Em uma máquina de desenvolvimento, siga as instruções de [publicação em pasta nova](../README.md#ci-e-entrega-para-windows). Verifique a versão selecionada com `dotnet --version`. Mantenha toda a pasta do candidato.
 2. Para validar offline, copie a pasta e o script `tools/verify_windows.ps1` do mesmo commit para uma estação x64 limpa e desconectada, sem SDK nem runtime compartilhado. Use PowerShell de 64 bits e execute `.\verify_windows.ps1 -PackagePath .\app` onde `app` contém o executável. O script não instala nada, não chama o SDK e encerra somente a instância que abriu.

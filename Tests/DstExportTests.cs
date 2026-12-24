@@ -12,12 +12,9 @@ internal static class DstExportTests
         ("DST: recusa ponto longo e limite de coordenadas", Limits),
         ("DST: Tatami de exemplo produz arquivo determinístico", Sample)
     };
-    internal static void WriteFixture(string path)
-    {
-        File.WriteAllBytes(path, Encode(
-            Run(new Pt(-2,3),new Pt(1,3),new Pt(1,1)),
-            Run(new Pt(30,-12),new Pt(32,-12),new Pt(32,-10))));
-    }
+    internal static byte[] Fixture() => Encode(
+        Run(new Pt(-2,3),new Pt(1,3),new Pt(1,1)),
+        Run(new Pt(30,-12),new Pt(32,-12),new Pt(32,-10)));
     private static TatamiRun Run(params Pt[] points) => new(points);
     private static byte[] Encode(params TatamiRun[] runs) => DstExport.Encode(runs);
     private static void Check(bool ok, string message)

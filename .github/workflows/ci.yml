@@ -12,7 +12,15 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Run synthetic tests (private fixtures excluded explicitly)
-        run: dotnet run --project Tests -c Release -- --synthetic-only
+        run: dotnet run --project Tests -c Release -- --synthetic-only --dst-fixture "$env:RUNNER_TEMP/bordado-fixture.dst"
+      - name: Independently decode the synthetic DST
+        run: |
+          python -m pip install pyembroidery==1.5.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/verify_dst.py "$env:RUNNER_TEMP/bordado-fixture.dst"
       - name: Build Windows desktop
         run: dotnet build Desktop -c Release

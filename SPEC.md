@@ -53,3 +53,16 @@ de terceiros. O núcleo .NET 8 independe da interface WinForms.
 - A verificação local roda testes de governança, suíte sintética, build e,
   se ambas as amostras estiverem disponíveis, regressão privada. Falhas e
   ausência de resultados válidos impedem declarar sucesso.
+
+## BL-003 — verificação geométrica de lantejoulas
+- Manter regra par-ímpar de G2: sobreposição de dois anéis fica vazia;
+  uma ilha dentro de um buraco volta a ser preenchível. Sem união implícita.
+- O centro deve ficar a pelo menos um raio de todas as bordas (incluindo
+  diagonais), com tolerância numérica relativa ao raio ao quadrado, não
+  uma tolerância absoluta que possa anulá-lo em desenhos pequenos.
+- Conservar espaçamento centro a centro de diâmetro + folga e ordem
+  determinística por linha e coluna. Essa ordem é apenas uma sequência
+  geométrica de simulação, não indica acionamento físico do dosador.
+- Regressões sintéticas: diagonal em escala pequena (RED reproduziu
+  1,793 µm de distância para raio de 2 µm), anéis sobrepostos, ilha
+  em buraco, folga global e sequência, região mais estreita que o diâmetro.

@@ -30,13 +30,15 @@ public static class FillPlanner
         }
         public bool Clear(Pt p,double radius){
             double r2=radius*radius;
+            // Tolerância relativa: a margem não pode superar o próprio raio ao quadrado.
+            double minDistanceSquared=r2*(1-1e-12);
             foreach(var e in Edges){
                 if(p.X<Math.Min(e.A.X,e.B.X)-radius||p.X>Math.Max(e.A.X,e.B.X)+radius||
                    p.Y<Math.Min(e.A.Y,e.B.Y)-radius||p.Y>Math.Max(e.A.Y,e.B.Y)+radius)continue;
                 var v=e.B-e.A;var w=p-e.A;double len=v.X*v.X+v.Y*v.Y;
                 double t=len==0?0:Math.Clamp((w.X*v.X+w.Y*v.Y)/len,0,1);
                 var q=w-v*t;
-                if(q.X*q.X+q.Y*q.Y<r2-1e-10)return false;
+                if(q.X*q.X+q.Y*q.Y<minDistanceSquared)return false;
             }
             return true;
         }

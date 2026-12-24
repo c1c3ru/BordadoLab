@@ -9,15 +9,16 @@ internal static class Program
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new MainForm(new DxfImporter()));
+        Application.Run(new MainForm(new DxfImporter(), new PltImporter()));
     }
 }
 
 internal sealed class MainForm : Form
 {
-    private readonly IDrawingImporter importer;
+    private readonly IDrawingImporter dxfImporter;
+    private readonly IDrawingImporter pltImporter;
     private readonly PreviewCanvas preview=new(){Dock=DockStyle.Fill};
-    private readonly Button open=new(){Text="Abrir DXF…",AutoSize=true};
+    private readonly Button open=new(){Text="Abrir DXF / PLT…",AutoSize=true};
     private readonly Button sample=new(){Text="Abrir exemplo",AutoSize=true};
     private readonly Button generate=new(){Text="Gerar simulação",AutoSize=true,Enabled=false};
     private readonly Button export=new(){Text="Salvar CSV de simulação…",AutoSize=true,Enabled=false};
@@ -27,18 +28,19 @@ internal sealed class MainForm : Form
     private readonly NumericUpDown diameter=Numeric(3m,0.10m,30m);
     private readonly NumericUpDown gap=Numeric(0.40m,0m,20m);
     private readonly CheckBox outlines=new(){Text="Mostrar contornos",Checked=true,AutoSize=true};
-    private readonly Label fileName=new(){Text="Nenhum DXF carregado",AutoSize=true,Font=new Font("Segoe UI",11,FontStyle.Bold)};
+    private readonly Label fileName=new(){Text="Nenhum desenho carregado",AutoSize=true,Font=new Font("Segoe UI",11,FontStyle.Bold)};
     private readonly Label metrics=new(){Text="—",AutoSize=true};
-    private readonly Label status=new(){Text="Abra um DXF em milímetros para começar.",AutoSize=true,MaximumSize=new Size(350,0)};
+    private readonly Label status=new(){Text="Abra um DXF ou PLT em milímetros para começar.",AutoSize=true,MaximumSize=new Size(350,0)};
     private readonly Label warning=new(){Text="Simulação experimental. CSV não é arquivo de bordado. DHE/DST e DAHAO A15 não validados.",AutoSize=true,MaximumSize=new Size(350,0),ForeColor=Color.DarkRed};
     private Drawing? drawing;
     private IReadOnlyList<TatamiRun>? runs;
     private SequinPlan? sequins;
     private bool busy;
 
-    public MainForm(IDrawingImporter importer)
+    public MainForm(IDrawingImporter dxfImporter, IDrawingImporter pltImporter)
     {
-        this.importer=importer;
+        this.dxfImporter=dxfImporter;
+        this.pltImporter=pltImporter;
         Text="BordadoLab — Digitalização experimental";
         Font=new Font("Segoe UI",10);
         MinimumSize=new Size(850,660);Size=new Size(1200,800);
@@ -73,10 +75,10 @@ internal sealed class MainForm : Form
         foreach(var input in new[]{spacing,stitch,diameter,gap}) input.ValueChanged+=(_,_)=>ClearPlan();
         outlines.CheckedChanged+=(_,_)=>{preview.ShowContours=outlines.Checked;preview.Invalidate();};
         open.Click+=async (_,_)=>{
-            using var dialog=new OpenFileDialog{Filter="Desenho DXF (*.dxf)|*.dxf",CheckFileExists=true};
+            using var dialog=new OpenFileDialog{Filter="Desenhos DXF e PLT (*.dxf;*.plt)|*.dxf;*.plt|DXF (*.dxf)|*.dxf|PLT (*.plt)|*.plt",CheckFileExists=true};
             if(dialog.ShowDialog(this)==DialogResult.OK)await LoadDrawing(dialog.FileName);
         };
-        sample.Click+=async (_,_)=>await LoadDrawing(Path.Combine(AppContext.BaseDirectory,"samples","FRUTAS.dxf"));
+        sample.Click+=async (_,_)=>await LoadDrawing(Path.Combine(AppContext.BaseDirectory,"samples","example.plt"));
         generate.Click+=async (_,_)=>await Generate();
         export.Click+=(_,_)=>Export();
         RefreshFields();
@@ -111,7 +113,11 @@ internal sealed class MainForm : Form
         SetBusy(true);
         try{
             var d=await Task.Run(()=>{
-                if(new FileInfo(path).Length>32*1024*1024)throw new FormatException("DXF maior que 32 MB.");
+                if(new FileInfo(path).Length>32*1024*1024)throw new FormatException("Desenho maior que 32 MB.");
+                var importer=Path.GetExtension(path).ToLowerInvariant() switch {
+                    ".dxf"=>dxfImporter, ".plt"=>pltImporter,
+                    _=>throw new FormatException("Extensão não suportada.")
+                };
                 using var reader=File.OpenText(path);return importer.Read(reader);
             });
             drawing=d;preview.Drawing=d;preview.Invalidate();
@@ -119,8 +125,8 @@ internal sealed class MainForm : Form
             var pts=d.Contours.SelectMany(c=>c.Points).ToArray();
             double w=pts.Max(p=>p.X)-pts.Min(p=>p.X),h=pts.Max(p=>p.Y)-pts.Min(p=>p.Y);
             metrics.Text=$"{d.ClosedCount} fechados · {d.OpenCount} abertos\n{w:F1} × {h:F1} mm";
-            status.Text=d.OpenCount>0?"Contornos abertos serão excluídos do preenchimento.":"DXF carregado. Gere a simulação.";
-        }catch(Exception ex){fileName.Text="Nenhum DXF carregado";status.Text="Importação recusada: "+ex.Message;}
+            status.Text=d.OpenCount>0?"Contornos abertos serão excluídos do preenchimento.":"Desenho carregado. Gere a simulação.";
+        }catch(Exception ex){fileName.Text="Nenhum desenho carregado";status.Text="Importação recusada: "+ex.Message;}
         finally{SetBusy(false);}
     }
     private async Task Generate(){

@@ -12,7 +12,13 @@ var cases = new (string Name, Action Run)[] {
     ("Preenchimento não usa contorno aberto", OpenFill),
     ("Lantejoulas respeitam borda, buraco e distância", Sequins),
     ("Parâmetros inválidos e orçamento de geração", InvalidParameters),
-    ("CSV separa trajetos e mantém coordenadas em mm", Csv)
+    ("CSV separa trajetos e mantém coordenadas em mm", Csv),
+    ("FRUTAS: PLT 10 fechados, 0 abertos, escala mm", PltFruit),
+    ("PLT absoluto: unidades e encerramento", PltAbsolute),
+    ("PLT relativo: pontos e contornos independentes", PltRelative),
+    ("PLT não fecha lacuna nem preenche linhas abertas", PltOpen),
+    ("PLT rejeita mudança de escala, arco e comandos inválidos", PltInvalid),
+    ("PLT permite gerar Tatami e lantejoulas", PltFill)
 };
 if(args.Contains("--synthetic-only",StringComparer.Ordinal)){
     Console.WriteLine("Modo CI: regressões reais de clientes não executadas; rode sem a opção com as amostras locais.");
@@ -104,4 +110,41 @@ static void Csv(){
     SimulationCsv.Write(q,null,new SequinPlan(3,new Pt[]{new(2,2)}));
     Check(q.ToString().Contains("lantejoula,1,1,2.00000,2.00000,3.00000"),"diâmetro ausente");
     Throws<ArgumentException>(()=>SimulationCsv.Write(q,null,null));
+}
+
+static Drawing Plt(string data)=>new PltImporter().Read(new StringReader(data));
+static void PltFruit(){
+    using var reader=File.OpenText(Path.Combine(AppContext.BaseDirectory,"FRUTAS.plt"));
+    var d=new PltImporter().Read(reader);
+    Check(d.ClosedCount==10&&d.OpenCount==0,"esperado 10/0");
+    var p=d.Contours.SelectMany(c=>c.Points).ToArray();
+    Check(Math.Abs(p.Max(x=>x.X)-p.Min(x=>x.X)-226)<1e-8,"largura");
+    Check(Math.Abs(p.Max(x=>x.Y)-p.Min(x=>x.Y)-43.925)<1e-8,"altura");
+    Check(FillPlanner.Tatami(d,0.4,3).Count>100,"sem tatami");
+    var q=FillPlanner.Sequins(d,3,.4);
+    Check(q.Centers.Count>50,"sem lantejoulas");
+    Console.WriteLine($"  PLT: 226 x 43,925 mm; {q.Centers.Count} centros de lantejoula (3 mm/0,4 mm)");
+}
+static void PltAbsolute(){
+    var p=Plt("IN;SP1;PU-40,0;PD360,0,360 400,-40 400,-40 0;SP0;").Contours.Single();
+    Check(p.Closed&&p.Points.Count==4,"fechamento incorreto");
+    Check(p.Points[0]==new Pt(-1,0)&&p.Points[2]==new Pt(9,10),"conversão mm errada");
+}
+static void PltRelative(){
+    var d=Plt("IN;PA100,100;PD;PR40,0,0,40,-40,0,0,-40;PU80,80;PD40,0;PU;").Contours;
+    Check(d.Count==2&&d[0].Closed&&!d[1].Closed,"união indevida");
+    Check(d[1].Points[0]==new Pt(4.5,4.5)&&d[1].Points[1]==new Pt(5.5,4.5),"movimento relativo incorreto");
+}
+static void PltOpen(){
+    var d=Plt("IN;PU0,0;PD400,0,400,400,0,400,0,1;PU;");
+    Check(d.OpenCount==1&&FillPlanner.Sequins(d,2,0).Centers.Count==0,"fechamento implícito");
+}
+static void PltInvalid(){
+    foreach(var bad in new[]{"IN;SC0,100,0,100;","IN;AA20,20,90;","IN;PU1;","IN;PD1,NaN;","IN;PU0,0;PD4000001,0;","IN;PU0,0;PD1,2","IN;SP2;PU0,0;PD10,10;","IN;PU0,,0;PD10,10;","IN;PU0,0;PD10,10;IN;"})
+        Throws<FormatException>(()=>Plt(bad));
+}
+static void PltFill(){
+    var d=Plt("IN;PU0,0;PD400,0,400,400,0,400,0,0;PU;");
+    Check(FillPlanner.Tatami(d,1,2).Count==10,"dez linhas esperadas");
+    Check(FillPlanner.Sequins(d,2,.5).Centers.Count>0,"sem pontos");
 }

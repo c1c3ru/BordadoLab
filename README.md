@@ -1,13 +1,13 @@
-# BordadoLab 0.1 — protótipo experimental
+# BordadoLab 0.2-dev — protótipo experimental
 
-Digitalização geométrica de bordado a partir de DXF em milímetros, para
+Digitalização geométrica de bordado a partir de DXF e PLT em milímetros, para
 investigação com a Sun Special / DAHAO A15, sem dependência do emCAD PRO.
 
 ## Usar no Windows
 
 1. Extraia **todo** o ZIP em uma pasta. Não execute dentro do ZIP.
 2. Abra a pasta `Windows-x64` e execute `BordadoLab.exe`.
-3. Clique em **Abrir exemplo** para carregar FRUTAS.dxf, ou em **Abrir DXF…**.
+3. Clique em **Abrir exemplo** para carregar um PLT sintético, ou em **Abrir DXF / PLT…**.
 4. Escolha Tatami (linha) ou lantejoulas e ajuste os parâmetros em milímetros.
 5. Clique em **Gerar simulação**. Azul = fechado; vermelho tracejado = aberto
    (não processado); verde = simulação.
@@ -29,14 +29,21 @@ Linux; a interface não foi executada em um Windows real nesta entrega.
 | Lantejoula Ø 3 mm; folga 0,4 mm | 221 centros |
 | Suíte automatizada de núcleo e CSV | 11/11 |
 
-O arquivo original foi incluído sem modificação (SHA-256:
+O arquivo real permanece local, sem publicação (SHA-256:
 `a79c60784de5decebf9474569629a9db1e82ebbded0f3a19a8dfe6d5f356fc37`).
 Na origem o anexo materializado estava nomeado FRUTAS(1).dxf.
+
+## Regressão PLT (BL-001)
+
+FRUTAS.plt: 10 fechados, 0 abertos, 226 × 43,925 mm.
+Lantejoulas de 3 mm, folga de 0,4 mm: 229 centros geométricos (não comandos).
+A suíte completa exige as duas amostras reais locais. Para CI sem dados
+privados: `dotnet run --project Tests -c Release -- --synthetic-only`.
 
 ## Desenvolver
 
 Requisitos: SDK .NET 8. Projetos sem dependências de terceiros.
-Na pasta Source, em PowerShell:
+Na raiz do repositório, em PowerShell:
 
 ```powershell
 dotnet run --project Tests -c Release
@@ -50,7 +57,7 @@ para Windows requer os pacotes de referência/runtime (restore). O projeto
 Core não usa WinForms ou APIs de plataforma; IDrawingImporter permite
 substituir a entrada sem alterar a interface. Classes separadas cuidam de
 importação, modelo, cálculo, CSV e visualização. SPEC.md registra critérios
-de aceitação e decisões técnicas. TEST-RESULTS.txt contém os resultados reais.
+de aceitação e decisões técnicas. Execute os testes com as amostras locais conforme samples/README.md.
 
 ## Limitações e cuidados
 
@@ -58,7 +65,7 @@ de aceitação e decisões técnicas. TEST-RESULTS.txt contém os resultados rea
 - DXF ASCII 2D em mm: suporta SPLINE com pontos de controle e nós,
   LWPOLYLINE sem largura/bulge, LINE e CIRCLE. Entidades não suportadas
   interrompem a importação; reexporte como curvas compatíveis.
-- Não interpreta cores, camadas como agrupamentos, HATCH, CDR ou SVG.
+- Não interpreta cores, camadas como agrupamentos, HATCH, CDR ou SVG. PLT suporta apenas o subconjunto definido em SPEC.md; comandos de escala e arcos são rejeitados.
 - Contornos abertos não são unidos nem fechados automaticamente. No CorelDRAW,
   revise as junções das curvas antes de reexportar.
 - Regra par-ímpar para buracos/ilhas sobre todos os anéis, não união booleana

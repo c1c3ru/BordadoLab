@@ -32,3 +32,14 @@ de terceiros. O núcleo .NET 8 independe da interface WinForms.
 - T1: suíte executável sem dependência de pacote de teste, regressão real FRUTAS,
   formas sintéticas com buracos, contorno aberto, parâmetros inválidos, spline.
 - H1: funcionamento no Windows e na DAHAO A15 precisa de validação específica.
+
+## Incremento 0.2 — BL-001
+- PLT HP-GL ASCII, 40 unidades/mm sem transformação de escala/origem:
+  comandos IN, PU, PD, PA, PR, SP1/SP0 e metadados VS/PW/WU0/LT vazios.
+- Trajetos são separados ao levantar a caneta; fechamento somente quando
+  os extremos coincidem exatamente e há área não nula.
+- Outros comandos e coordenadas fora de +/-100.000 mm são rejeitados.
+- Importar o arquivo real FRUTAS.plt sem alterar seus bytes e encontrar
+  dez contornos fechados, zero abertos e dimensões esperadas.
+- Seleção DXF/PLT na interface; exemplo sintético distribuível, desenhos
+  reais ignorados pelo Git. CSV permanece exclusivamente simulação.

@@ -10,30 +10,26 @@ public sealed class DxfImporter : IDrawingImporter
 
     public Drawing Read(TextReader reader)
     {
+        ArgumentNullException.ThrowIfNull(reader);
         var pairs=new List<Pair>();
+        int pairCount=0;
         string? line;
         while((line=reader.ReadLine())!=null){
             if(!int.TryParse(line.Trim(),NumberStyles.Integer,CultureInfo.InvariantCulture,out int code))
                 throw new FormatException("DXF ASCII inválido: código de grupo.");
             string value=reader.ReadLine()??throw new FormatException("DXF truncado.");
-            if(pairs.Count>=MaxPairs || value.Length>100_000) throw new FormatException("DXF excede limite do protótipo.");
-            pairs.Add(new(code,value.Trim()));
+            if(++pairCount>MaxPairs || value.Length>100_000) throw new FormatException("DXF excede limite do protótipo.");
+            if(pairs.Count>0 && pairs[^1]==new Pair(0,"EOF"))
+                throw new FormatException("Dados após EOF. Exporte um único DXF completo.");
+            if(code!=999)pairs.Add(new(code,value.Trim())); // Comentários não são geometria.
         }
-        int unitIndex=pairs.FindIndex(p=>p.Code==9 && p.Value=="$INSUNITS");
-        if(unitIndex<0 || unitIndex+1>=pairs.Count || pairs[unitIndex+1]!=new Pair(70,"4"))
-            throw new FormatException("Exporte DXF em milímetros ($INSUNITS=4). Unidades não serão presumidas.");
-        int start=pairs.FindIndex(p=>p.Code==2 && p.Value=="ENTITIES");
-        if(start<1 || pairs[start-1]!=new Pair(0,"SECTION")) throw new FormatException("Seção ENTITIES ausente.");
+        var (start,end)=ValidateSections(pairs);
         var contours=new List<Contour>();
         int total=0;
-        for(int i=start+1;i<pairs.Count;){
-            if(pairs[i]==new Pair(0,"ENDSEC")){
-                if(contours.Count==0) throw new FormatException("Não há contornos.");
-                return new Drawing(contours);
-            }
+        for(int i=start;i<end;){
             if(pairs[i].Code!=0) throw new FormatException("Entidade malformada.");
             string kind=pairs[i++].Value; int begin=i;
-            while(i<pairs.Count && pairs[i].Code!=0) i++;
+            while(i<end && pairs[i].Code!=0) i++;
             var data=pairs.GetRange(begin,i-begin);
             ValidatePlane(data);
             Contour contour=kind switch {
@@ -47,7 +43,57 @@ public sealed class DxfImporter : IDrawingImporter
             if(total>MaxVertices) throw new FormatException("Quantidade de vértices excede limite.");
             contours.Add(contour);
         }
-        throw new FormatException("ENTITIES truncada.");
+        if(contours.Count==0) throw new FormatException("Não há contornos.");
+        return new Drawing(contours);
+    }
+
+    private static (int Start,int End) ValidateSections(List<Pair> pairs)
+    {
+        // Validar a moldura de TODO o documento antes de extrair qualquer arte.
+        // Somente ENTITIES fornece geometria; as demais seções conhecidas são metadados/definições.
+        var sections=new Dictionary<string,(int Start,int End)>(StringComparer.Ordinal);
+        bool eof=false;
+        for(int i=0;i<pairs.Count;){
+            if(pairs[i]==new Pair(0,"EOF")){
+                if(i!=pairs.Count-1)throw new FormatException("Dados após EOF. Exporte um único DXF completo.");
+                eof=true;break;
+            }
+            if(pairs[i]!=new Pair(0,"SECTION")||i+1>=pairs.Count||pairs[i+1].Code!=2)
+                throw new FormatException("Estrutura DXF inválida: esperava SECTION seguida do nome da seção ou EOF.");
+            string name=pairs[i+1].Value;
+            if(name is not ("HEADER" or "CLASSES" or "TABLES" or "BLOCKS" or "ENTITIES" or "OBJECTS" or "THUMBNAILIMAGE" or "ACDSDATA"))
+                throw new FormatException($"Seção DXF não suportada: {name}. Exporte novamente em DXF 2D.");
+            if(sections.ContainsKey(name))throw new FormatException($"Seção DXF repetida: {name}. Exporte um único desenho.");
+            int start=i+2;i=start;
+            while(i<pairs.Count&&pairs[i]!=new Pair(0,"ENDSEC")){
+                if(pairs[i]==new Pair(0,"SECTION")||pairs[i]==new Pair(0,"EOF"))
+                    throw new FormatException($"Seção {name} sem ENDSEC. Exporte novamente o desenho.");
+                if(name!="HEADER"&&pairs[i]==new Pair(9,"$INSUNITS"))
+                    throw new FormatException($"Unidades declaradas fora de HEADER ({name}). Exporte em milímetros.");
+                i++;
+            }
+            if(i==pairs.Count)throw new FormatException($"Seção {name} truncada: ENDSEC ausente.");
+            sections.Add(name,(start,i));i++;
+        }
+        if(!eof)throw new FormatException("DXF truncado: EOF ausente. Exporte novamente.");
+        if(!sections.TryGetValue("HEADER",out var header))
+            throw new FormatException("Seção HEADER ausente. Exporte DXF em milímetros ($INSUNITS=4).");
+        if(!sections.TryGetValue("ENTITIES",out var entities))
+            throw new FormatException("Seção ENTITIES ausente.");
+        if(header.Start==header.End||pairs[header.Start].Code!=9)
+            throw new FormatException("HEADER inválido: esperava uma variável de cabeçalho. Exporte novamente.");
+        int units=-1;
+        for(int i=header.Start;i<header.End;i++){
+            if(pairs[i].Code==0)
+                throw new FormatException("Entidade indevida dentro de HEADER. Exporte novamente o DXF.");
+            if(pairs[i]!=new Pair(9,"$INSUNITS"))continue;
+            if(units>=0)throw new FormatException("$INSUNITS repetido no HEADER. Exporte um DXF com unidade única.");
+            units=i;
+        }
+        if(units<0||units+1>=header.End||pairs[units+1]!=new Pair(70,"4")||
+           (units+2<header.End&&pairs[units+2].Code!=9))
+            throw new FormatException("Exporte DXF em milímetros ($INSUNITS=4). Unidades não serão presumidas.");
+        return entities;
     }
 
     private static double Number(string value){

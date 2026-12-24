@@ -140,3 +140,23 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - A operação pressupõe diretório de QA exclusivo do operador; não é
   transação durável após queda de energia. Use novo diretório a cada execução.
 - Não altera os bytes de controle, as asserções ou a verificação independente.
+
+## BL-023 — estrutura da importação DXF e PLT
+
+- DXF: validar a estrutura inteira antes de construir contornos. Exigir
+  HEADER e ENTITIES únicos, seções conhecidas sem repetição/aninhamento,
+  ENDSEC por seção e EOF único no final físico, sem pares posteriores.
+  Comentários 999 antes de EOF não são geometria. HEADER começa por
+  variável, não admite entidades e contém exatamente uma declaração
+  de $INSUNITS com único grupo 70 = 4. Recusar declaração fora de HEADER.
+- CLASSES, TABLES, BLOCKS, OBJECTS, THUMBNAILIMAGE e ACDSDATA podem ser
+  encapsulamentos completos, mas não fornecem geometria ao planejador;
+  não interpretar o conteúdo interno nem aceitar INSERT/entidades não
+  suportadas em ENTITIES. Seção desconhecida é recusada explicitamente.
+- PLT: IN conserva seleção implícita da caneta 1 para arquivos legados.
+  SP0 termina o caminho e desativa a seleção; PU/PA/PR podem reposicionar
+  com caneta levantada, mas PD é recusado até SP1. SP1 não abaixa a caneta
+  nem une caminhos separados. Preservar escala original de 40 unidades/mm.
+- O original é somente leitura; a tela já invalida desenho/plano e
+  exportações antes da tentativa de abertura. Esse contrato estático foi
+  registrado em teste; a navegação e reabertura interativas pertencem a #34.

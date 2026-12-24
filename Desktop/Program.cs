@@ -20,6 +20,7 @@ internal sealed class MainForm : Form
     private readonly PreviewCanvas preview=new(){Dock=DockStyle.Fill};
     private readonly Button open=new(){Text="Abrir DXF / PLT…",AutoSize=true};
     private readonly Button sample=new(){Text="Abrir exemplo",AutoSize=true};
+    private readonly Button inspectDst=new(){Text="Visualizar DST (somente leitura)…",AutoSize=true};
     private readonly Button generate=new(){Text="Gerar simulação",AutoSize=true,Enabled=false};
     private readonly Button export=new(){Text="Salvar CSV de simulação…",AutoSize=true,Enabled=false};
     private readonly ComboBox mode=new(){DropDownStyle=ComboBoxStyle.DropDownList,Width=180};
@@ -51,7 +52,7 @@ internal sealed class MainForm : Form
         var sidebar=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(4,4,10,4)};
         var heading=new Label{Text="BordadoLab",Font=new Font("Segoe UI",22,FontStyle.Bold),AutoSize=true};
         sidebar.Controls.Add(heading);sidebar.Controls.Add(fileName);
-        sidebar.Controls.Add(Row(open,sample));sidebar.Controls.Add(metrics);
+        sidebar.Controls.Add(Row(open,sample));sidebar.Controls.Add(inspectDst);sidebar.Controls.Add(metrics);
         sidebar.Controls.Add(new Label{Text="Modo de preenchimento",AutoSize=true,Margin=new Padding(3,14,3,3)});
         mode.Items.AddRange(new object[]{"Tatami — linha","Lantejoulas — malha hexagonal"}); mode.SelectedIndex=0;
         sidebar.Controls.Add(mode);
@@ -79,6 +80,7 @@ internal sealed class MainForm : Form
             if(dialog.ShowDialog(this)==DialogResult.OK)await LoadDrawing(dialog.FileName);
         };
         sample.Click+=async (_,_)=>await LoadDrawing(Path.Combine(AppContext.BaseDirectory,"samples","example.plt"));
+        inspectDst.Click+=async (_,_)=>await InspectDst();
         generate.Click+=async (_,_)=>await Generate();
         export.Click+=(_,_)=>Export();
         RefreshFields();
@@ -100,13 +102,32 @@ internal sealed class MainForm : Form
         spacing.Enabled=!busy&&tatami;stitch.Enabled=!busy&&tatami;diameter.Enabled=!busy&&!tatami;gap.Enabled=!busy&&!tatami;
     }
     private void SetBusy(bool value){
-        busy=value; open.Enabled=!value;sample.Enabled=!value;mode.Enabled=!value;
+        busy=value; open.Enabled=!value;sample.Enabled=!value;inspectDst.Enabled=!value;mode.Enabled=!value;
         generate.Enabled=!value&&drawing!=null;export.Enabled=!value&&(runs!=null||sequins!=null);
         RefreshFields();
     }
     private void ClearPlan(){
         runs=null;sequins=null;preview.Runs=null;preview.Sequins=null;preview.Invalidate();export.Enabled=false;
         if(drawing!=null)status.Text="Parâmetros prontos. Gere uma nova simulação.";
+    }
+    private async Task InspectDst(){
+        if(busy)return;
+        using var dialog=new OpenFileDialog{Title="Inspecionar DST",Filter="DST (*.dst)|*.dst",CheckFileExists=true};
+        if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+        string path=dialog.FileName,oldStatus=status.Text;
+        SetBusy(true);status.Text="Lendo registros DST…";
+        try{
+            var result=await Task.Run(()=>{
+                if(!Path.GetExtension(path).Equals(".dst",StringComparison.OrdinalIgnoreCase))
+                    throw new FormatException("Escolha um arquivo DST.");
+                using var stream=File.OpenRead(path);
+                if(stream.Length>512L+3L*DstReader.MaxRecords+1L)throw new FormatException("Arquivo DST maior que o limite de leitura.");
+                return DstReader.Read(stream);
+            });
+            using var window=new DstInspectionForm(result,path);
+            status.Text=oldStatus;window.ShowDialog(this);
+        }catch(Exception ex){status.Text="DST recusado: "+ex.Message;}
+        finally{SetBusy(false);}
     }
     private async Task LoadDrawing(string path){
         ClearPlan();drawing=null;preview.Drawing=null;fileName.Text="Carregando…";metrics.Text="—";preview.Invalidate();

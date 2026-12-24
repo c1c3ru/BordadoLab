@@ -12,7 +12,7 @@ O **BordadoLab** é um aplicativo experimental para Windows que transforma conto
 
 ## Executar a partir do código
 
-Use Windows 10 ou 11 x64, Git, PowerShell e o SDK .NET 8 com suporte a aplicativos desktop. Na primeira execução, o SDK pode precisar baixar componentes de compilação. Os comandos abaixo funcionam com os arquivos públicos do repositório.
+Use Windows 11 x64 ou Windows 10 LTSC/Enterprise x64 ainda em suporte, Git, PowerShell e o SDK .NET 10 LTS atualizado com suporte a aplicativos desktop. Consulte os [sistemas Windows suportados pelo .NET](https://learn.microsoft.com/en-us/dotnet/core/install/windows#supported-versions). Na primeira execução, o SDK pode precisar baixar componentes de compilação. Os comandos abaixo funcionam com os arquivos públicos do repositório.
 
 ```powershell
 git clone https://github.com/c1c3ru/BordadoLab.git

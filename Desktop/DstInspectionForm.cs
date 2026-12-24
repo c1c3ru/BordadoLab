@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using BordadoLab.Core;
 
@@ -53,7 +54,9 @@ internal sealed class DstInspectionForm : Form
 internal sealed class DstPreviewCanvas : Control
 {
     private readonly DstDocument document;
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool ShowJumps {get;set;}
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool ShowSpecial {get;set;}=true;
     public DstPreviewCanvas(DstDocument document){
         this.document=document;DoubleBuffered=true;ResizeRedraw=true;BackColor=Color.White;

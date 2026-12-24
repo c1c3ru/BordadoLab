@@ -2,7 +2,7 @@
 
 Objetivo: importar DXF vetorial em milímetros, identificar anéis fechados e
 simular preenchimento com linha (Tatami) e lantejoulas. Sem dependências NuGet
-de terceiros. O núcleo .NET 8 independe da interface WinForms.
+de terceiros. O núcleo .NET 10 independe da interface WinForms.
 
 ## Contratos e critérios
 - I1: DXF ASCII, apenas ENTITIES, SPLINE planar (control points/knots/weights),

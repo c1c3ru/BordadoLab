@@ -12,7 +12,7 @@ O **BordadoLab** é um aplicativo experimental para Windows que transforma conto
 
 ## Executar a partir do código
 
-Use Windows 10 ou 11 x64, Git, PowerShell e o SDK .NET 8 com suporte a aplicativos desktop. Na primeira execução, o SDK pode precisar baixar componentes de compilação. Os comandos abaixo funcionam com os arquivos públicos do repositório.
+Para desenvolvimento, use Windows x64 compatível com .NET 10, Git, PowerShell e o SDK .NET 10 LTS com suporte a aplicativos desktop. O arquivo `global.json` seleciona o SDK estável 10.0 mais recente instalado a partir de 10.0.100. Na primeira execução, o SDK pode precisar baixar componentes de compilação. Os comandos abaixo funcionam com os arquivos públicos do repositório.
 
 ```powershell
 git clone https://github.com/c1c3ru/BordadoLab.git
@@ -73,8 +73,13 @@ O [workflow de CI](.github/workflows/ci.yml) executa os testes sintéticos e com
 Para produzir uma pasta autocontida para Windows x64 após os testes, execute na raiz do projeto, usando uma pasta de saída nova ou vazia.
 
 ```powershell
-dotnet publish Desktop -c Release -r win-x64 --self-contained true -o publish
+$qa = Join-Path $env:TEMP ("BordadoLab-QA-" + [guid]::NewGuid())
+dotnet publish Desktop -c Release -r win-x64 --self-contained true -o $qa
+if ($LASTEXITCODE -ne 0) { throw "Falha na publicação de QA" }
+./tools/verify_windows.ps1 -PackagePath $qa
 ```
+
+Consulte a [validação da migração, teste offline e reversão](docs/BL013_DOTNET10.md). O CI usa uma pasta temporária para verificar o pacote autocontido. Essa etapa não gera uma release.
 
 Mantenha `BordadoLab.exe`, suas dependências e `samples/example.plt` juntos. Antes de distribuir, valide o pacote em Windows conforme o [roteiro de QA](GOVERNED-AGENT.md#qa-da-interface-windows), verifique os arquivos incluídos e obtenha aprovação do mantenedor.
 

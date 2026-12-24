@@ -23,6 +23,7 @@ var cases = new (string Name, Action Run)[] {
 cases = cases.Concat(SequinGeometryTests.Cases).ToArray();
 cases = cases.Concat(DstExportTests.Cases).ToArray();
 cases = cases.Concat(ComparisonTests.Cases).ToArray();
+cases = cases.Concat(HoopTests.Cases).ToArray();
 cases = cases.Concat(DstReaderTests.Cases).ToArray();
 cases = cases.Concat(MaterialTests.Cases).ToArray();
 cases = cases.Concat(DecorationTests.Cases).ToArray();

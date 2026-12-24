@@ -26,6 +26,7 @@ cases = cases.Concat(ComparisonTests.Cases).ToArray();
 cases = cases.Concat(DstReaderTests.Cases).ToArray();
 cases = cases.Concat(MaterialTests.Cases).ToArray();
 cases = cases.Concat(DecorationTests.Cases).ToArray();
+cases = cases.Concat(FixturePairTests.Cases).ToArray();
 if(args.Contains("--synthetic-only",StringComparer.Ordinal)){
     Console.WriteLine("Modo CI: regressões reais de clientes não executadas; rode sem a opção com as amostras locais.");
     cases=cases.Where(c=>!c.Name.StartsWith("FRUTAS:",StringComparison.Ordinal)).ToArray();
@@ -39,10 +40,11 @@ Console.WriteLine($"{cases.Length-failures}/{cases.Length} passaram");
 int fixtureIndex=Array.IndexOf(args,"--dst-fixture");
 if(failures==0 && fixtureIndex>=0){
     if(fixtureIndex+1>=args.Length){Console.Error.WriteLine("Informe caminho da fixture DST sintética.");return 1;}
-    DstExportTests.WriteFixture(args[fixtureIndex+1]);
-    var decorations=DecorationTests.Fixture();
-    using var extra=new FileStream(args[fixtureIndex+1]+".adornos.dst",FileMode.CreateNew,FileAccess.Write,FileShare.None);
-    extra.Write(decorations);
+    try { FixturePair.Write(args[fixtureIndex+1]); }
+    catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+        Console.Error.WriteLine("Não foi possível criar o par de fixtures DST. Use um diretório próprio e dois nomes inéditos. "+ex.Message);
+        return 1;
+    }
 }
 return failures == 0 ? 0 : 1;
 static void Check(bool condition, string msg) { if(!condition) throw new Exception(msg); }

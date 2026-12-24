@@ -24,7 +24,10 @@ internal sealed class MainForm : Form
     private readonly Button generate=new(){Text="Gerar simulação",AutoSize=true,Enabled=false};
     private readonly Button export=new(){Text="Salvar CSV de simulação…",AutoSize=true,Enabled=false};
     private readonly Button exportDst=new(){Text="Salvar DST experimental (linha)…",AutoSize=true,Enabled=false};
-    private readonly ComboBox mode=new(){DropDownStyle=ComboBoxStyle.DropDownList,Width=180};
+    private readonly CheckBox thread=new(){Text="Linha (Tatami)",AutoSize=true};
+    private readonly CheckBox sequin=new(){Text="Lantejoulas",AutoSize=true};
+    private readonly CheckBox bead=new(){Text="Miçangas",AutoSize=true};
+    private readonly NumericUpDown beadDiameter=Numeric(2m,0.10m,30m);
     private readonly NumericUpDown spacing=Numeric(0.40m,0.05m,20m);
     private readonly NumericUpDown stitch=Numeric(3m,0.10m,20m);
     private readonly NumericUpDown diameter=Numeric(3m,0.10m,30m);
@@ -33,10 +36,9 @@ internal sealed class MainForm : Form
     private readonly Label fileName=new(){Text="Nenhum desenho carregado",AutoSize=true,Font=new Font("Segoe UI",11,FontStyle.Bold)};
     private readonly Label metrics=new(){Text="—",AutoSize=true};
     private readonly Label status=new(){Text="Abra um DXF ou PLT em milímetros para começar.",AutoSize=true,MaximumSize=new Size(350,0)};
-    private readonly Label warning=new(){Text="CSV é simulação. DST experimental apenas para linha: não carregar na máquina antes da validação. DHE e lantejoulas não suportados no DST.",AutoSize=true,MaximumSize=new Size(350,0),ForeColor=Color.DarkRed};
+    private readonly Label warning=new(){Text="CSV é simulação. DST experimental apenas para linha: não carregar na máquina antes da validação. Sem DHE ou comandos de lantejoulas e miçangas.",AutoSize=true,MaximumSize=new Size(350,0),ForeColor=Color.DarkRed};
     private Drawing? drawing;
-    private IReadOnlyList<TatamiRun>? runs;
-    private SequinPlan? sequins;
+    private MaterialPlan? plan;
     private bool busy;
 
     public MainForm(IDrawingImporter dxfImporter, IDrawingImporter pltImporter)
@@ -54,12 +56,13 @@ internal sealed class MainForm : Form
         var heading=new Label{Text="BordadoLab",Font=new Font("Segoe UI",22,FontStyle.Bold),AutoSize=true};
         sidebar.Controls.Add(heading);sidebar.Controls.Add(fileName);
         sidebar.Controls.Add(Row(open,sample));sidebar.Controls.Add(compare);sidebar.Controls.Add(metrics);
-        sidebar.Controls.Add(new Label{Text="Modo de preenchimento",AutoSize=true,Margin=new Padding(3,14,3,3)});
-        mode.Items.AddRange(new object[]{"Tatami — linha","Lantejoulas — malha hexagonal"}); mode.SelectedIndex=0;
-        sidebar.Controls.Add(mode);
+        sidebar.Controls.Add(new Label{Text="Materiais para toda a arte",AutoSize=true,Margin=new Padding(3,14,3,3)});
+        sidebar.Controls.Add(thread);
+        sidebar.Controls.Add(Row(sequin,bead));
         sidebar.Controls.Add(Field("Distância entre linhas (mm)",spacing));
         sidebar.Controls.Add(Field("Comprimento máx. do ponto (mm)",stitch));
         sidebar.Controls.Add(Field("Diâmetro da lantejoula (mm)",diameter));
+        sidebar.Controls.Add(Field("Diâmetro da miçanga (mm)",beadDiameter));
         sidebar.Controls.Add(Field("Folga entre peças (mm)",gap));
         sidebar.Controls.Add(outlines);sidebar.Controls.Add(generate);sidebar.Controls.Add(export);sidebar.Controls.Add(exportDst);
         sidebar.Controls.Add(status);sidebar.Controls.Add(warning);
@@ -70,11 +73,13 @@ internal sealed class MainForm : Form
         var legend=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Padding=new Padding(8)};
         legend.Controls.Add(new Label{Text="● Fechado",ForeColor=Color.FromArgb(45,91,151),AutoSize=true});
         legend.Controls.Add(new Label{Text="● Aberto (excluído)",ForeColor=Color.Firebrick,AutoSize=true});
-        legend.Controls.Add(new Label{Text="● Simulação",ForeColor=Color.Teal,AutoSize=true});
+        legend.Controls.Add(new Label{Text="Linha e lantejoulas",ForeColor=Color.Teal,AutoSize=true});
+        legend.Controls.Add(new Label{Text="◆ Miçangas",ForeColor=Color.Indigo,AutoSize=true});
         right.Controls.Add(legend,0,1);
         root.Controls.Add(right,1,0);Controls.Add(root);
-        mode.SelectedIndexChanged+=(_,_)=>{RefreshFields();ClearPlan();};
-        foreach(var input in new[]{spacing,stitch,diameter,gap}) input.ValueChanged+=(_,_)=>ClearPlan();
+        foreach(var material in new[]{thread,sequin,bead})
+            material.CheckedChanged+=(_,_)=>{RefreshFields();ClearPlan();};
+        foreach(var input in new[]{spacing,stitch,diameter,beadDiameter,gap})input.ValueChanged+=(_,_)=>ClearPlan();
         outlines.CheckedChanged+=(_,_)=>{preview.ShowContours=outlines.Checked;preview.Invalidate();};
         open.Click+=async (_,_)=>{
             using var dialog=new OpenFileDialog{Filter="Desenhos DXF e PLT (*.dxf;*.plt)|*.dxf;*.plt|DXF (*.dxf)|*.dxf|PLT (*.plt)|*.plt",CheckFileExists=true};
@@ -97,21 +102,50 @@ internal sealed class MainForm : Form
     }
     private static Control Field(string label,NumericUpDown n){
         var panel=new FlowLayoutPanel{FlowDirection=FlowDirection.TopDown,AutoSize=true,WrapContents=false,Margin=new Padding(0,2,0,2)};
+        n.AccessibleName=label;
         panel.Controls.Add(new Label{Text=label,AutoSize=true});panel.Controls.Add(n);return panel;
     }
     private void RefreshFields(){
-        bool tatami=mode.SelectedIndex==0;
-        spacing.Enabled=!busy&&tatami;stitch.Enabled=!busy&&tatami;diameter.Enabled=!busy&&!tatami;gap.Enabled=!busy&&!tatami;
+        bool ready=!busy&&drawing is {ClosedCount:>0};
+        thread.Enabled=sequin.Enabled=bead.Enabled=ready;
+        spacing.Enabled=stitch.Enabled=ready&&thread.Checked;
+        diameter.Enabled=ready&&sequin.Checked;
+        beadDiameter.Enabled=ready&&bead.Checked;
+        gap.Enabled=ready&&(sequin.Checked||bead.Checked);
+        generate.Enabled=ready&&(thread.Checked||sequin.Checked||bead.Checked);
     }
     private void SetBusy(bool value){
-        busy=value; open.Enabled=!value;sample.Enabled=!value;compare.Enabled=!value;mode.Enabled=!value;
-        generate.Enabled=!value&&drawing!=null;export.Enabled=!value&&(runs!=null||sequins!=null);
-        exportDst.Enabled=!value&&runs is {Count:>0};
+        busy=value;open.Enabled=!value;sample.Enabled=!value;compare.Enabled=!value;
+        export.Enabled=!value&&plan!=null;
+        exportDst.Enabled=!value&&plan?.CanExportDst==true;
         RefreshFields();
     }
     private void ClearPlan(){
-        runs=null;sequins=null;preview.Runs=null;preview.Sequins=null;preview.Invalidate();export.Enabled=false;exportDst.Enabled=false;
-        if(drawing!=null)status.Text="Parâmetros prontos. Gere uma nova simulação.";
+        plan=null;preview.Runs=null;preview.Sequins=null;preview.Beads=null;
+        preview.Invalidate();export.Enabled=false;exportDst.Enabled=false;
+        if(drawing!=null)status.Text=generate.Enabled?"Gere uma nova simulação.":"Marque um ou mais materiais.";
+    }
+    private bool ConfirmComparisonSettings(out double s,out double l,out double d,out double g){
+        using var settings=new Form{Text="Medidas da comparação",StartPosition=FormStartPosition.CenterParent,
+            AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,FormBorderStyle=FormBorderStyle.FixedDialog,
+            MinimizeBox=false,MaximizeBox=false,Font=Font};
+        var fields=new FlowLayoutPanel{AutoSize=true,FlowDirection=FlowDirection.TopDown,
+            WrapContents=false,Padding=new Padding(12)};
+        var line=Numeric(spacing.Value,spacing.Minimum,spacing.Maximum);
+        var point=Numeric(stitch.Value,stitch.Minimum,stitch.Maximum);
+        var disc=Numeric(diameter.Value,diameter.Minimum,diameter.Maximum);
+        var clearance=Numeric(gap.Value,gap.Minimum,gap.Maximum);
+        fields.Controls.Add(Field("Distância entre linhas (mm)",line));
+        fields.Controls.Add(Field("Comprimento máx. do ponto (mm)",point));
+        fields.Controls.Add(Field("Diâmetro da lantejoula (mm)",disc));
+        fields.Controls.Add(Field("Folga entre peças (mm)",clearance));
+        var ok=new Button{Text="Comparar",AutoSize=true,DialogResult=DialogResult.OK};
+        var cancel=new Button{Text="Cancelar",AutoSize=true,DialogResult=DialogResult.Cancel};
+        fields.Controls.Add(Row(ok,cancel));settings.Controls.Add(fields);
+        settings.AcceptButton=ok;settings.CancelButton=cancel;
+        bool accepted=settings.ShowDialog(this)==DialogResult.OK;
+        s=(double)line.Value;l=(double)point.Value;d=(double)disc.Value;g=(double)clearance.Value;
+        return accepted;
     }
     private async Task CompareDrawings(){
         if(busy)return;
@@ -120,7 +154,7 @@ internal sealed class MainForm : Form
         using var pl=new OpenFileDialog{Title="Escolha o desenho PLT",Filter="PLT (*.plt)|*.plt",CheckFileExists=true};
         if(pl.ShowDialog(this)!=DialogResult.OK)return;
         string oldStatus=status.Text,dxfPath=dx.FileName,pltPath=pl.FileName;
-        double s=(double)spacing.Value,l=(double)stitch.Value,d=(double)diameter.Value,g=(double)gap.Value;
+        if(!ConfirmComparisonSettings(out double s,out double l,out double d,out double g))return;
         SetBusy(true);status.Text="Calculando comparação…";
         try{
             var result=await Task.Run(()=>{
@@ -143,6 +177,7 @@ internal sealed class MainForm : Form
         using var reader=File.OpenText(path);return importer.Read(reader);
     }
     private async Task LoadDrawing(string path){
+        thread.Checked=sequin.Checked=bead.Checked=false;
         ClearPlan();drawing=null;preview.Drawing=null;fileName.Text="Carregando…";metrics.Text="—";preview.Invalidate();
         SetBusy(true);
         try{
@@ -152,7 +187,8 @@ internal sealed class MainForm : Form
             var pts=d.Contours.SelectMany(c=>c.Points).ToArray();
             double w=pts.Max(p=>p.X)-pts.Min(p=>p.X),h=pts.Max(p=>p.Y)-pts.Min(p=>p.Y);
             metrics.Text=$"{d.ClosedCount} fechados · {d.OpenCount} abertos\n{w:F1} × {h:F1} mm";
-            status.Text=d.OpenCount>0?"Contornos abertos serão excluídos do preenchimento.":"Desenho carregado. Gere a simulação.";
+            status.Text=d.ClosedCount==0?"Sem áreas fechadas. Feche os contornos no editor e importe novamente.":
+                "Marque um ou mais materiais."+(d.OpenCount>0?" Contornos abertos serão excluídos.":"");
         }catch(Exception ex){fileName.Text="Nenhum desenho carregado";status.Text="Importação recusada: "+ex.Message;}
         finally{SetBusy(false);}
     }
@@ -160,22 +196,24 @@ internal sealed class MainForm : Form
         var d=drawing;if(d==null)return;
         ClearPlan();SetBusy(true);status.Text="Calculando…";
         try{
-            if(mode.SelectedIndex==0){
-                double s=(double)spacing.Value,l=(double)stitch.Value;
-                runs=await Task.Run(()=>FillPlanner.Tatami(d,s,l));preview.Runs=runs;
-                status.Text=$"{runs.Count:N0} trajetos independentes · {runs.Sum(r=>r.Points.Count):N0} posições. Sem ligação através de vazios.";
-            }else{
-                double dia=(double)diameter.Value,g=(double)gap.Value;
-                sequins=await Task.Run(()=>FillPlanner.Sequins(d,dia,g));preview.Sequins=sequins;
-                status.Text=$"{sequins.Centers.Count:N0} lantejoulas · Ø {dia:F2} mm.";
-            }
+            var options=new MaterialOptions(thread.Checked,sequin.Checked,bead.Checked,
+                (double)spacing.Value,(double)stitch.Value,(double)diameter.Value,(double)beadDiameter.Value,(double)gap.Value);
+            var result=await Task.Run(()=>MaterialPlan.Create(d,options));
+            plan=result;
+            preview.Runs=result.Runs;preview.Sequins=result.Sequins;preview.Beads=result.Beads;
+            var items=new List<string>();
+            if(result.Runs is { } runs)items.Add($"{runs.Count:N0} trajetos · {runs.Sum(r=>r.Points.Count):N0} posições");
+            if(result.Sequins is { } s)items.Add($"{s.Centers.Count:N0} lantejoulas · Ø {s.Diameter:F2} mm");
+            if(result.Beads is { } b)items.Add($"{b.Centers.Count:N0} miçangas · Ø {b.Diameter:F2} mm");
+            if(options.Sequins&&options.Beads)items.Add("Adornos alternados na malha do maior diâmetro.");
+            status.Text=string.Join(Environment.NewLine,items);
             if(d.OpenCount>0)status.Text+="\n"+d.OpenCount+" contornos abertos excluídos.";
             preview.Invalidate();
         }catch(Exception ex){ClearPlan();status.Text="Não foi possível gerar: "+ex.Message;}
         finally{SetBusy(false);}
     }
     private void ExportDst(){
-        if(busy||runs is not {Count:>0}||sequins!=null)return;
+        if(busy||plan?.CanExportDst!=true||plan.Runs is not { } runs)return;
         if(MessageBox.Show(this,"DST experimental apenas para análise. Não use na máquina antes da validação controlada. Continuar?",
             "Exportar DST experimental",MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK)return;
         string? temporary=null;
@@ -199,12 +237,11 @@ internal sealed class MainForm : Form
         }
     }
     private void Export(){
-        if(runs==null&&sequins==null)return;
-        using var dialog=new SaveFileDialog{Filter="CSV de simulação (*.csv)|*.csv",FileName="simulacao.csv",OverwritePrompt=true};
+        if(busy||plan==null)return;
+        using var dialog=new SaveFileDialog{Filter="CSV de simulação (*.csv)|*.csv",FileName="simulacao.csv",DefaultExt="csv",AddExtension=true,OverwritePrompt=false};
         if(dialog.ShowDialog(this)!=DialogResult.OK)return;
         try{
-            using var writer=new StreamWriter(dialog.FileName);
-            SimulationCsv.Write(writer,runs,sequins);
+            plan.SaveNewCsv(dialog.FileName);
             status.Text="CSV salvo. Use somente para análise, não na máquina.";
         }catch(Exception ex){status.Text="Falha ao salvar: "+ex.Message;}
     }

@@ -5,6 +5,10 @@ public static class SimulationCsv
 {
     public static void Write(TextWriter writer,IReadOnlyList<TatamiRun>? runs,SequinPlan? sequins){
         if((runs==null)==(sequins==null))throw new ArgumentException("Selecione exatamente um plano.");
+        WriteMaterials(writer,runs,sequins,null);
+    }
+
+    internal static void WriteMaterials(TextWriter writer,IReadOnlyList<TatamiRun>? runs,SequinPlan? sequins,SequinPlan? beads){
         writer.WriteLine("tipo_simulacao,trajeto,indice,x_mm,y_mm,diametro_mm");
         if(runs!=null){
             for(int r=0;r<runs.Count;r++)
@@ -12,11 +16,16 @@ public static class SimulationCsv
                     var p=runs[r].Points[i];
                     writer.WriteLine(FormattableString.Invariant($"tatami,{r+1},{i+1},{p.X:F5},{p.Y:F5},"));
                 }
-        }else if(sequins!=null){
-            for(int i=0;i<sequins.Centers.Count;i++){
-                var p=sequins.Centers[i];
-                writer.WriteLine(FormattableString.Invariant($"lantejoula,{i+1},1,{p.X:F5},{p.Y:F5},{sequins.Diameter:F5}"));
+        }
+        int index=runs?.Count??0;
+        void WriteDiscs(string type,SequinPlan? discs){
+            if(discs==null)return;
+            foreach(var p in discs.Centers){
+                index++;
+                writer.WriteLine(FormattableString.Invariant($"{type},{index},1,{p.X:F5},{p.Y:F5},{discs.Diameter:F5}"));
             }
         }
+        WriteDiscs("lantejoula",sequins);
+        WriteDiscs("micanga",beads);
     }
 }

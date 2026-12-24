@@ -3,10 +3,10 @@
 [![Testes e compilação no Windows](https://github.com/c1c3ru/BordadoLab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/c1c3ru/BordadoLab/actions/workflows/ci.yml)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE)
 
-O **BordadoLab** é um aplicativo experimental para Windows que transforma contornos DXF e PLT em uma prévia de bordado. Você pode comparar o preenchimento Tatami com uma distribuição de lantejoulas, ajustar medidas em milímetros e inspecionar as posições em CSV.
+O **BordadoLab** é um aplicativo experimental para Windows que transforma contornos DXF e PLT em uma prévia de bordado. O operador pode combinar linha, lantejoulas e miçangas na arte importada, ajustar medidas em milímetros e conferir a simulação em CSV.
 
 > [!IMPORTANT]
-> A versão 0.2 em desenvolvimento exporta CSV para análise e DST convencional experimental apenas para Tatami (linha). Não carregue arquivos gerados na máquina antes de validação controlada. Não exporta comandos de lantejoula nem DHE. Compatibilidade com a Sun Special DAHAO A15 permanece não validada.
+> A versão 0.2 em desenvolvimento exporta CSV para análise e DST convencional experimental apenas para Tatami (linha). Não carregue arquivos gerados na máquina antes de validação controlada. Não exporta comandos de lantejoulas, miçangas ou DHE. Compatibilidade com a Sun Special DAHAO A15 permanece não validada.
 
 [Especificação](SPEC.md) · [Roadmap](ROADMAP.md) · [Issues](https://github.com/c1c3ru/BordadoLab/issues) · [Guia de contribuição e QA](GOVERNED-AGENT.md)
 
@@ -25,15 +25,16 @@ dotnet run --project Desktop -c Release
 
 O núcleo e os testes também podem ser executados no Linux. A interface usa Windows Forms e exige Windows para a execução interativa.
 
-## Conferir a primeira simulação
+## Preparar uma arte do operador
 
-1. Clique em **Abrir exemplo**. O [PLT sintético](samples/example.plt) forma uma moldura de 60 × 40 mm com abertura central de 30 × 20 mm. Confira se o painel indica dois contornos fechados e nenhum aberto.
-2. Selecione **Tatami** e clique em **Gerar simulação**. Com distância de 0,4 mm entre linhas e comprimento máximo de 3 mm, a abertura central deve continuar vazia.
-3. Mude para **Lantejoulas**. Use 3 mm de diâmetro e 0,4 mm de folga para reproduzir a configuração inicial. Gere a simulação novamente e confira as bordas.
-4. Clique em **Salvar CSV de simulação…**. Cada trajeto Tatami tem um identificador próprio. Não conecte o fim de um trajeto ao início do próximo ao analisar o CSV.
-5. No modo Tatami com simulação válida, **Salvar DST experimental (linha)…** permite gravar um novo arquivo para inspeção em leitor independente. Não substitui um arquivo existente. Desabilitado no modo lantejoulas. Não usar na máquina sem validação controlada.
+1. Clique em **Abrir DXF / PLT…** e selecione seu desenho. Qualquer arte que respeite os formatos abaixo pode ser usada. O botão **Abrir exemplo** é opcional e carrega uma moldura sintética.
+2. Confira dimensões e contornos. Caminhos abertos aparecem tracejados e ficam fora do cálculo. Se necessário, feche os contornos no editor e importe novamente.
+3. Em **Materiais para toda a arte**, marque **Linha (Tatami)**, **Lantejoulas**, **Miçangas** ou uma combinação. Escolha os diâmetros e a folga conforme as peças reais. Cada arquivo novo começa sem seleção.
+4. Clique em **Gerar simulação**. As miçangas aparecem em violeta, as lantejoulas em verde e a linha em traços. Na combinação de adornos, as posições alternam na mesma malha, calculada com o maior diâmetro. Essa escolha pode deixar áreas estreitas sem peças. Se algum material ficar sem posições no desenho inteiro, o cálculo avisa e bloqueia a exportação.
+5. Use **Salvar CSV de simulação…** para analisar as posições em um arquivo novo com extensão .csv. Os tipos são `tatami`, `lantejoula` e `micanga`. Os trajetos são independentes e a ordem do CSV não determina a sequência da bordadeira.
+6. **Salvar DST experimental (linha)…** só fica disponível para linha isolada. A escolha dos materiais é feita no computador. O painel da máquina, a fixação e os dosadores ainda precisam de validação.
 
-Para usar um desenho próprio, clique em **Abrir DXF / PLT…** e confira as dimensões antes de preencher. Contornos fechados aparecem em azul. O tracejado vermelho com extremidades marcadas indica caminhos abertos, excluídos do cálculo. Corrija as junções no editor vetorial e exporte novamente se a área deveria estar fechada.
+A seleção vale para todas as áreas preenchíveis. A ferramenta **Comparar DXF e PLT…** permite ajustar as medidas de Tatami e lantejoulas em uma janela separada, sem alterar a simulação atual.
 
 ## Formatos e limites
 
@@ -42,7 +43,7 @@ Para usar um desenho próprio, clique em **Abrir DXF / PLT…** e confira as dim
 | DXF | ASCII 2D em mm, com `$INSUNITS=4`. Suporta `LINE`, `CIRCLE`, `SPLINE` por pontos de controle e `LWPOLYLINE` reta. | Converta blocos, hachuras e arcos em geometria compatível. Polilinhas com largura ou segmentos curvos não são aceitas. |
 | PLT | Subconjunto HP-GL ASCII a 40 unidades/mm, com coordenadas absolutas ou relativas. | Use a caneta 1 e mantenha a escala original. Arcos e transformações de escala são recusados. |
 | CSV | Saída com tipo, trajeto, índice, X, Y e diâmetro quando aplicável. | Importar com vírgula como separador e ponto decimal. Coordenadas em mm. |
-| DST convencional | Exportação experimental de Tatami, com saltos entre trajetos. | 0,1 mm; sem lantejoulas, corte de linha, compensação, DHE ou garantia física. |
+| DST convencional | Exportação experimental de Tatami, com saltos entre trajetos. | 0,1 mm; sem lantejoulas, miçangas, corte de linha, compensação, DHE ou garantia física. |
 
 O preenchimento usa a regra par-ímpar. Um anel dentro de outro produz uma abertura. Objetos sobrepostos podem deixar vazios inesperados. Curvas são aproximadas por segmentos. O Tatami é horizontal e não planeja arremates, cortes, compensação de tração ou sequência industrial. A simulação de lantejoulas calcula centros em malha hexagonal e respeita a borda da região aproximada.
 

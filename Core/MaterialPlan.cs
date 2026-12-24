@@ -1,0 +1,82 @@
+namespace BordadoLab.Core;
+
+public sealed record MaterialOptions(bool Thread, bool Sequins, bool Beads,
+    double Spacing, double MaxLength, double SequinDiameter, double BeadDiameter, double Gap);
+
+/// <summary>Simulação geométrica para toda a arte. Não determina acionamentos.</summary>
+public sealed class MaterialPlan
+{
+    public IReadOnlyList<TatamiRun>? Runs { get; }
+    public SequinPlan? Sequins { get; }
+    public SequinPlan? Beads { get; }
+    public bool CanExportDst => Runs is { Count: > 0 } && Sequins == null && Beads == null;
+
+    private MaterialPlan(IReadOnlyList<TatamiRun>? runs, SequinPlan? sequins, SequinPlan? beads)
+    {
+        Runs = runs;
+        Sequins = sequins;
+        Beads = beads;
+    }
+
+    public static MaterialPlan Create(Drawing drawing, MaterialOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(drawing);
+        ArgumentNullException.ThrowIfNull(options);
+        if (!options.Thread && !options.Sequins && !options.Beads)
+            throw new ArgumentException("Marque pelo menos um material.");
+        if (drawing.ClosedCount == 0)
+            throw new InvalidOperationException("A arte precisa de ao menos um contorno fechado.");
+
+        var runs = options.Thread ? FillPlanner.Tatami(drawing, options.Spacing, options.MaxLength) : null;
+        if (runs is { Count: 0 })
+            throw new InvalidOperationException("Nenhuma linha cabe na arte. Revise o espaçamento.");
+        if (!options.Sequins && !options.Beads) return new(runs, null, null);
+
+        static double Diameter(bool active, double value)
+        {
+            if (!active) return 0;
+            if (!double.IsFinite(value) || value <= 0)
+                throw new ArgumentOutOfRangeException(nameof(value), "Diâmetro inválido.");
+            return value;
+        }
+        double sequin = Diameter(options.Sequins, options.SequinDiameter);
+        double bead = Diameter(options.Beads, options.BeadDiameter);
+        // Uma única malha evita a sobreposição de peças de materiais diferentes.
+        var grid = FillPlanner.Sequins(drawing, Math.Max(sequin, bead), options.Gap);
+        bool both = options.Sequins && options.Beads;
+        if (grid.Centers.Count < (both ? 2 : 1))
+            throw new InvalidOperationException("A malha não comporta os adornos escolhidos. Revise medidas e folga.");
+        if (!both) return options.Sequins ? new(runs, grid, null) : new(runs, null, grid);
+
+        var sequins = new SequinPlan(sequin, grid.Centers.Where((_, i) => i % 2 == 0).ToArray());
+        var beads = new SequinPlan(bead, grid.Centers.Where((_, i) => i % 2 != 0).ToArray());
+        return new(runs, sequins, beads);
+    }
+
+    public void WriteCsv(TextWriter writer) => SimulationCsv.WriteMaterials(writer, Runs, Sequins, Beads);
+
+    public void SaveNewCsv(string path)
+    {
+        string destination = Path.GetFullPath(path);
+        if (!Path.GetExtension(destination).Equals(".csv", StringComparison.OrdinalIgnoreCase) ||
+            File.Exists(destination))
+            throw new IOException("Escolha um arquivo novo com extensão .csv.");
+        string temporary = Path.Combine(Path.GetDirectoryName(destination)!, Path.GetRandomFileName());
+        bool created = false;
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                created = true;
+                using var writer = new StreamWriter(stream);
+                WriteCsv(writer);
+            }
+            File.Move(temporary, destination, overwrite: false);
+            created = false;
+        }
+        finally
+        {
+            if (created) File.Delete(temporary);
+        }
+    }
+}

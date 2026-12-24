@@ -20,6 +20,7 @@ internal sealed class MainForm : Form
     private readonly PreviewCanvas preview=new(){Dock=DockStyle.Fill};
     private readonly Button open=new(){Text="Abrir DXF / PLT…",AutoSize=true};
     private readonly Button sample=new(){Text="Abrir exemplo",AutoSize=true};
+    private readonly Button inspectDst=new(){Text="Visualizar DST (somente leitura)…",AutoSize=true};
     private readonly Button compare=new(){Text="Comparar DXF e PLT…",AutoSize=true};
     private readonly Button generate=new(){Text="Gerar simulação",AutoSize=true,Enabled=false};
     private readonly Button export=new(){Text="Salvar CSV de simulação…",AutoSize=true,Enabled=false};
@@ -55,7 +56,7 @@ internal sealed class MainForm : Form
         var sidebar=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(4,4,10,4)};
         var heading=new Label{Text="BordadoLab",Font=new Font("Segoe UI",22,FontStyle.Bold),AutoSize=true};
         sidebar.Controls.Add(heading);sidebar.Controls.Add(fileName);
-        sidebar.Controls.Add(Row(open,sample));sidebar.Controls.Add(compare);sidebar.Controls.Add(metrics);
+        sidebar.Controls.Add(Row(open,sample));sidebar.Controls.Add(compare);sidebar.Controls.Add(inspectDst);sidebar.Controls.Add(metrics);
         sidebar.Controls.Add(new Label{Text="Materiais para toda a arte",AutoSize=true,Margin=new Padding(3,14,3,3)});
         sidebar.Controls.Add(thread);
         sidebar.Controls.Add(Row(sequin,bead));
@@ -87,6 +88,7 @@ internal sealed class MainForm : Form
         };
         sample.Click+=async (_,_)=>await LoadDrawing(Path.Combine(AppContext.BaseDirectory,"samples","example.plt"));
         compare.Click+=async (_,_)=>await CompareDrawings();
+        inspectDst.Click+=async (_,_)=>await InspectDst();
         generate.Click+=async (_,_)=>await Generate();
         export.Click+=(_,_)=>Export();
         exportDst.Click+=(_,_)=>ExportDst();
@@ -115,7 +117,7 @@ internal sealed class MainForm : Form
         generate.Enabled=ready&&(thread.Checked||sequin.Checked||bead.Checked);
     }
     private void SetBusy(bool value){
-        busy=value;open.Enabled=!value;sample.Enabled=!value;compare.Enabled=!value;
+        busy=value;open.Enabled=!value;sample.Enabled=!value;compare.Enabled=!value;inspectDst.Enabled=!value;
         export.Enabled=!value&&plan!=null;
         exportDst.Enabled=!value&&plan?.CanExportDst==true;
         RefreshFields();
@@ -146,6 +148,25 @@ internal sealed class MainForm : Form
         bool accepted=settings.ShowDialog(this)==DialogResult.OK;
         s=(double)line.Value;l=(double)point.Value;d=(double)disc.Value;g=(double)clearance.Value;
         return accepted;
+    }
+    private async Task InspectDst(){
+        if(busy)return;
+        using var dialog=new OpenFileDialog{Title="Inspecionar DST",Filter="DST (*.dst)|*.dst",CheckFileExists=true};
+        if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+        string path=dialog.FileName,oldStatus=status.Text;
+        SetBusy(true);status.Text="Lendo registros DST…";
+        try{
+            var result=await Task.Run(()=>{
+                if(!Path.GetExtension(path).Equals(".dst",StringComparison.OrdinalIgnoreCase))
+                    throw new FormatException("Escolha um arquivo DST.");
+                using var stream=File.OpenRead(path);
+                if(stream.Length>512L+3L*DstReader.MaxRecords+1L)throw new FormatException("Arquivo DST maior que o limite de leitura.");
+                return DstReader.Read(stream);
+            });
+            using var window=new DstInspectionForm(result,path);
+            status.Text=oldStatus;window.ShowDialog(this);
+        }catch(Exception ex){status.Text="DST recusado: "+ex.Message;}
+        finally{SetBusy(false);}
     }
     private async Task CompareDrawings(){
         if(busy)return;

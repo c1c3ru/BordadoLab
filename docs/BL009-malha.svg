@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 390" role="img" aria-labelledby="title desc">
+<title id="title">Referência geométrica para o exemplo sintético do BordadoLab</title>
+<desc id="desc">Lantejoulas de 3 mm e miçangas de 2 mm em malha de passo 3,4 mm numa moldura com abertura central vazia.</desc>
+<rect width="780" height="390" rx="14" fill="#f6faf8"/>
+<g font-family="Segoe UI, sans-serif" fill="#17362c">
+<text x="28" y="38" font-size="21" font-weight="bold">Referência de QA · Moldura sintética</text>
+<text x="28" y="64" font-size="14">Exemplo PLT de 60 × 40 mm com abertura de 30 × 20 mm</text>
+<g transform="translate(30 365) scale(7 -7)">
+<path d="M0 0H60V40H0ZM15 10H45V30H15Z" fill="white" fill-rule="evenodd" stroke="#385986" stroke-width=".18"/>
+<defs>
+<circle id="s" r="1.42" stroke="#00605a" fill="#a3e0cc" stroke-width=".16"/>
+<g id="b"><circle r=".92" fill="#7852a0" stroke="#4b0082" stroke-width=".16"/><path d="M-.5 0H.5" stroke="white" stroke-width=".16"/></g>
+</defs>
+<use href="#s" x="1.50" y="1.5000"/>
+<use href="#b" x="4.90" y="1.5000"/>
+<use href="#s" x="8.30" y="1.5000"/>
+<use href="#b" x="11.70" y="1.5000"/>
+<use href="#s" x="15.10" y="1.5000"/>
+<use href="#b" x="18.50" y="1.5000"/>
+<use href="#s" x="21.90" y="1.5000"/>
+<use href="#b" x="25.30" y="1.5000"/>
+<use href="#s" x="28.70" y="1.5000"/>
+<use href="#b" x="32.10" y="1.5000"/>
+<use href="#s" x="35.50" y="1.5000"/>
+<use href="#b" x="38.90" y="1.5000"/>
+<use href="#s" x="42.30" y="1.5000"/>
+<use href="#b" x="45.70" y="1.5000"/>
+<use href="#s" x="49.10" y="1.5000"/>
+<use href="#b" x="52.50" y="1.5000"/>
+<use href="#s" x="55.90" y="1.5000"/>
+<use href="#b" x="3.20" y="4.4445"/>
+<use href="#s" x="6.60" y="4.4445"/>
+<use href="#b" x="10.00" y="4.4445"/>
+<use href="#s" x="13.40" y="4.4445"/>
+<use href="#b" x="16.80" y="4.4445"/>
+<use href="#s" x="20.20" y="4.4445"/>
+<use href="#b" x="23.60" y="4.4445"/>
+<use href="#s" x="27.00" y="4.4445"/>
+<use href="#b" x="30.40" y="4.4445"/>
+<use href="#s" x="33.80" y="4.4445"/>
+<use href="#b" x="37.20" y="4.4445"/>
+<use href="#s" x="40.60" y="4.4445"/>
+<use href="#b" x="44.00" y="4.4445"/>
+<use href="#s" x="47.40" y="4.4445"/>
+<use href="#b" x="50.80" y="4.4445"/>
+<use href="#s" x="54.20" y="4.4445"/>
+<use href="#b" x="57.60" y="4.4445"/>
+<use href="#s" x="1.50" y="7.3890"/>
+<use href="#b" x="4.90" y="7.3890"/>
+<use href="#s" x="8.30" y="7.3890"/>
+<use href="#b" x="11.70" y="7.3890"/>
+<use href="#s" x="15.10" y="7.3890"/>
+<use href="#b" x="18.50" y="7.3890"/>
+<use href="#s" x="21.90" y="7.3890"/>
+<use href="#b" x="25.30" y="7.3890"/>
+<use href="#s" x="28.70" y="7.3890"/>
+<use href="#b" x="32.10" y="7.3890"/>
+<use href="#s" x="35.50" y="7.3890"/>
+<use href="#b" x="38.90" y="7.3890"/>
+<use href="#s" x="42.30" y="7.3890"/>
+<use href="#b" x="45.70" y="7.3890"/>
+<use href="#s" x="49.10" y="7.3890"/>
+<use href="#b" x="52.50" y="7.3890"/>
+<use href="#s" x="55.90" y="7.3890"/>
+<use href="#b" x="3.20" y="10.3335"/>
+<use href="#s" x="6.60" y="10.3335"/>
+<use href="#b" x="10.00" y="10.3335"/>
+<use href="#s" x="13.40" y="10.3335"/>
+<use href="#b" x="47.40" y="10.3335"/>
+<use href="#s" x="50.80" y="10.3335"/>
+<use href="#b" x="54.20" y="10.3335"/>
+<use href="#s" x="57.60" y="10.3335"/>
+<use href="#b" x="1.50" y="13.2779"/>
+<use href="#s" x="4.90" y="13.2779"/>
+<use href="#b" x="8.30" y="13.2779"/>
+<use href="#s" x="11.70" y="13.2779"/>
+<use href="#b" x="49.10" y="13.2779"/>
+<use href="#s" x="52.50" y="13.2779"/>
+<use href="#b" x="55.90" y="13.2779"/>
+<use href="#s" x="3.20" y="16.2224"/>
+<use href="#b" x="6.60" y="16.2224"/>
+<use href="#s" x="10.00" y="16.2224"/>
+<use href="#b" x="13.40" y="16.2224"/>
+<use href="#s" x="47.40" y="16.2224"/>
+<use href="#b" x="50.80" y="16.2224"/>
+<use href="#s" x="54.20" y="16.2224"/>
+<use href="#b" x="57.60" y="16.2224"/>
+<use href="#s" x="1.50" y="19.1669"/>
+<use href="#b" x="4.90" y="19.1669"/>
+<use href="#s" x="8.30" y="19.1669"/>
+<use href="#b" x="11.70" y="19.1669"/>
+<use href="#s" x="49.10" y="19.1669"/>
+<use href="#b" x="52.50" y="19.1669"/>
+<use href="#s" x="55.90" y="19.1669"/>
+<use href="#b" x="3.20" y="22.1114"/>
+<use href="#s" x="6.60" y="22.1114"/>
+<use href="#b" x="10.00" y="22.1114"/>
+<use href="#s" x="13.40" y="22.1114"/>
+<use href="#b" x="47.40" y="22.1114"/>
+<use href="#s" x="50.80" y="22.1114"/>
+<use href="#b" x="54.20" y="22.1114"/>
+<use href="#s" x="57.60" y="22.1114"/>
+<use href="#b" x="1.50" y="25.0559"/>
+<use href="#s" x="4.90" y="25.0559"/>
+<use href="#b" x="8.30" y="25.0559"/>
+<use href="#s" x="11.70" y="25.0559"/>
+<use href="#b" x="49.10" y="25.0559"/>
+<use href="#s" x="52.50" y="25.0559"/>
+<use href="#b" x="55.90" y="25.0559"/>
+<use href="#s" x="3.20" y="28.0004"/>
+<use href="#b" x="6.60" y="28.0004"/>
+<use href="#s" x="10.00" y="28.0004"/>
+<use href="#b" x="13.40" y="28.0004"/>
+<use href="#s" x="47.40" y="28.0004"/>
+<use href="#b" x="50.80" y="28.0004"/>
+<use href="#s" x="54.20" y="28.0004"/>
+<use href="#b" x="57.60" y="28.0004"/>
+<use href="#s" x="1.50" y="30.9449"/>
+<use href="#b" x="4.90" y="30.9449"/>
+<use href="#s" x="8.30" y="30.9449"/>
+<use href="#b" x="11.70" y="30.9449"/>
+<use href="#s" x="49.10" y="30.9449"/>
+<use href="#b" x="52.50" y="30.9449"/>
+<use href="#s" x="55.90" y="30.9449"/>
+<use href="#b" x="3.20" y="33.8894"/>
+<use href="#s" x="6.60" y="33.8894"/>
+<use href="#b" x="10.00" y="33.8894"/>
+<use href="#s" x="13.40" y="33.8894"/>
+<use href="#b" x="16.80" y="33.8894"/>
+<use href="#s" x="20.20" y="33.8894"/>
+<use href="#b" x="23.60" y="33.8894"/>
+<use href="#s" x="27.00" y="33.8894"/>
+<use href="#b" x="30.40" y="33.8894"/>
+<use href="#s" x="33.80" y="33.8894"/>
+<use href="#b" x="37.20" y="33.8894"/>
+<use href="#s" x="40.60" y="33.8894"/>
+<use href="#b" x="44.00" y="33.8894"/>
+<use href="#s" x="47.40" y="33.8894"/>
+<use href="#b" x="50.80" y="33.8894"/>
+<use href="#s" x="54.20" y="33.8894"/>
+<use href="#b" x="57.60" y="33.8894"/>
+<use href="#s" x="1.50" y="36.8338"/>
+<use href="#b" x="4.90" y="36.8338"/>
+<use href="#s" x="8.30" y="36.8338"/>
+<use href="#b" x="11.70" y="36.8338"/>
+<use href="#s" x="15.10" y="36.8338"/>
+<use href="#b" x="18.50" y="36.8338"/>
+<use href="#s" x="21.90" y="36.8338"/>
+<use href="#b" x="25.30" y="36.8338"/>
+<use href="#s" x="28.70" y="36.8338"/>
+<use href="#b" x="32.10" y="36.8338"/>
+<use href="#s" x="35.50" y="36.8338"/>
+<use href="#b" x="38.90" y="36.8338"/>
+<use href="#s" x="42.30" y="36.8338"/>
+<use href="#b" x="45.70" y="36.8338"/>
+<use href="#s" x="49.10" y="36.8338"/>
+<use href="#b" x="52.50" y="36.8338"/>
+<use href="#s" x="55.90" y="36.8338"/>
+</g>
+<g font-size="16">
+<text x="240" y="230" text-anchor="middle">Área vazia</text>
+<text x="485" y="119" font-weight="bold">Materiais selecionados</text>
+<use href="#s" transform="translate(498 157) scale(7)"/>
+<text x="520" y="162">73 lantejoulas · Ø 3 mm</text>
+<use href="#b" transform="translate(498 194) scale(7)"/>
+<text x="520" y="199">72 miçangas · Ø 2 mm</text>
+<text x="485" y="249">Folga de 0,4 mm</text>
+<text x="485" y="276">Passo de 3,4 mm</text>
+<text x="485" y="329" font-size="14">Saída de análise em CSV</text>
+<text x="485" y="351" font-size="14">DST desabilitado para adornos</text>
+</g></g></svg>

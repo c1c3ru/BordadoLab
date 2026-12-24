@@ -67,6 +67,35 @@ de terceiros. O núcleo .NET 8 independe da interface WinForms.
   1,793 nm de distância para raio de 2 nm), anéis sobrepostos, ilha
   em buraco, folga global e sequência, região mais estreita que o diâmetro.
 
+## BL-004 — Exportação DST experimental (linha)
+- Amplia E1 somente para planos Tatami explícitos. CSV continua simulação.
+  Não emitir modos/dosador de lantejoulas, cores, cortes ou macros.
+- Coordenadas CAD em mm, Y para cima, preservando origem; quantização absoluta
+  em décimos de mm, empate afastando de zero. Deslocamento de até 121 unidades
+  por eixo e coordenadas de até 99.999 unidades; até 500.000 registros incluindo
+  fim. Rejeitar valores não finitos, trajetos vazios/degenerados e pontos longos.
+- Cabeçalho ASCII de 512 bytes (ST conta os registros antes do fim, incluindo
+  saltos; CO zero; limites incluem a origem), registros de três bytes e fim.
+  Saltar até o início de cada trajeto, em passos limitados; emitir um ponto
+  inicial e os pontos seguintes, eliminando duplicatas quantizadas no trajeto.
+  Não criar costura ligando regiões. O fio pode permanecer ligando regiões;
+  alguns leitores/controladores interpretam sequências de saltos como cortes.
+  O comportamento físico não está comprovado.
+- A UI habilita DST apenas após simulação Tatami não vazia, exige confirmação
+  do caráter experimental, não sobrescreve arquivos existentes e grava em
+  arquivo temporário antes da publicação local. Mudança de modo/parâmetros
+  invalida o plano. Sem liberação industrial, GUI Windows e DAHAO pendentes.
+- Verificador externo pyembroidery 1.5.1 (somente QA, não dependência do app):
+  comparar pontos, saltos, fim, sinais, limites e cabeçalho de fixture sintética.
+  Referência: https://github.com/EmbroidePy/pyembroidery/blob/main/pyembroidery/DstReader.py
+
+Reproduzir QA independente (exemplo Bash):
+```sh
+dotnet run --project Tests -c Release -- --synthetic-only --dst-fixture /tmp/bordado-fixture.dst
+python -m pip install pyembroidery==1.5.1
+python tools/verify_dst.py /tmp/bordado-fixture.dst
+```
+
 ## BL-009 — materiais escolhidos pelo operador
 
 - Carregar qualquer arte do subconjunto DXF/PLT documentado, sem vincular
@@ -81,3 +110,5 @@ de terceiros. O núcleo .NET 8 independe da interface WinForms.
 - CSV de análise com identificadores de trajeto distintos e tipos tatami,
   lantejoula e micanga. Somente linha isolada habilita o DST experimental.
   A comparação DXF/PLT permanece uma ferramenta separada de linha e lantejoulas.
+
+[Referência visual da malha mista para QA](docs/BL009-malha.svg) gerada por cálculo independente sobre a moldura sintética. Não é uma captura do Windows.

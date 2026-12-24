@@ -17,7 +17,7 @@ internal sealed class PreviewCanvas : Control
         var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
         var d=Drawing;
         if(d==null){
-            TextRenderer.DrawText(g,"Abra um DXF ou o exemplo FRUTAS",Font,ClientRectangle,Color.DimGray,
+            TextRenderer.DrawText(g,"Abra um DXF/PLT ou o exemplo",Font,ClientRectangle,Color.DimGray,
                 TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
             return;
         }

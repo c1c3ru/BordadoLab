@@ -10,3 +10,5 @@ samples/*
 !samples/example.plt
 BUILD-RESULTS.txt
 TEST-RESULTS.txt
+.agent/**/__pycache__/
+.agent/logs/

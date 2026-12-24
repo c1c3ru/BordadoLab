@@ -63,7 +63,7 @@ Os scripts `test.ps1` e `build-windows.ps1` também exigem as duas amostras. Reg
 
 ## CI e entrega para Windows
 
-O [workflow de CI](.github/workflows/ci.yml) executa os testes sintéticos e compila o Desktop em `windows-latest` nos eventos de push e pull request. A execução do workflow pode ser consultada em [Actions](https://github.com/c1c3ru/BordadoLab/actions). Não há publicação automática de releases nesse fluxo.
+O [workflow de CI](.github/workflows/ci.yml) executa os testes sintéticos e compila o Desktop em `windows-latest` nos eventos de push e pull request. A execução do workflow pode ser consultada em [Actions](https://github.com/c1c3ru/BordadoLab/actions). O [workflow de governança](.github/workflows/governed-agent.yml) verifica a integridade dos testes em PRs e pushes fora de `main`. Consulte os [comandos locais](GOVERNED-AGENT.md#comandos-locais) para conferir as alterações antes de enviar. Não há publicação automática de releases nesse fluxo.
 
 Para produzir uma pasta autocontida para Windows x64 após os testes, execute na raiz do projeto, usando uma pasta de saída nova ou vazia.
 

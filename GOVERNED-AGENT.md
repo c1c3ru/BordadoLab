@@ -6,7 +6,24 @@ Adaptação do [padrão comum v1.0.0](https://github.com/c1c3ru/radareditais/blo
 
 O [workflow público](.github/workflows/ci.yml) executa a suíte sintética e o build Windows com permissão de leitura do conteúdo. O runner é um console .NET. As duas amostras reais ficam fora do repositório.
 
-Os procedimentos abaixo orientam contribuições e revisões. Os hooks de pré-edição e fim de turno, o check `test-integrity` e a publicação de releases **não estão instalados** nesta versão. Até a implementação desses controles, faça a conferência manual. Registre separadamente qualquer verificação que não pôde ser executada.
+O [workflow de governança](.github/workflows/governed-agent.yml) valida os controles em repositórios Git temporários e executa `test-integrity` em PRs e pushes fora de `main`. Usa o script da base quando já existe. Na primeira implantação, usa o da contribuição e requer atenção extra na revisão. Os jobs não publicam releases e não configuram proteção de branch.
+
+Os hooks locais são comandos explícitos. O clone por si só não os conecta a editores ou agentes. Use Git, Python 3.10+ e o SDK .NET 8. No Windows, use `python` no lugar de `python3` quando necessário.
+
+## Comandos locais
+
+Na raiz do clone, antes de editar um caminho, chame o primeiro comando. Depois do commit, atualize a referência e confira o histórico antes do push. Execute a última linha ao fim do trabalho.
+
+```bash
+python3 .agent/hooks/guard.py pre-edit Tests/Program.cs
+git fetch origin main
+python3 .agent/hooks/guard.py integrity origin/main HEAD
+python3 .agent/hooks/guard.py verify
+```
+
+A pré-edição acima demonstra o bloqueio esperado (código 2). Se a alteração de contrato foi aprovada, informe o motivo específico em `GOVERNED_AGENT_OVERRIDE_REASON` apenas para essa chamada. A justificativa fica no diretório Git indicado por `git rev-parse --git-path governed-agent`, em `overrides.jsonl`. O resultado do comando `verify` vai para `verification.jsonl`. Não inclua segredos no motivo. No Bash, os comandos de pré-edição e fim do trabalho também estão disponíveis como `.agent/hooks/block-test-edit.sh CAMINHO` e `.agent/hooks/end-of-turn-tests.sh`.
+
+A pré-edição protege arquivos já versionados em `Tests/`, `.agent/tests/`, os scripts `test.ps1` e `build-windows.ps1` e o exemplo `samples/example.plt`. Novos testes são permitidos. O CI considera edição, remoção, mudança de tipo e renomeação de arquivo protegido desde a base comum. O último commit da contribuição deve trazer um dos dois trailers abaixo. A escolha e o conteúdo do motivo exigem revisão humana. Uma ferramenta que não invoca o hook pode alterar o arquivo localmente. A conferência no servidor e a revisão do próprio workflow continuam necessárias.
 
 ## Desenvolvimento e revisão
 
@@ -33,7 +50,7 @@ Ao alterar testes existentes, registre no último commit uma justificativa espec
 
 ## Verificação ao fim do trabalho
 
-Na raiz do projeto, execute os comandos abaixo. Confira o resultado de cada etapa antes de prosseguir.
+O comando `verify` executa os testes de governança, os passos abaixo e a suíte privada quando ambas as amostras estão presentes. O limite é de 900 segundos por processo. Em clone público, o estado `public-only` indica que a regressão privada continua pendente.
 
 ```powershell
 dotnet run --project Tests -c Release -- --synthetic-only

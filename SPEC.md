@@ -303,7 +303,9 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   Não inferir união. Grupos disjuntos continuam avaliáveis.
 - Atribuir os centros de lantejoula/miçanga e os segmentos Tatami do plano
   existente à região preenchível mais interna. Contar posições de linha por
-  trajeto atribuído pelo ponto médio do segmento horizontal. Para cada
+  trajeto atribuído pelo ponto médio do segmento horizontal. Uma linha que
+  tangencia um vértice ou coincide com uma borda segue a paridade usada para
+  gerá-la e não torna o contorno incerto. Para cada
   material ativo, região sem posição recebe aviso; buraco pela paridade
   não equivale a omissão. Não certificar densidade uniforme ou cobertura física.
 - Se a análise atingir 20 milhões de passos, descartar classificações fechadas

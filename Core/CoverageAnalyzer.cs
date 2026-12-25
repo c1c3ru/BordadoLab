@@ -81,7 +81,7 @@ public static class CoverageAnalyzer
             for(int i=0;i<rings.Length;i++)if(rings[i].Ambiguous)uncertain.Add(groups.Find(i));
             var counts=new int[rings.Length,3];
             int unassigned=0;
-            void Assign(Pt p,int material,int positions){
+            void Assign(Pt p,int material,int positions,bool row=false){
                 int best=-1,candidate=-1;
                 for(int i=0;i<rings.Length;i++){
                     budget.Step();
@@ -89,7 +89,7 @@ public static class CoverageAnalyzer
                     if(!ring.Bounds.Contains(p))continue;
                     int group=groups.Find(i);candidate=group;
                     if(uncertain.Contains(group))continue;
-                    var location=Locate(ring,p,budget);
+                    var location=row?LocateRow(ring,p,budget):Locate(ring,p,budget);
                     if(location==Location.Boundary){uncertain.Add(group);break;}
                     if(location==Location.Inside&&(best<0||ring.Depth>rings[best].Depth))best=i;
                 }
@@ -102,8 +102,10 @@ public static class CoverageAnalyzer
             if(plan.Runs is { } runs)foreach(var run in runs){
                 // O Tatami existente produz segmentos horizontais independentes,
                 // com extremidades na fronteira; seu ponto médio identifica o intervalo.
+                // A linha pode tangenciar um vértice ou coincidir com uma borda sem
+                // que haja dúvida: vale a mesma paridade usada para gerar o trajeto.
                 var a=run.Points[0];var b=run.Points[^1];
-                Assign((a+b)*.5,0,run.Points.Count);
+                Assign((a+b)*.5,0,run.Points.Count,row:true);
             }
             if(plan.Sequins is { } s)foreach(var p in s.Centers)Assign(p,1,1);
             if(plan.Beads is { } bds)foreach(var p in bds.Centers)Assign(p,2,1);
@@ -187,6 +189,20 @@ public static class CoverageAnalyzer
             (ca==0&&cd.Contains(a))||(cb==0&&cd.Contains(b))||
             (ac*ad<0&&ca*cb<0);
     }
+    // Regra semiaberta de FillPlanner.Region.Crossings, sem o caso de fronteira.
+    private static Location LocateRow(Ring ring,Pt p,Budget budget)
+    {
+        if(!ring.Bounds.Contains(p))return Location.Outside;
+        bool inside=false;
+        var points=ring.Points;
+        for(int i=0;i<points.Count;i++){
+            budget.Step();
+            if(CrossesRight(points[i],points[(i+1)%points.Count],p))inside=!inside;
+        }
+        return inside?Location.Inside:Location.Outside;
+    }
+    private static bool CrossesRight(Pt a,Pt b,Pt p)=>
+        (a.Y>p.Y)!=(b.Y>p.Y)&&p.X<a.X+(p.Y-a.Y)*(b.X-a.X)/(b.Y-a.Y);
     private static Location Locate(Ring ring,Pt p,Budget budget)
     {
         if(!ring.Bounds.Contains(p))return Location.Outside;
@@ -196,7 +212,7 @@ public static class CoverageAnalyzer
             budget.Step();
             var a=points[i];var b=points[(i+1)%points.Count];
             if(Box.Segment(a,b).Contains(p)&&Orientation(a,b,p)==0)return Location.Boundary;
-            if((a.Y>p.Y)!=(b.Y>p.Y)&&p.X<a.X+(p.Y-a.Y)*(b.X-a.X)/(b.Y-a.Y))inside=!inside;
+            if(CrossesRight(a,b,p))inside=!inside;
         }
         return inside?Location.Inside:Location.Outside;
     }

@@ -5,6 +5,26 @@ on:
 permissions:
   contents: read
 jobs:
+  layout:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build operator harness
+        run: dotnet build UiTests -c Release
+      - name: Keyboard-only flow and layout at 100%, 125% and 150%
+        shell: pwsh
+        run: |
+          $failed = @()
+          foreach ($display in @(@(1024, 768, 100), @(1366, 768, 125), @(1920, 1080, 150))) {
+            ./.github/scripts/set-ci-display.ps1 @display
+            dotnet run --project UiTests -c Release --no-build -- --layout --scale $display[2]
+            if ($LASTEXITCODE -ne 0) { $failed += "$($display[2])%" }
+          }
+          if ($failed) { throw "Layout failed at $($failed -join ', ')" }
   test:
     runs-on: windows-latest
     steps:

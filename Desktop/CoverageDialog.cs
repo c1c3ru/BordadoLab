@@ -3,14 +3,15 @@ using BordadoLab.Core;
 
 namespace BordadoLab.Desktop;
 
-internal sealed class CoverageDialog : Form
+internal sealed class CoverageDialog : AppWindow
 {
     internal CoverageDialog(Drawing drawing,CoverageReport report,bool forSaving)
     {
         Text="Cobertura da arte • revisão geométrica";
-        Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.CenterParent;
+        StartPosition=FormStartPosition.CenterParent;
         ClientSize=new Size(980,680);MinimumSize=new Size(700,480);
         var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=1,RowCount=4};
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent,45));
         root.RowStyles.Add(new RowStyle(SizeType.Percent,55));
@@ -69,7 +70,7 @@ internal sealed class CoverageDialog : Form
             }
             row.Controls.Add(proceed);
         }
-        actions.Controls.Add(row);root.Controls.Add(actions,0,3);
+        actions.Controls.Add(row);root.Controls.Add(actions,0,3);WrapText(root,root);
     }
 }
 

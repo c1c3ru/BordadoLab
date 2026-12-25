@@ -2,7 +2,7 @@ using BordadoLab.Core;
 
 namespace BordadoLab.Desktop;
 
-internal sealed class DecorationDialog : Form
+internal sealed class DecorationDialog : AppWindow
 {
     private sealed record Channel(ComboBox Code, ComboBox Side)
     {
@@ -18,7 +18,6 @@ internal sealed class DecorationDialog : Form
     internal DecorationDialog(MaterialPlan plan)
     {
         Text = "DST de adornos • apenas para inspeção";
-        Font = new Font("Segoe UI", 10);
         StartPosition = FormStartPosition.CenterParent;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;

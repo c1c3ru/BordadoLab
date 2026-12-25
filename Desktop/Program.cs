@@ -13,11 +13,11 @@ internal static class Program
     }
 }
 
-internal sealed class MainForm : Form
+internal sealed class MainForm : AppWindow
 {
     private readonly IDrawingImporter dxfImporter;
     private readonly IDrawingImporter pltImporter;
-    private readonly PreviewCanvas preview=new(){Dock=DockStyle.Fill};
+    private readonly PreviewCanvas preview=new(){Dock=DockStyle.Fill,TabStop=false,AccessibleName="Prévia do desenho"};
     private readonly Button open=new(){Text="Abrir DXF / PLT…",AutoSize=true};
     private readonly Button sample=new(){Text="Abrir exemplo",AutoSize=true};
     private readonly Button inspectDst=new(){Text="Visualizar DST (somente leitura)…",AutoSize=true};
@@ -53,10 +53,10 @@ internal sealed class MainForm : Form
         this.dxfImporter=dxfImporter;
         this.pltImporter=pltImporter;
         Text="BordadoLab — Digitalização experimental";
-        Font=new Font("Segoe UI",10);
         MinimumSize=new Size(850,660);Size=new Size(1200,800);
         StartPosition=FormStartPosition.CenterScreen;
         var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Padding=new Padding(12)};
+        root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,365));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         var sidebar=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(4,4,10,4)};
@@ -77,6 +77,7 @@ internal sealed class MainForm : Form
         sidebar.Controls.Add(status);sidebar.Controls.Add(warning);
         root.Controls.Add(sidebar,0,0);
         var right=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=2,ColumnCount=1,Padding=new Padding(8,0,0,0)};
+        right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         right.Controls.Add(preview,0,0);
         var legend=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Padding=new Padding(8)};
@@ -104,6 +105,7 @@ internal sealed class MainForm : Form
         export.Click+=(_,_)=>Export();
         exportDst.Click+=async (_,_)=>await ExportDst();
         exportDecorations.Click+=async (_,_)=>await ExportDecorations();
+        WrapText(sidebar,sidebar);
         RefreshFields();
     }
 
@@ -160,7 +162,7 @@ internal sealed class MainForm : Form
         if(drawing!=null)status.Text=generate.Enabled?"Gere uma nova simulação.":"Marque um ou mais materiais.";
     }
     private bool ConfirmComparisonSettings(out double s,out double l,out double d,out double g){
-        using var settings=new Form{Text="Medidas da comparação",StartPosition=FormStartPosition.CenterParent,
+        using var settings=new AppWindow{Text="Medidas da comparação",StartPosition=FormStartPosition.CenterParent,
             AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,FormBorderStyle=FormBorderStyle.FixedDialog,
             MinimizeBox=false,MaximizeBox=false,Font=Font};
         var fields=new FlowLayoutPanel{AutoSize=true,FlowDirection=FlowDirection.TopDown,

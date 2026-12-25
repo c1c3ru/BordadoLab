@@ -2,7 +2,7 @@ using BordadoLab.Core;
 
 namespace BordadoLab.Desktop;
 
-internal sealed class HoopDialog : Form
+internal sealed class HoopDialog : AppWindow
 {
     private readonly HoopCheck check;
     private readonly TextBox reference = new() { AccessibleName = "Referência do equipamento e bastidor",
@@ -22,20 +22,18 @@ internal sealed class HoopDialog : Form
         this.check = check;
         preview = new HoopPreview(check.Document);
         Text = "Conferência do bastidor · DST experimental";
-        Font = new Font("Segoe UI", 10);
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = false;
         MinimumSize = new Size(540, 410);
         ClientSize = new Size(790, 572);
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2,
             Padding = new Padding(12) };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
-        var body = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, AutoSizeMode = AutoSizeMode.GrowAndShrink };
-        scroll.Controls.Add(body);
-        root.Controls.Add(scroll, 0, 0);
+        var body = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true,
+            FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        root.Controls.Add(body, 0, 0);
         Controls.Add(root);
 
         var doc = check.Document;
@@ -55,7 +53,7 @@ internal sealed class HoopDialog : Form
         body.Controls.Add(Note(reference.AccessibleName! + " (obrigatória com área informada)"));
         body.Controls.Add(reference);
         reference.TextChanged += (_, _) => UpdateCheck();
-        var fields = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        var fields = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
         foreach (var field in new[] { width, height, x, y })
         {
             var column = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown,
@@ -76,6 +74,10 @@ internal sealed class HoopDialog : Form
         actions.Controls.Add(save);
         root.Controls.Add(actions, 0, 1);
         CancelButton = cancel;
+        WrapText(body, body);
+        acknowledge.TextChanged += (_, _) => RefreshWrap();
+        body.SizeChanged += (_, _) => preview.Width =
+            Math.Max(200, body.Width - SystemInformation.VerticalScrollBarWidth - preview.Margin.Horizontal);
         acknowledge.CheckedChanged += (_, _) => save.Enabled = acknowledge.Checked;
         UpdateCheck();
     }

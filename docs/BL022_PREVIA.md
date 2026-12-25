@@ -17,6 +17,8 @@ Medições de 25/12/2026 UTC nos executores Windows Server 2025 (build 26100) do
 
 Antes: commit `ede2cfd`, AMD Family 25 Model 17. Depois: commit `0a03a2a`, Intel Family 6 Model 207. Os processadores são diferentes, então o primeiro desenho não é comparável entre as colunas. A queda ao repetir e redimensionar vem de não redesenhar. O pico de memória do processo foi de 252 MiB antes e 274 MiB depois.
 
+Cancelar o cálculo do plano de 350 mm devolveu a janela em até 27 ms, em seis cancelamentos seguidos na janela principal real (commit `8b07adf`). O cálculo seguinte terminou normalmente. A medida anterior à mudança não foi feita.
+
 As impressões digitais das seis imagens são iguais antes e depois.
 
 ## Metas

@@ -6,6 +6,9 @@ public sealed class DxfImporter : IDrawingImporter
 {
     private const int MaxPairs=500_000, MaxVertices=100_000;
     private const double ClosureTolerance=0.05;
+    /// <summary>Distância máxima, em mm, entre a curva exata e a poligonal: um décimo da resolução DST.</summary>
+    public const double CurveTolerance=0.01;
+    private const int BaseSteps=8, MaxDepth=32;
     private readonly record struct Pair(int Code,string Value);
 
     public Drawing Read(TextReader reader)
@@ -137,7 +140,10 @@ public sealed class DxfImporter : IDrawingImporter
     private static Contour Circle(List<Pair> p){
         var center=Point(p,10,20); double r=Get(p,40);
         if(r<=0||r>100_000) throw new FormatException("Raio inválido.");
+        // Flecha de cada corda: 2r·sen²(pi/2n). Nunca usar menos segmentos que a amostragem por comprimento.
         int n=(int)Math.Clamp(Math.Ceiling(2*Math.PI*r/0.2),32,4096);
+        if(r>CurveTolerance)
+            n=Math.Max(n,(int)Math.Ceiling(Math.PI/(2*Math.Asin(Math.Sqrt(CurveTolerance/(2*r))))));
         var pts=Enumerable.Range(0,n).Select(i=>CheckedPoint(center.X+r*Math.Cos(i*2*Math.PI/n),center.Y+r*Math.Sin(i*2*Math.PI/n))).ToArray();
         return Complete("CIRCLE",pts,true,false);
     }
@@ -153,23 +159,67 @@ public sealed class DxfImporter : IDrawingImporter
         if(weights.Length!=control.Length||weights.Any(w=>w<=0||w>1e12))
             throw new FormatException("Spline: pesos inválidos.");
         var sampled=new List<Pt>();
+        int pieces=0;
         for(int span=degree;span<control.Length;span++){
             double lo=knots[span],hi=knots[span+1]; if(hi<=lo)continue;
-            // Amostragem constante por intervalo de nós; aproximação, não tesselação CAD exata.
-            for(int step=0;step<=8;step++){
-                var point=Evaluate(control,weights,knots,degree,span,lo+(hi-lo)*step/8);
-                if(sampled.Count==0||sampled[^1].Distance(point)>1e-9)sampled.Add(point);
-                if(sampled.Count>MaxVertices)throw new FormatException("Spline excede limite de amostragem.");
+            // Oito trechos iniciais por intervalo de nós; cada um é dividido até caber na tolerância.
+            double from=lo;var start=Evaluate(control,weights,knots,degree,span,lo);
+            Append(start);
+            for(int step=1;step<=BaseSteps;step++){
+                double to=lo+(hi-lo)*step/BaseSteps;
+                var end=Evaluate(control,weights,knots,degree,span,to);
+                Refine(span,from,start,to,end,0);
+                from=to;start=end;
             }
         }
         if(sampled.Count<2)throw new FormatException("Spline sem comprimento.");
         return Complete("SPLINE",sampled.ToArray(),(Int(p,70,0)&1)!=0,true);
+
+        void Append(Pt point){
+            if(sampled.Count==0||sampled[^1].Distance(point)>1e-9)sampled.Add(point);
+        }
+        void Refine(int span,double a,Pt start,double b,Pt end,int depth){
+            if(WithinTolerance(control,weights,knots,degree,span,a,start,b,end)){
+                // Contar trechos, e não só vértices: pontos coincidentes também custam trabalho.
+                if(++pieces>=MaxVertices)throw OutOfTolerance();
+                Append(end);return;
+            }
+            double middle=a+(b-a)/2;
+            if(depth==MaxDepth||middle<=a||middle>=b)throw OutOfTolerance();
+            var point=Evaluate(control,weights,knots,degree,span,middle);
+            Refine(span,a,start,middle,point,depth+1);
+            Refine(span,middle,point,b,end,depth+1);
+        }
+    }
+    private static FormatException OutOfTolerance()=>new(
+        "Spline não pôde ser aproximada com tolerância de 0,01 mm dentro do limite de 100.000 vértices. Simplifique ou divida a curva no editor e exporte novamente.");
+
+    // Com pesos positivos, o trecho [a,b] fica no fecho convexo dos seus pontos de
+    // controle de Bézier. Se todos distam da corda no máximo a tolerância, a curva
+    // também dista: é um limite garantido, não uma estimativa por amostras.
+    private static bool WithinTolerance(Pt[] cp,double[] w,double[] u,int degree,int span,double a,Pt start,double b,Pt end){
+        var chord=end-start;double length=chord.X*chord.X+chord.Y*chord.Y;
+        var arguments=new double[degree];
+        Array.Fill(arguments,a);
+        for(int k=0;k<degree-1;k++){
+            arguments[k]=b;
+            var v=Blossom(cp,w,u,degree,span,arguments)-start;
+            double t=length==0?0:Math.Clamp((v.X*chord.X+v.Y*chord.Y)/length,0,1);
+            if(!(v.Distance(chord*t)<=CurveTolerance))return false;
+        }
+        return true;
     }
     private static Pt Evaluate(Pt[] cp,double[] w,double[] u,int degree,int span,double t){
+        var arguments=new double[degree];Array.Fill(arguments,t);
+        return Blossom(cp,w,u,degree,span,arguments);
+    }
+    // De Boor com um argumento por nível. Argumentos iguais dão o ponto da curva;
+    // extremos a/b misturados dão os pontos de controle de Bézier do trecho [a,b].
+    private static Pt Blossom(Pt[] cp,double[] w,double[] u,int degree,int span,double[] t){
         var xs=new double[degree+1];var ys=new double[degree+1];var ws=new double[degree+1];
         for(int j=0;j<=degree;j++){int i=span-degree+j;ws[j]=w[i];xs[j]=cp[i].X*w[i];ys[j]=cp[i].Y*w[i];}
         for(int r=1;r<=degree;r++)for(int j=degree;j>=r;j--){
-            int i=span-degree+j;double den=u[i+degree-r+1]-u[i];double a=den==0?0:(t-u[i])/den;
+            int i=span-degree+j;double den=u[i+degree-r+1]-u[i];double a=den==0?0:(t[r-1]-u[i])/den;
             xs[j]=(1-a)*xs[j-1]+a*xs[j];ys[j]=(1-a)*ys[j-1]+a*ys[j];ws[j]=(1-a)*ws[j-1]+a*ws[j];
         }
         return CheckedPoint(xs[degree]/ws[degree],ys[degree]/ws[degree]);

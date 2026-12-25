@@ -10,7 +10,7 @@ de terceiros. O núcleo .NET 10 independe da interface WinForms.
   entidades não suportadas; a mensagem identifica o motivo. Unidade diferente
   de mm não é assumida. Sem INSERT, HATCH, ARCs, bulge, DXF binário ou 3D.
 - I2: splines avaliadas por de Boor racional, com amostragem por intervalo
-  não nulo de nó; aproximação poligonal de resolução fixa, não precisão CAD garantida.
+  não nulo de nó; aproximação poligonal com tolerância de 0,01 mm (ver BL-020).
 - G1: somente contornos explicitamente fechados e com área não nula entram no
   preenchimento. Sem fechar automaticamente caminhos abertos, mesmo quase
   coincidentes. Contorno marcado como fechado mas com lacuna >0,05 mm é rejeitado

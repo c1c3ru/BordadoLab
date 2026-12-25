@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+    <CorePath Condition="'$(CorePath)' == ''">../../Core/Core.csproj</CorePath>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="$(CorePath)" /></ItemGroup>
+</Project>

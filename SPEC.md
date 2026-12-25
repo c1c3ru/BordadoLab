@@ -244,3 +244,25 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   exclusões ou incertezas exige ciência explícita para inspeção. Cancelar
   preserva arquivos; cada exportação exige nova revisão e mudança de arte ou
   parâmetros invalida plano e diagnóstico. BL-014 e BL-015 continuam ativos.
+
+## BL-022 — cancelamento cooperativo (primeiro recorte)
+
+- Importação DXF/PLT, cálculo de comparação, geração Tatami/adornos e
+  diagnóstico de cobertura recebem um token cooperativo; preservar unidades,
+  limites, ordem e validação existentes. Verificar cancelamento durante leitura,
+  subdivisão, malha, classificação e antes de publicar o resultado.
+- Uma única operação ativa; o botão Cancelar operação solicita interrupção
+  e permanece desabilitado até o worker terminar. Parâmetros e ações que
+  substituem a arte ficam bloqueados durante o trabalho; fechar a janela
+  durante trabalho solicita interrupção quando disponível e exige nova tentativa
+  após o término. Não descartar controles antes da conclusão.
+- Importação cancelada mantém arte/plano vazios; geração cancelada não publica
+  plano ou cobertura parcial. Comparação cancelada não abre o resultado.
+- CSV usa o plano atual e grava fora da thread gráfica; token verificado
+  antes e durante escrita e antes da transferência sem sobrescrita. O arquivo
+  temporário desta tentativa é removido ao cancelar; após a última verificação que inicia a transferência definitiva, uma
+  solicitação tardia não desfaz um salvamento concluído.
+- Neste recorte a codificação/verificação DST e a inspeção DST continuam
+  sem cancelamento cooperativo. Modais não são interrompidos, apenas cancelados
+  normalmente pelo operador. Medições de desenho da prévia, redimensionamento,
+  DPI e ciclos interativos Windows ainda são pendentes em #35/#34.

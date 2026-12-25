@@ -38,14 +38,15 @@ public sealed record ComparisonSide(Drawing Drawing,DrawingBounds Bounds,IReadOn
 public sealed record DrawingComparison(ComparisonSide Dxf,ComparisonSide Plt,DrawingBounds SharedBounds)
 {
     /// <summary>Mesmo conjunto de parâmetros; não transforma as coordenadas de entrada.</summary>
-    public static DrawingComparison Create(Drawing dxf,Drawing plt,double spacing,double length,double diameter,double gap)
+    public static DrawingComparison Create(Drawing dxf,Drawing plt,double spacing,double length,double diameter,double gap,CancellationToken cancellationToken=default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var db=DrawingBounds.From(dxf);var pb=DrawingBounds.From(plt);
         var shared=db.Union(pb);
         if(!double.IsFinite(shared.Width)||!double.IsFinite(shared.Height))
             throw new ArgumentException("Dimensão conjunta inválida.");
         ComparisonSide Side(Drawing d,DrawingBounds bounds)=>
-            new(d,bounds,FillPlanner.Tatami(d,spacing,length),FillPlanner.Sequins(d,diameter,gap));
+            new(d,bounds,FillPlanner.Tatami(d,spacing,length,cancellationToken),FillPlanner.Sequins(d,diameter,gap,cancellationToken));
         return new(Side(dxf,db),Side(plt,pb),shared);
     }
 }

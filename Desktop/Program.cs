@@ -23,6 +23,7 @@ internal sealed class MainForm : Form
     private readonly Button inspectDst=new(){Text="Visualizar DST (somente leitura)…",AutoSize=true};
     private readonly Button compare=new(){Text="Comparar DXF e PLT…",AutoSize=true};
     private readonly Button generate=new(){Text="Gerar simulação",AutoSize=true,Enabled=false};
+    private readonly Button reviewCoverage=new(){Text="Revisar cobertura…",AutoSize=true,Enabled=false};
     private readonly Button export=new(){Text="Salvar CSV de simulação…",AutoSize=true,Enabled=false};
     private readonly Button exportDst=new(){Text="Salvar DST experimental (linha)…",AutoSize=true,Enabled=false};
     private readonly Button exportDecorations=new(){Text="Salvar DST de adornos (teste)…",AutoSize=true,Enabled=false};
@@ -42,6 +43,7 @@ internal sealed class MainForm : Form
     private readonly Label warning=new(){Text="CSV é simulação. Para DST de adornos, marque a reserva antes de simular. DST apenas para inspeção. Não carregar na máquina. Sem DHE.",AutoSize=true,MaximumSize=new Size(350,0),ForeColor=Color.DarkRed};
     private Drawing? drawing;
     private MaterialPlan? plan;
+    private CoverageReport? coverage;
     private bool busy;
 
     public MainForm(IDrawingImporter dxfImporter, IDrawingImporter pltImporter)
@@ -68,7 +70,7 @@ internal sealed class MainForm : Form
         sidebar.Controls.Add(Field("Diâmetro da miçanga (mm)",beadDiameter));
         sidebar.Controls.Add(Field("Folga entre peças (mm)",gap));
         sidebar.Controls.Add(reserve);
-        sidebar.Controls.Add(outlines);sidebar.Controls.Add(generate);sidebar.Controls.Add(export);sidebar.Controls.Add(exportDst);
+        sidebar.Controls.Add(outlines);sidebar.Controls.Add(generate);sidebar.Controls.Add(reviewCoverage);sidebar.Controls.Add(export);sidebar.Controls.Add(exportDst);
         sidebar.Controls.Add(exportDecorations);
         sidebar.Controls.Add(status);sidebar.Controls.Add(warning);
         root.Controls.Add(sidebar,0,0);
@@ -95,6 +97,7 @@ internal sealed class MainForm : Form
         compare.Click+=async (_,_)=>await CompareDrawings();
         inspectDst.Click+=async (_,_)=>await InspectDst();
         generate.Click+=async (_,_)=>await Generate();
+        reviewCoverage.Click+=(_,_)=>ReviewCoverage(false);
         export.Click+=(_,_)=>Export();
         exportDst.Click+=async (_,_)=>await ExportDst();
         exportDecorations.Click+=async (_,_)=>await ExportDecorations();
@@ -124,13 +127,14 @@ internal sealed class MainForm : Form
     }
     private void SetBusy(bool value){
         busy=value;open.Enabled=!value;sample.Enabled=!value;compare.Enabled=!value;inspectDst.Enabled=!value;
+        reviewCoverage.Enabled=!value&&coverage!=null;
         export.Enabled=!value&&plan!=null;
         exportDecorations.Enabled=!value&&plan?.CanExportDecorations==true;
         exportDst.Enabled=!value&&plan?.CanExportDst==true;
         RefreshFields();
     }
     private void ClearPlan(){
-        plan=null;preview.Runs=null;preview.Sequins=null;preview.Beads=null;
+        plan=null;coverage=null;reviewCoverage.Enabled=false;preview.Runs=null;preview.Sequins=null;preview.Beads=null;
         preview.Invalidate();export.Enabled=false;exportDst.Enabled=false;exportDecorations.Enabled=false;
         if(drawing!=null)status.Text=generate.Enabled?"Gere uma nova simulação.":"Marque um ou mais materiais.";
     }
@@ -226,8 +230,11 @@ internal sealed class MainForm : Form
         try{
             var options=new MaterialOptions(thread.Checked,sequin.Checked,bead.Checked,
                 (double)spacing.Value,(double)stitch.Value,(double)diameter.Value,(double)beadDiameter.Value,(double)gap.Value,reserve.Checked);
-            var result=await Task.Run(()=>MaterialPlan.Create(d,options));
-            plan=result;
+            var (result,diagnostic)=await Task.Run(()=>{
+                var generated=MaterialPlan.Create(d,options);
+                return (generated,CoverageAnalyzer.Analyze(d,generated));
+            });
+            plan=result;coverage=diagnostic;
             preview.Runs=result.Runs;preview.Sequins=result.Sequins;preview.Beads=result.Beads;
             var items=new List<string>();
             if(result.Runs is { } runs)items.Add($"{runs.Count:N0} trajetos · {runs.Sum(r=>r.Points.Count):N0} posições");
@@ -236,12 +243,20 @@ internal sealed class MainForm : Form
             if(options.Sequins&&options.Beads)items.Add("Adornos alternados na malha do maior diâmetro.");
             status.Text=string.Join(Environment.NewLine,items);
             if(d.OpenCount>0)status.Text+="\n"+d.OpenCount+" contornos abertos excluídos.";
+            status.Text+=diagnostic.HasWarnings?"\nAtenção: revise a cobertura por região.":"\nRevise a cobertura antes de salvar.";
             preview.Invalidate();
         }catch(Exception ex){ClearPlan();status.Text="Não foi possível gerar: "+ex.Message;}
         finally{SetBusy(false);}
     }
+    private bool ReviewCoverage(bool forSaving){
+        if(busy||drawing==null||plan==null||coverage==null)return false;
+        using var dialog=new CoverageDialog(drawing,coverage,forSaving);
+        bool accepted=dialog.ShowDialog(this)==DialogResult.OK;
+        if(forSaving&&!accepted)status.Text="Salvamento cancelado; revise a cobertura.";
+        return accepted;
+    }
     private async Task ExportDecorations(){
-        if(busy||plan is not {CanExportDecorations:true} current)return;
+        if(busy||plan is not {CanExportDecorations:true} current||!ReviewCoverage(true))return;
         using var settings=new DecorationDialog(current);
         if(settings.ShowDialog(this)!=DialogResult.OK)return;
         var s=settings.Sequins;
@@ -255,7 +270,7 @@ internal sealed class MainForm : Form
         finally{SetBusy(false);}
     }
     private async Task ExportDst(){
-        if(busy||plan?.CanExportDst!=true||plan.Runs is not { } runs)return;
+        if(busy||plan?.CanExportDst!=true||plan.Runs is not { } runs||!ReviewCoverage(true))return;
         if(MessageBox.Show(this,"DST experimental apenas para análise. Não use na máquina antes da validação controlada. Continuar?",
             "Exportar DST experimental",MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK)return;
         SetBusy(true);
@@ -292,7 +307,7 @@ internal sealed class MainForm : Form
         }
     }
     private void Export(){
-        if(busy||plan==null)return;
+        if(busy||plan==null||!ReviewCoverage(true))return;
         using var dialog=new SaveFileDialog{Filter="CSV de simulação (*.csv)|*.csv",FileName="simulacao.csv",DefaultExt="csv",AddExtension=true,OverwritePrompt=false};
         if(dialog.ShowDialog(this)!=DialogResult.OK)return;
         try{

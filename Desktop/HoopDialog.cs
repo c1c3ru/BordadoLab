@@ -31,11 +31,9 @@ internal sealed class HoopDialog : AppWindow
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
-        var body = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, AutoSizeMode = AutoSizeMode.GrowAndShrink };
-        scroll.Controls.Add(body);
-        root.Controls.Add(scroll, 0, 0);
+        var body = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true,
+            FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        root.Controls.Add(body, 0, 0);
         Controls.Add(root);
 
         var doc = check.Document;
@@ -76,9 +74,10 @@ internal sealed class HoopDialog : AppWindow
         actions.Controls.Add(save);
         root.Controls.Add(actions, 0, 1);
         CancelButton = cancel;
-        WrapText(scroll, body);
-        scroll.SizeChanged += (_, _) => preview.Width =
-            Math.Max(200, scroll.Width - SystemInformation.VerticalScrollBarWidth - preview.Margin.Horizontal);
+        WrapText(body, body);
+        acknowledge.TextChanged += (_, _) => RefreshWrap();
+        body.SizeChanged += (_, _) => preview.Width =
+            Math.Max(200, body.Width - SystemInformation.VerticalScrollBarWidth - preview.Margin.Horizontal);
         acknowledge.CheckedChanged += (_, _) => save.Enabled = acknowledge.Checked;
         UpdateCheck();
     }

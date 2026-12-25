@@ -72,6 +72,33 @@ internal static partial class Program
         }
     }
 
+    /// <summary>Defeitos que não aparecem como corte pelo painel: sobreposição, texto oculto e área espremida.</summary>
+    private static void Usable(Form form,Control control,string name)
+    {
+        void Report(string text)=>problems.Add($"{scaleName} · {name}: {text}");
+        int Unit(int value)=>value*form.DeviceDpi/96;
+        foreach(Control other in control.Parent!.Controls)
+            if(other!=control&&other.Visible&&control.Parent is not UpDownBase){
+                var shared=Rectangle.Intersect(control.Bounds,other.Bounds);
+                if(shared.Width>2&&shared.Height>2)Report($"{Describe(control)} sobreposto a {Describe(other)}");
+            }
+        if(control is CheckBox box){
+            var line=box.GetPreferredSize(Size.Empty);
+            var text=TextRenderer.MeasureText(box.Text,box.Font);
+            int height=TextRenderer.MeasureText(box.Text,box.Font,new(Math.Max(1,box.Width-(line.Width-text.Width)),0),TextFormatFlags.WordBreak).Height;
+            if(line.Width>box.Width+2&&height>box.Height+2)Report($"texto oculto em {Describe(box)}");
+        }
+        if(control is ComboBox combo)
+            foreach(var item in combo.Items)
+                if(TextRenderer.MeasureText(combo.GetItemText(item),combo.Font).Width>combo.Width-SystemInformation.VerticalScrollBarWidth)
+                    Report($"opção \"{item}\" não cabe em {Describe(combo)}");
+        if(control is ListView list){
+            if(list.Height<Unit(70))Report($"lista com {list.Height} px de altura");
+            foreach(ColumnHeader column in list.Columns)
+                if(TextRenderer.MeasureText(column.Text,list.Font).Width>column.Width)Report($"título \"{column.Text}\" não cabe na coluna");
+        }
+    }
+
     private static async Task Audit(Form form,string name)
     {
         await Task.Delay(60);
@@ -81,9 +108,12 @@ internal static partial class Program
         foreach(var control in Descendants(form).Where(c=>c.Visible&&c.Width>0&&c is ButtonBase or ComboBox or NumericUpDown or TextBox or Label or ListView)){
             if(!control.Visible||control.Parent is UpDownBase)continue;
             Hidden(form,control,"layout "+name);
+            Usable(form,control,name);
             if(control is ButtonBase or Label&&control.GetPreferredSize(new(control.Width,0)) is var need&&(need.Height>control.Height+2||need.Width>control.Width+2))
                 problems.Add($"{scaleName} · {name}: texto não cabe em {Describe(control)}: {control.Size} para {need}");
         }
+        foreach(var canvas in Descendants(form).Where(c=>c.Visible&&c.GetType().Name.Contains("Preview")))
+            if(canvas.Height<60*form.DeviceDpi/96)problems.Add($"{scaleName} · {name}: prévia com {canvas.Height} px de altura");
         if(captures==null)return;
         using var image=new Bitmap(form.Width,form.Height,PixelFormat.Format32bppArgb);
         form.DrawToBitmap(image,new(Point.Empty,image.Size));

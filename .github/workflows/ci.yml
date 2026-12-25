@@ -34,3 +34,17 @@ jobs:
           dotnet publish Desktop -c Release -r win-x64 --self-contained true -o $qa
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./tools/verify_windows.ps1 -PackagePath $qa
+      - name: Build, extract and verify the QA package (not published)
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'qa-package'
+          python tools/qa_package.py $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $extracted = Join-Path $env:RUNNER_TEMP 'qa-extracted'
+          Expand-Archive -Path "$out/*.zip" -DestinationPath $extracted
+          Set-Location (Get-ChildItem -LiteralPath $extracted -Directory).FullName
+          # Same commands as LEIA-ME.txt, in Windows PowerShell 5.1.
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\verify_package.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\verify_windows.ps1 -PackagePath .\app
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

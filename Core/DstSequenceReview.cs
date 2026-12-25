@@ -1,0 +1,88 @@
+namespace BordadoLab.Core;
+
+/// <summary>Conferência digital da ordem esperada; não é validação física.</summary>
+public enum SequenceOrder { Inconsistent,ConsistentWithLineProfile,ConsistentWithDecorationProfile,ConsistentWithMixedProfile }
+public sealed record SequenceLink(int FirstRecord,int RecordCount,Pt From,Pt To,double LengthMm,bool AfterStitch);
+public sealed record SequenceReport(int StitchRecords,double StitchLengthMm,int ConventionalJumpRecords,int ModeJumpRecords,
+    int ModeToggles,int ColorChanges,int FirstSpecialRecord,Pt? FirstStitch,Pt? LastStitch,
+    SequenceOrder Order,IReadOnlyList<SequenceLink> Links)
+{
+    public bool IsMachineApproved=>false;
+    public int PotentialLinks=>Links.Count(l=>l.AfterStitch&&l.LengthMm>0);
+    public double TotalJumpLengthMm=>Links.Sum(l=>l.LengthMm);
+}
+
+/// <summary>Avalia os registros emitidos; saltos não implicam corte ou mudança de agulha.</summary>
+public static class DstSequenceReview
+{
+    private static double Length(DstEvent e)=>Math.Sqrt((double)e.Dx*e.Dx+(double)e.Dy*e.Dy)/10;
+    private static Pt Position(DstEvent e)=>new(e.X/10d,e.Y/10d);
+    private static (double X,double Y) Grid(Pt p)=>(Math.Round(p.X*10,MidpointRounding.AwayFromZero),
+        Math.Round(p.Y*10,MidpointRounding.AwayFromZero));
+
+    private static int ExpectedThreadPositions(MaterialPlan plan)
+    {
+        int total=0;
+        if(plan.Runs==null)return 0;
+        foreach(var run in plan.Runs){
+            if(run.Points.Count==0)continue;
+            var previous=Grid(run.Points[0]);total++;
+            for(int i=1;i<run.Points.Count;i++){
+                var current=Grid(run.Points[i]);
+                if(current!=previous){total++;previous=current;}
+            }
+        }
+        return total;
+    }
+
+    public static SequenceReport Analyze(DstDocument document,MaterialPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(document);ArgumentNullException.ThrowIfNull(plan);
+        var links=new List<SequenceLink>();
+        int stitches=0,jumps=0,modeJumps=0,toggles=0,colors=0,firstSpecial=0,beforeSpecial=0;
+        double stitchLength=0;
+        Pt? first=null,last=null;
+        var events=document.Events;
+        for(int i=0;i<events.Count;i++){
+            var e=events[i];
+            switch(e.Kind){
+                case DstEventKind.Stitch:
+                    stitches++;stitchLength+=Length(e);
+                    if(firstSpecial==0)beforeSpecial++;
+                    first??=Position(e);last=Position(e);
+                    break;
+                case DstEventKind.Jump:
+                    int start=i,count=0;double length=0;
+                    var from=new Pt((e.X-e.Dx)/10d,(e.Y-e.Dy)/10d);
+                    var to=Position(e);
+                    while(i<events.Count&&events[i].Kind==DstEventKind.Jump){
+                        var jump=events[i];length+=Length(jump);to=Position(jump);count++;i++;
+                    }
+                    i--;jumps+=count;
+                    links.Add(new(start+1,count,from,to,length,first.HasValue));
+                    break;
+                case DstEventKind.ModeToggle:
+                    if(firstSpecial==0)firstSpecial=i+1;
+                    toggles++;break;
+                case DstEventKind.ModeJump:
+                    if(firstSpecial==0)firstSpecial=i+1;
+                    modeJumps++;break;
+                case DstEventKind.ColorChange:colors++;break;
+            }
+        }
+        int expectedThread=ExpectedThreadPositions(plan);
+        int decorations=(plan.Sequins?.Centers.Count??0)+(plan.Beads?.Centers.Count??0);
+        var order=SequenceOrder.Inconsistent;
+        if(colors==0&&events.Count>0&&events[^1].Kind==DstEventKind.End&&!events[^1].SpecialMode){
+            if(decorations==0&&firstSpecial==0&&stitches==expectedThread)
+                order=SequenceOrder.ConsistentWithLineProfile;
+            // O perfil existente emite o ponto de entrada da primeira fixação
+            // antes da primeira alternância. A contagem não valida todos os
+            // bytes, códigos ou materiais: a comparação completa é BL-018.
+            else if(decorations>0&&firstSpecial>0&&beforeSpecial==expectedThread+1&&
+                toggles==2*decorations&&modeJumps>=decorations&&stitches==expectedThread+2*decorations)
+                order=expectedThread>0?SequenceOrder.ConsistentWithMixedProfile:SequenceOrder.ConsistentWithDecorationProfile;
+        }
+        return new(stitches,stitchLength,jumps,modeJumps,toggles,colors,firstSpecial,first,last,order,links.AsReadOnly());
+    }
+}

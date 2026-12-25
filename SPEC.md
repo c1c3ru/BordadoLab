@@ -245,24 +245,21 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   preserva arquivos; cada exportação exige nova revisão e mudança de arte ou
   parâmetros invalida plano e diagnóstico. BL-014 e BL-015 continuam ativos.
 
-## BL-022 — cancelamento cooperativo (primeiro recorte)
+## BL-025 — sequência e ligações do DST experimental
 
-- Importação DXF/PLT, cálculo de comparação, geração Tatami/adornos e
-  diagnóstico de cobertura recebem um token cooperativo; preservar unidades,
-  limites, ordem e validação existentes. Verificar cancelamento durante leitura,
-  subdivisão, malha, classificação e antes de publicar o resultado.
-- Uma única operação ativa; o botão Cancelar operação solicita interrupção
-  e permanece desabilitado até o worker terminar. Parâmetros e ações que
-  substituem a arte ficam bloqueados durante o trabalho; fechar a janela
-  durante trabalho solicita interrupção quando disponível e exige nova tentativa
-  após o término. Não descartar controles antes da conclusão.
-- Importação cancelada mantém arte/plano vazios; geração cancelada não publica
-  plano ou cobertura parcial. Comparação cancelada não abre o resultado.
-- CSV usa o plano atual e grava fora da thread gráfica; token verificado
-  antes e durante escrita e antes da transferência sem sobrescrita. O arquivo
-  temporário desta tentativa é removido ao cancelar; após a última verificação que inicia a transferência definitiva, uma
-  solicitação tardia não desfaz um salvamento concluído.
-- Neste recorte a codificação/verificação DST e a inspeção DST continuam
-  sem cancelamento cooperativo. Modais não são interrompidos, apenas cancelados
-  normalmente pelo operador. Medições de desenho da prévia, redimensionamento,
-  DPI e ciclos interativos Windows ainda são pendentes em #35/#34.
+- Revisar os registros reais em memória, no diálogo comum de conferência
+  antes de escolher o destino. Contar pontos de costura, deslocamento
+  de costura, grupos de saltos convencionais contíguos, comprimento de
+  cada grupo, origem/destino e primeiros/últimos pontos. Separar a
+  aproximação inicial das ligações após o primeiro ponto.
+- Saltos após costura podem exigir avaliação do fio. Não inferir cortes,
+  arremates, troca de linha/agulha ou quantidade física de aplicações a
+  partir dos registros especiais, alternâncias ou mudanças de cor.
+- A checagem de contagem do perfil considera os pontos Tatami quantizados
+  sem duplicatas consecutivas e a entrada da primeira fixação antes do
+  primeiro evento especial; não equivale a verificação evento a evento
+  (BL-018/#31). Incompatibilidades ficam explícitas na revisão.
+- Todo arquivo segue experimental, sem perfil homologado. Registrar por
+  arquivo, material, equipamento, mapeamento e resultado de acabamento
+  observado no protocolo BL-006. Não acrescentar comandos de máquina
+  nesta etapa nem alterar o escritor.

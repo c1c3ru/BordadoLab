@@ -17,7 +17,7 @@ internal sealed class HoopDialog : Form
         DialogResult = DialogResult.OK, Enabled = false };
     private readonly HoopPreview preview;
 
-    internal HoopDialog(DrawingBounds art, HoopCheck check)
+    internal HoopDialog(DrawingBounds art, HoopCheck check, SequenceReport sequence)
     {
         this.check = check;
         preview = new HoopPreview(check.Document);
@@ -46,6 +46,10 @@ internal sealed class HoopDialog : Form
         body.Controls.Add(Note($"Origem DST (0, 0) mm   |   Primeiro registro ({check.FirstRecord.Kind switch { DstEventKind.Jump => "salto", DstEventKind.Stitch => "costura", _ => "evento" }}) {PointText(check.FirstRecord)} mm"));
         body.Controls.Add(Note($"Primeiro ponto de costura {PointText(check.FirstStitch)}   |   " +
             $"Final {PointText(doc.Events[^1])} mm"));
+        body.Controls.Add(Note(SequenceDialog.Summary(sequence)));
+        var sequenceDetails=new Button{Text="Ver ligações de fio e sequência…",AutoSize=true};
+        sequenceDetails.Click+=(_,_)=>{using var window=new SequenceDialog(sequence);window.ShowDialog(this);};
+        body.Controls.Add(sequenceDetails);
         body.Controls.Add(Note("Informe a área retangular útil em mm. Meça a posição da origem DST a partir do canto " +
             "inferior esquerdo da área, com X para a direita e Y para cima. As medidas não alteram a arte."));
         body.Controls.Add(Note(reference.AccessibleName! + " (obrigatória com área informada)"));

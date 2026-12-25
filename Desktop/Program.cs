@@ -96,7 +96,7 @@ internal sealed class MainForm : Form
         inspectDst.Click+=async (_,_)=>await InspectDst();
         generate.Click+=async (_,_)=>await Generate();
         export.Click+=(_,_)=>Export();
-        exportDst.Click+=(_,_)=>ExportDst();
+        exportDst.Click+=async (_,_)=>await ExportDst();
         exportDecorations.Click+=async (_,_)=>await ExportDecorations();
         RefreshFields();
     }
@@ -250,26 +250,36 @@ internal sealed class MainForm : Form
         try{
             status.Text="Verificando DST de adornos…";
             var data=await Task.Run(()=>DstExport.EncodeDecorations(current,s,b));
-            SaveDst(data,"adornos-teste.dst");
+            await ReviewAndSaveDst(data,"adornos-experimental.dst");
         }catch(Exception ex){status.Text="Falha no DST de adornos: "+ex.Message;}
         finally{SetBusy(false);}
     }
-    private void ExportDst(){
+    private async Task ExportDst(){
         if(busy||plan?.CanExportDst!=true||plan.Runs is not { } runs)return;
         if(MessageBox.Show(this,"DST experimental apenas para análise. Não use na máquina antes da validação controlada. Continuar?",
             "Exportar DST experimental",MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK)return;
-        try{SaveDst(DstExport.Encode(runs),"bordado-experimental.dst");}
+        SetBusy(true);
+        try{
+            var data=await Task.Run(()=>DstExport.Encode(runs));
+            await ReviewAndSaveDst(data,"bordado-experimental.dst");
+        }
         catch(Exception ex){status.Text="Falha ao gerar DST: "+ex.Message;}
+        finally{SetBusy(false);}
     }
-    private void SaveDst(byte[] data,string suggestedName){
+    private async Task ReviewAndSaveDst(byte[] data,string suggestedName){
+        var art=drawing??throw new InvalidOperationException("Nenhuma arte disponível.");
+        status.Text="Lendo coordenadas do DST…";
+        var check=await Task.Run(()=>HoopCheck.Read(data));
+        using var review=new HoopDialog(DrawingBounds.From(art),check);
+        if(review.ShowDialog(this)!=DialogResult.OK){status.Text="Exportação cancelada.";return;}
         string? temporary=null;
         try{
-            using var dialog=new SaveFileDialog{Filter="DST experimental (*.dst)|*.dst",
-                DefaultExt="dst",AddExtension=true,FileName=suggestedName,OverwritePrompt=false};
+            using var dialog=new SaveFileDialog{Title="Salvar para inspeção (nome termina em -experimental.dst)",
+                Filter="DST experimental (*.dst)|*.dst",DefaultExt="dst",AddExtension=true,FileName=suggestedName,OverwritePrompt=false};
             if(dialog.ShowDialog(this)!=DialogResult.OK){status.Text="Exportação cancelada.";return;}
             string path=Path.GetFullPath(dialog.FileName);
-            if(!Path.GetExtension(path).Equals(".dst",StringComparison.OrdinalIgnoreCase)||File.Exists(path))
-                throw new IOException("Escolha um novo arquivo com extensão .dst; arquivos existentes são preservados.");
+            if(!HoopCheck.HasExperimentalName(path)||File.Exists(path))
+                throw new IOException("Escolha um novo nome terminado em -experimental.dst; arquivos existentes são preservados.");
             string candidate=Path.Combine(Path.GetDirectoryName(path)!,".bordadolab-"+Guid.NewGuid().ToString("N")+".tmp");
             using(var output=new FileStream(candidate,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
                 temporary=candidate;output.Write(data);output.Flush(true);

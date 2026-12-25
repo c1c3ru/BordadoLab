@@ -161,23 +161,24 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   exportações antes da tentativa de abertura. Esse contrato estático foi
   registrado em teste; a navegação e reabertura interativas pertencem a #34.
 
-## BL-015 — coerência na grade DST antes de salvar
+## BL-014 — conferência do bastidor na exportação DST
 
-- Os trajetos são quantizados na grade do DST (0,1 mm, empate afastando de
-  zero). A sequência de avaliação usa os mesmos pontos do escritor. Não
-  arredondar, recentrar ou aumentar densidade da simulação silenciosamente.
-- Bloquear comprimento colinear sobreposto entre segmentos de **trajetos
-  distintos** após quantização, incluindo segmentos oblíquos e coordenadas
-  negativas. Contato em um extremo, cruzamento pontual e retorno no próprio
-  trajeto não são sobreposição de comprimento; avaliação de acabamento,
-  ligações e arremates permanece em BL-025/#38.
-- A checagem usa intervalos e ordenação O(n log n) na grade inteira. Em
-  caso de conflito, indicar os dois trajetos, comprimento coincidente e
-  ajuste possível; trajetos colapsados também são recusados.
-- O escritor rejeita deslocamentos acima de 12,1 mm por eixo, fixações
-  cujo raio quantizado exceda esse limite e mais de 500.000 registros.
-  Não alterar as opções do operador para contornar a rejeição.
-- A simulação geométrica e CSV continuam disponíveis. Os dois fluxos DST
-  codificam antes de abrir a escolha de destino, portanto não oferecem
-  gravação de um DST inconsistente. A conferência visual dos bytes
-  quantizados e do bastidor é BL-014/#27; não implica homologação física.
+- Usar os mesmos bytes do DST que serão gravados. Reabrir com DstReader
+  antes da escolha do destino em ambos os fluxos. Exibir dimensões dos
+  contornos importados separadas dos extremos do percurso quantizado,
+  origem (0, 0), primeiro registro (inclusive salto), primeira posição de
+  costura e posição final.
+- A área útil é retangular. O operador informa largura, altura e posição
+  da origem DST a partir do canto inferior esquerdo útil, em mm, com
+  X para a direita e Y para cima. A referência textual do equipamento e
+  bastidor é obrigatória com área informada, sem constituir perfil aprovado.
+  Não transformar o arquivo nem preencher valores automaticamente.
+- Incluir origem, saltos, pontos de fixação e eventos especiais. Comparar
+  em decimal, com bordas inclusivas. Se fora, mostrar o primeiro registro
+  físico (a partir de 1), tipo e posição. Origem anterior ao primeiro
+  evento tem índice 0. Não usar limites declarados para decidir.
+- Campos vazios indicam área desconhecida. Dados parciais ou inválidos
+  impedem continuar. Permitir somente cópia de inspeção, exigindo ciência
+  explícita de limites desconhecidos ou excedidos. O arquivo novo deve
+  terminar em `-experimental.dst`. Nenhum resultado
+  indica homologação do equipamento ou aprovação para produção.

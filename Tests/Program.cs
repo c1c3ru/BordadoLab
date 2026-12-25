@@ -35,6 +35,7 @@ cases = cases.Concat(DecorationTests.Cases).ToArray();
 cases = cases.Concat(DecorationProfileTests.Cases).ToArray();
 cases = cases.Concat(FixturePairTests.Cases).ToArray();
 cases = cases.Concat(CoverageTests.Cases).ToArray();
+cases = cases.Concat(CoverageRowTests.Cases).ToArray();
 cases = cases.Concat(ImportStructureTests.Cases).ToArray();
 cases = cases.Concat(CurvePrecisionTests.Cases).ToArray();
 cases = cases.Concat(CancellationTests.Cases).ToArray();

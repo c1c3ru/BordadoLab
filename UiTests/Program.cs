@@ -8,7 +8,7 @@ namespace BordadoLab.UiTests;
 internal static partial class Program
 {
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
         if(!OperatingSystem.IsWindows()){
             Console.Error.WriteLine("The operator harness requires Windows.");
@@ -31,6 +31,14 @@ internal static partial class Program
         form.Shown+=async (_,_)=>{
             try{
                 Console.WriteLine($"DPI={form.DeviceDpi}; working area={Screen.FromControl(form).WorkingArea.Size}");
+                if(args.Contains("--layout")){
+                    string? Option(string name)=>args.SkipWhile(a=>a!=name).Skip(1).FirstOrDefault();
+                    if(Option("--captures") is {} folder)captures=Directory.CreateDirectory(folder).FullName;
+                    // Sem isto, uma escala que não foi aplicada passaria como testada.
+                    if(Option("--scale") is {} scale)Check($"{form.DeviceDpi*100/96}"==scale,$"Escala {form.DeviceDpi*100/96}%, esperada {scale}%.");
+                    await ExerciseLayout(form);
+                    result=0;return;
+                }
                 await Exercise(form,root.FullName);
                 await ExerciseCancellation(form, importer, root.FullName);
                 Console.WriteLine("Operator QA complete; keyboard, DPI matrix, screenshot and native file dialogs require interactive Windows QA.");

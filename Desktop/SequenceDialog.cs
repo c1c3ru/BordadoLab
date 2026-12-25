@@ -2,7 +2,7 @@ using BordadoLab.Core;
 
 namespace BordadoLab.Desktop;
 
-internal sealed class SequenceDialog : Form
+internal sealed class SequenceDialog : AppWindow
 {
     internal static string Summary(SequenceReport report)
     {
@@ -23,9 +23,10 @@ internal sealed class SequenceDialog : Form
     internal SequenceDialog(SequenceReport report)
     {
         Text="Revisar ligações e sequência • DST experimental";
-        Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.CenterParent;
+        StartPosition=FormStartPosition.CenterParent;
         ClientSize=new Size(900,530);MinimumSize=new Size(620,420);
         var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=1,RowCount=3};
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -46,6 +47,6 @@ internal sealed class SequenceDialog : Form
         };
         root.Controls.Add(list,0,1);
         var close=new Button{Text="Voltar à conferência",DialogResult=DialogResult.OK,AutoSize=true};
-        root.Controls.Add(close,0,2);AcceptButton=close;CancelButton=close;
+        root.Controls.Add(close,0,2);AcceptButton=close;CancelButton=close;WrapText(root,root);
     }
 }

@@ -396,6 +396,24 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   de QA continuam pendentes em #34 e #6.
 
 
+## BL-021 — teclado, escala e acesso aos controles (recorte 2)
+
+- O fluxo do exemplo até a conferência do bastidor funciona só com Tab, espaço,
+  setas e Esc, na janela mínima. Todo controle habilitado da janela principal é
+  alcançado por Tab, e o controle com foco fica visível.
+- As medidas das janelas valem em 100% e acompanham a escala do Windows. Nenhuma
+  janela abre maior que a área útil da tela; o diálogo de adornos passa a rolar
+  quando atinge esse limite. A escala é lida ao iniciar o programa: mudá-la com
+  ele aberto exige reiniciar.
+- Em tamanho normal e mínimo, controles não são cortados na horizontal nem
+  sobrepostos, textos quebram em linhas visíveis e não há rolagem horizontal.
+  A lista e a prévia mantêm altura utilizável.
+- O CI Windows executa essa conferência em 100% (1024×768), 125% (1366×768) e
+  150% (1920×1080), e falha se a escala pedida não foi aplicada. As capturas
+  usam somente desenhos sintéticos e não são publicadas pelo CI.
+- Não cobre leitor de tela, alto contraste, seletores nativos de arquivo nem
+  mudança de monitor. Essas conferências são manuais, em Windows cliente.
+
 ## BL-022 — cancelamento cooperativo de DST (segundo recorte)
 
 - Inspeção, codificação dos dois perfis, leitura e revisão prévia de DST

@@ -51,7 +51,7 @@ internal sealed class DstInspectionForm : Form
     private static string Describe(bool? value)=>value is true?"coincidem":value is false?"divergem":"não declarados";
 }
 
-internal sealed class DstPreviewCanvas : Control
+internal sealed class DstPreviewCanvas : CachedPreview
 {
     private readonly DstDocument document;
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -59,15 +59,15 @@ internal sealed class DstPreviewCanvas : Control
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool ShowSpecial {get;set;}=true;
     public DstPreviewCanvas(DstDocument document){
-        this.document=document;DoubleBuffered=true;ResizeRedraw=true;BackColor=Color.White;
+        this.document=document;
     }
-    protected override void OnPaint(PaintEventArgs e){
-        base.OnPaint(e);if(Width<80||Height<80)return;
+    protected override object? ContentKey=>(ShowJumps,ShowSpecial);
+    protected override void Render(Graphics g){
         double w=Math.Max(1,document.MaxX-document.MinX),h=Math.Max(1,document.MaxY-document.MinY);
         double scale=Math.Min((Width-64)/w,(Height-64)/h);
         double ox=(Width-w*scale)/2,oy=(Height-h*scale)/2;
         PointF Map(int x,int y)=>new((float)(ox+(x-document.MinX)*scale),(float)(oy+(document.MaxY-y)*scale));
-        var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
+        g.SmoothingMode=SmoothingMode.AntiAlias;
         using var stitches=new GraphicsPath();using var jumps=new GraphicsPath();using var special=new GraphicsPath();
         using var modePen=new Pen(Color.DarkViolet,1.4f);
         using var stitchPen=new Pen(Color.Teal,1);

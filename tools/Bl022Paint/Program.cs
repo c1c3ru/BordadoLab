@@ -11,6 +11,8 @@ namespace BordadoLab.PaintBench;
 internal static class Program
 {
     private const int Repeats=5,ResizeSteps=8;
+    // Metas de docs/BL022_PREVIA.md, com folga para a variação do CI.
+    private const double RepaintGoalMs=50,ResizeGoalMs=100;
 
     [STAThread]
     private static int Main()
@@ -36,6 +38,7 @@ internal static class Program
         return result;
     }
 
+    private static void Check(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
     private static Control Create(string type,params object[] arguments)=>
         (Control)Activator.CreateInstance(Assembly.Load("BordadoLab").GetType("BordadoLab.Desktop."+type,throwOnError:true)!,arguments)!;
     private static void Set(Control control,string property,object? value)=>
@@ -46,18 +49,22 @@ internal static class Program
         var art=new Drawing(new[]{new Contour("synthetic",new Pt[]{new(0,0),new(side,0),new(side,side),new(0,side)},true)});
         // Os mesmos parâmetros de tools/Bl022Bench.
         var plan=MaterialPlan.Create(art,new(true,true,true,.5,.5,1,1,.1));
-        var preview=Create("PreviewCanvas");
-        Set(preview,"Drawing",art);Set(preview,"Runs",plan.Runs);Set(preview,"Sequins",plan.Sequins);Set(preview,"Beads",plan.Beads);
-        await Time(form,preview,$"plano {name}",$"{plan.Runs!.Sum(r=>r.Points.Count)} posições, {plan.Sequins!.Centers.Count+plan.Beads!.Centers.Count} adornos");
+        Control Plan(){
+            var canvas=Create("PreviewCanvas");
+            Set(canvas,"Drawing",art);Set(canvas,"Runs",plan.Runs);Set(canvas,"Sequins",plan.Sequins);Set(canvas,"Beads",plan.Beads);
+            return canvas;
+        }
+        await Time(form,Plan,canvas=>Set(canvas,"Beads",null),$"plano {name}",$"{plan.Runs!.Sum(r=>r.Points.Count)} posições, {plan.Sequins!.Centers.Count+plan.Beads!.Centers.Count} adornos");
 
         var line=MaterialPlan.Create(art,new(true,false,false,.5,.7,1,1,.1));
         using var bytes=new MemoryStream(DstExport.Encode(line.Runs!));
         var document=DstReader.Read(bytes);
-        await Time(form,Create("DstPreviewCanvas",document),$"DST {name}",$"{document.Events.Count} registros");
+        await Time(form,()=>Create("DstPreviewCanvas",document),canvas=>Set(canvas,"ShowJumps",true),$"DST {name}",$"{document.Events.Count} registros");
     }
 
-    private static async Task Time(Form form,Control canvas,string name,string content)
+    private static async Task Time(Form form,Func<Control> create,Action<Control> change,string name,string content)
     {
+        using var canvas=create();
         canvas.Dock=DockStyle.Fill;
         var start=form.ClientSize;
         form.Controls.Add(canvas);
@@ -73,9 +80,20 @@ internal static class Program
             resize.Add(watch.Elapsed.TotalMilliseconds);
             await Task.Yield();
         }
-        form.ClientSize=start;canvas.Refresh();
-        Console.WriteLine($"{name} ({content}): primeira {first:F0} ms; repetir {repaint[Repeats/2]:F0} ms; redimensionar pior passo {resize.Max():F0} ms, {ResizeSteps} passos {resize.Sum():F0} ms; imagem {Fingerprint(canvas)}");
-        form.Controls.Remove(canvas);canvas.Dispose();
+        // Mudar o conteúdo durante o redimensionamento não pode mostrar a imagem anterior.
+        string Fresh(bool changed){
+            using var reference=create();
+            reference.Size=canvas.Size;if(changed)change(reference);
+            reference.CreateControl();return Fingerprint(reference);
+        }
+        await Task.Delay(400);
+        Check(Fingerprint(canvas)==Fresh(false),name+": imagem final difere depois de redimensionar");
+        form.ClientSize=start;canvas.Update();change(canvas);canvas.Invalidate();canvas.Update();
+        Check(Fingerprint(canvas)==Fresh(true),name+": conteúdo antigo exibido após mudança");
+        string image=Fresh(false);
+        Console.WriteLine($"{name} ({content}): primeira {first:F0} ms; repetir {repaint[Repeats/2]:F0} ms; redimensionar pior passo {resize.Max():F0} ms, {ResizeSteps} passos {resize.Sum():F0} ms; imagem {image}");
+        Check(repaint[Repeats/2]<=RepaintGoalMs&&resize.Max()<=ResizeGoalMs,name+": meta de resposta não atingida");
+        form.Controls.Remove(canvas);
     }
 
     private static string Fingerprint(Control canvas)

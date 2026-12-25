@@ -31,8 +31,11 @@ internal static partial class Program
         form.Shown+=async (_,_)=>{
             try{
                 Console.WriteLine($"DPI={form.DeviceDpi}; working area={Screen.FromControl(form).WorkingArea.Size}");
-                if(args.Length>0&&args[0]=="--layout"){
-                    if(args.Length>1)captures=Directory.CreateDirectory(args[1]).FullName;
+                if(args.Contains("--layout")){
+                    string? Option(string name)=>args.SkipWhile(a=>a!=name).Skip(1).FirstOrDefault();
+                    if(Option("--captures") is {} folder)captures=Directory.CreateDirectory(folder).FullName;
+                    // Sem isto, uma escala que não foi aplicada passaria como testada.
+                    if(Option("--scale") is {} scale)Check($"{form.DeviceDpi*100/96}"==scale,$"Escala {form.DeviceDpi*100/96}%, esperada {scale}%.");
                     await ExerciseLayout(form);
                     result=0;return;
                 }

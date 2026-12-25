@@ -17,7 +17,7 @@ internal sealed class MainForm : AppWindow
 {
     private readonly IDrawingImporter dxfImporter;
     private readonly IDrawingImporter pltImporter;
-    private readonly PreviewCanvas preview=new(){Dock=DockStyle.Fill};
+    private readonly PreviewCanvas preview=new(){Dock=DockStyle.Fill,TabStop=false,AccessibleName="Prévia do desenho"};
     private readonly Button open=new(){Text="Abrir DXF / PLT…",AutoSize=true};
     private readonly Button sample=new(){Text="Abrir exemplo",AutoSize=true};
     private readonly Button inspectDst=new(){Text="Visualizar DST (somente leitura)…",AutoSize=true};
@@ -77,6 +77,7 @@ internal sealed class MainForm : AppWindow
         sidebar.Controls.Add(status);sidebar.Controls.Add(warning);
         root.Controls.Add(sidebar,0,0);
         var right=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=2,ColumnCount=1,Padding=new Padding(8,0,0,0)};
+        right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         right.Controls.Add(preview,0,0);
         var legend=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Padding=new Padding(8)};

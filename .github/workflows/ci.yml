@@ -21,7 +21,7 @@ jobs:
           foreach ($d in ,@('${{ matrix.display }}'.Split(','))) {
             Write-Host "=== $($d -join ' ')"
             try { pwsh -NoProfile -File .github/scripts/set-ci-display.ps1 $d[0] $d[1] $d[2] } catch { Write-Host "falhou: $_" }
-            dotnet run --project UiTests -c Release --no-build -- --layout "$env:RUNNER_TEMP/cap/$($d[0])x$($d[1])" 2>&1 | Out-Host
+            dotnet run --project UiTests -c Release --no-build -- --layout --scale $d[2] --captures "$env:RUNNER_TEMP/cap/$($d[0])x$($d[1])" 2>&1 | Out-Host
           }
           Get-ChildItem "$env:RUNNER_TEMP/cap" -Recurse -Filter *.png | ForEach-Object {
             $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))

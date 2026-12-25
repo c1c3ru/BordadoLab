@@ -270,6 +270,13 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   mas não prova a origem de um pacote trocado por inteiro.
 - O CI gera, extrai e verifica um pacote descartável. Não o anexa nem publica.
   O teste em Windows limpo, offline e sem SDK é manual e registrado na BL-006.
+- A entrega opcional de QA é um workflow separado, disparado manualmente
+  apenas na main. Repete regressões sintéticas, leitor independente e
+  interface WinForms e medição sintética de prévia; gera, extrai e verifica
+  o ZIP, comprova o commit, estado experimental e SHA-256 antes de anexar exclusivamente ZIP e soma
+  como artefato temporário (14 dias). Não publica release, tag ou versão.
+  O CI cotidiano continua sem anexos e a estação Windows limpa/offline
+  e a DAHAO não são homologadas pelo runner.
 
 ## BL-015 — coerência na grade DST antes de salvar
 

@@ -22,6 +22,33 @@ A pasta indicada não pode existir. Alterações locais fora do commit não entr
 
 O script `build-windows.ps1` continua servindo à compilação local, mas reaproveita a pasta `publish` e exige as amostras privadas. Não o use para candidatos.
 
+## Obter um candidato pelo GitHub (sob demanda)
+
+Depois de integrar o workflow na main, abra **Actions → Candidato experimental
+de QA Windows → Run workflow**, mantendo a branch main. Um disparo em outra
+branch não gera nem anexa candidato. Não há disparos automáticos por push/PR.
+
+Aguarde a conclusão com sucesso, confirme o SHA completo do commit na execução
+e baixe o artefato `BordadoLab-QA-experimental-<SHA>-<tentativa>`, que expira
+em 14 dias. O download contém o ZIP interno e o arquivo `.sha256`. Não confunda
+a soma da embalagem externa do GitHub com a do ZIP interno. O workflow
+confere as regressões sintéticas, leitura DST independente, UI Windows, medição
+sintética de prévia, pacote extraído, execução de startup, SHA-256 e manifesto antes de disponibilizar
+o arquivo. Somente os dois arquivos verificados entram no artefato.
+
+Confira o SHA-256 do ZIP interno (substitua pelo caminho real):
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath "C:\QA\arquivo.zip"
+```
+
+Compare com o valor
+mostrado na execução **Build and verify QA candidate** e encaminhe esse valor
+por canal separado ao operador. Registre o commit, ID da execução, nome e soma
+do ZIP na #6 antes da bateria abaixo. Não marque a homologação física como
+concluída. O artefato é experimental: não é release, instalador oficial nem
+autorização de uso em máquina. Preserve a versão anterior em pasta separada.
+
 ## Conteúdo
 
 | Item | Conferência |

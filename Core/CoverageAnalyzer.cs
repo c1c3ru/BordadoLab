@@ -15,10 +15,10 @@ public static class CoverageAnalyzer
     private const double Epsilon=1e-8;
     private enum Location { Outside,Inside,Boundary }
     private sealed class WorkLimitException : Exception { }
-    private sealed class Budget(long limit)
+    private sealed class Budget(long limit,CancellationToken token)
     {
         private long remaining=limit;
-        public void Step(){if(--remaining<0)throw new WorkLimitException();}
+        public void Step(){token.ThrowIfCancellationRequested();if(--remaining<0)throw new WorkLimitException();}
     }
     private readonly record struct Box(double MinX,double MinY,double MaxX,double MaxY)
     {
@@ -44,8 +44,9 @@ public static class CoverageAnalyzer
         public void Union(int i,int j){i=Find(i);j=Find(j);if(i!=j)parents[j]=i;}
     }
 
-    public static CoverageReport Analyze(Drawing drawing,MaterialPlan plan,long workLimit=20_000_000)
+    public static CoverageReport Analyze(Drawing drawing,MaterialPlan plan,long workLimit=20_000_000,CancellationToken cancellationToken=default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(drawing);ArgumentNullException.ThrowIfNull(plan);
         if(workLimit<=0)throw new ArgumentOutOfRangeException(nameof(workLimit));
         var selection=(plan.Runs!=null?FillMaterial.Thread:FillMaterial.None)|
@@ -55,7 +56,7 @@ public static class CoverageAnalyzer
             CoverageRole.OpenExcluded,0,0,0,FillMaterial.None)).ToArray();
         var rings=drawing.Contours.Select((c,i)=>(c,i)).Where(x=>x.c.Closed).Select(x=>
             new Ring(x.i,x.c.Points)).ToArray();
-        var budget=new Budget(workLimit);
+        var budget=new Budget(workLimit,cancellationToken);
         try{
             var groups=new Groups(rings.Length);
             foreach(var ring in rings)ring.Ambiguous=!Simple(ring,budget);
@@ -125,8 +126,10 @@ public static class CoverageAnalyzer
                 }
                 entries[ring.Index]=new(ring.Index+1,role,thread,seq,beads,missing);
             }
+            cancellationToken.ThrowIfCancellationRequested();
             return new(entries,selection,false,unassigned);
         }catch(WorkLimitException){
+            cancellationToken.ThrowIfCancellationRequested();
             // Nenhum resultado parcial pode se apresentar como região comprovada.
             var total=(plan.Runs?.Sum(r=>r.Points.Count)??0)+(plan.Sequins?.Centers.Count??0)+(plan.Beads?.Centers.Count??0);
             for(int i=0;i<entries.Length;i++)

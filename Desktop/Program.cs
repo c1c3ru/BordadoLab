@@ -22,6 +22,7 @@ internal sealed class MainForm : Form
     private readonly Button sample=new(){Text="Abrir exemplo",AutoSize=true};
     private readonly Button inspectDst=new(){Text="Visualizar DST (somente leitura)…",AutoSize=true};
     private readonly Button compare=new(){Text="Comparar DXF e PLT…",AutoSize=true};
+    private readonly Button cancelWork=new(){Text="Cancelar operação",AutoSize=true,Enabled=false};
     private readonly Button generate=new(){Text="Gerar simulação",AutoSize=true,Enabled=false};
     private readonly Button reviewCoverage=new(){Text="Revisar cobertura…",AutoSize=true,Enabled=false};
     private readonly Button export=new(){Text="Salvar CSV de simulação…",AutoSize=true,Enabled=false};
@@ -45,6 +46,7 @@ internal sealed class MainForm : Form
     private MaterialPlan? plan;
     private CoverageReport? coverage;
     private bool busy;
+    private CancellationTokenSource? work;
 
     public MainForm(IDrawingImporter dxfImporter, IDrawingImporter pltImporter)
     {
@@ -70,7 +72,7 @@ internal sealed class MainForm : Form
         sidebar.Controls.Add(Field("Diâmetro da miçanga (mm)",beadDiameter));
         sidebar.Controls.Add(Field("Folga entre peças (mm)",gap));
         sidebar.Controls.Add(reserve);
-        sidebar.Controls.Add(outlines);sidebar.Controls.Add(generate);sidebar.Controls.Add(reviewCoverage);sidebar.Controls.Add(export);sidebar.Controls.Add(exportDst);
+        sidebar.Controls.Add(outlines);sidebar.Controls.Add(generate);sidebar.Controls.Add(cancelWork);sidebar.Controls.Add(reviewCoverage);sidebar.Controls.Add(export);sidebar.Controls.Add(exportDst);
         sidebar.Controls.Add(exportDecorations);
         sidebar.Controls.Add(status);sidebar.Controls.Add(warning);
         root.Controls.Add(sidebar,0,0);
@@ -96,6 +98,7 @@ internal sealed class MainForm : Form
         sample.Click+=async (_,_)=>await LoadDrawing(Path.Combine(AppContext.BaseDirectory,"samples","example.plt"));
         compare.Click+=async (_,_)=>await CompareDrawings();
         inspectDst.Click+=async (_,_)=>await InspectDst();
+        cancelWork.Click+=(_,_)=>CancelWork();
         generate.Click+=async (_,_)=>await Generate();
         reviewCoverage.Click+=(_,_)=>ReviewCoverage(false);
         export.Click+=(_,_)=>Export();
@@ -126,12 +129,30 @@ internal sealed class MainForm : Form
         generate.Enabled=ready&&(thread.Checked||sequin.Checked||bead.Checked);
     }
     private void SetBusy(bool value){
-        busy=value;open.Enabled=!value;sample.Enabled=!value;compare.Enabled=!value;inspectDst.Enabled=!value;
+        busy=value;cancelWork.Enabled=value&&work is {IsCancellationRequested:false};open.Enabled=!value;sample.Enabled=!value;compare.Enabled=!value;inspectDst.Enabled=!value;
         reviewCoverage.Enabled=!value&&coverage!=null;
         export.Enabled=!value&&plan!=null;
         exportDecorations.Enabled=!value&&plan?.CanExportDecorations==true;
         exportDst.Enabled=!value&&plan?.CanExportDst==true;
         RefreshFields();
+    }
+    private CancellationToken BeginWork(){
+        if(busy)throw new InvalidOperationException("Já existe uma operação em andamento.");
+        work=new CancellationTokenSource();SetBusy(true);return work.Token;
+    }
+    private void CancelWork(){
+        if(work is not {IsCancellationRequested:false})return;
+        work.Cancel();cancelWork.Enabled=false;status.Text="Cancelando operação…";
+    }
+    private void EndWork(){
+        work?.Dispose();work=null;SetBusy(false);
+    }
+    protected override void OnFormClosing(FormClosingEventArgs e){
+        base.OnFormClosing(e);
+        if(!busy)return;
+        // Não descartar controles enquanto um worker ainda pode publicar.
+        CancelWork();e.Cancel=true;
+        status.Text="Aguarde o término da operação para fechar.";
     }
     private void ClearPlan(){
         plan=null;coverage=null;reviewCoverage.Enabled=false;preview.Runs=null;preview.Sequins=null;preview.Beads=null;
@@ -187,53 +208,59 @@ internal sealed class MainForm : Form
         if(pl.ShowDialog(this)!=DialogResult.OK)return;
         string oldStatus=status.Text,dxfPath=dx.FileName,pltPath=pl.FileName;
         if(!ConfirmComparisonSettings(out double s,out double l,out double d,out double g))return;
-        SetBusy(true);status.Text="Calculando comparação…";
+        CancellationToken token=BeginWork();status.Text="Calculando comparação…";
         try{
             var result=await Task.Run(()=>{
                 if(!Path.GetExtension(dxfPath).Equals(".dxf",StringComparison.OrdinalIgnoreCase)||
                    !Path.GetExtension(pltPath).Equals(".plt",StringComparison.OrdinalIgnoreCase))
                     throw new FormatException("Escolha um DXF e um PLT.");
-                return DrawingComparison.Create(ReadDrawing(dxfPath),ReadDrawing(pltPath),s,l,d,g);
+                return DrawingComparison.Create(ReadDrawing(dxfPath,token),ReadDrawing(pltPath,token),s,l,d,g,token);
             });
+            token.ThrowIfCancellationRequested();
             using var window=new ComparisonForm(result,dxfPath,pltPath,s,l,d,g);
             status.Text=oldStatus;window.ShowDialog(this);
-        }catch(Exception ex){status.Text="Comparação recusada: "+ex.Message;}
-        finally{SetBusy(false);}
+        }catch(OperationCanceledException){status.Text="Comparação cancelada.";}
+        catch(Exception ex){status.Text="Comparação recusada: "+ex.Message;}
+        finally{EndWork();}
     }
-    private Drawing ReadDrawing(string path){
+    private Drawing ReadDrawing(string path,CancellationToken token){
+        token.ThrowIfCancellationRequested();
         if(new FileInfo(path).Length>32*1024*1024)throw new FormatException("Desenho maior que 32 MB.");
         var importer=Path.GetExtension(path).ToLowerInvariant() switch {
             ".dxf"=>dxfImporter, ".plt"=>pltImporter,
             _=>throw new FormatException("Extensão não suportada.")
         };
-        using var reader=File.OpenText(path);return importer.Read(reader);
+        using var reader=File.OpenText(path);return importer.Read(reader,token);
     }
     private async Task LoadDrawing(string path){
+        if(busy)return;
         thread.Checked=sequin.Checked=bead.Checked=reserve.Checked=false;
         ClearPlan();drawing=null;preview.Drawing=null;fileName.Text="Carregando…";metrics.Text="—";preview.Invalidate();
-        SetBusy(true);
+        CancellationToken token=BeginWork();status.Text="Importando desenho…";
         try{
-            var d=await Task.Run(()=>ReadDrawing(path));
+            var (d,bounds)=await Task.Run(()=>{var art=ReadDrawing(path,token);return (art,DrawingBounds.From(art));});
+            token.ThrowIfCancellationRequested();
             drawing=d;preview.Drawing=d;preview.Invalidate();
             fileName.Text=Path.GetFileName(path);
-            var pts=d.Contours.SelectMany(c=>c.Points).ToArray();
-            double w=pts.Max(p=>p.X)-pts.Min(p=>p.X),h=pts.Max(p=>p.Y)-pts.Min(p=>p.Y);
+            double w=bounds.Width,h=bounds.Height;
             metrics.Text=$"{d.ClosedCount} fechados · {d.OpenCount} abertos\n{w:F1} × {h:F1} mm";
             status.Text=d.ClosedCount==0?"Sem áreas fechadas. Feche os contornos no editor e importe novamente.":
                 "Marque um ou mais materiais."+(d.OpenCount>0?" Contornos abertos serão excluídos.":"");
-        }catch(Exception ex){fileName.Text="Nenhum desenho carregado";status.Text="Importação recusada: "+ex.Message;}
-        finally{SetBusy(false);}
+        }catch(OperationCanceledException){fileName.Text="Nenhum desenho carregado";status.Text="Importação cancelada.";}
+        catch(Exception ex){fileName.Text="Nenhum desenho carregado";status.Text="Importação recusada: "+ex.Message;}
+        finally{EndWork();}
     }
     private async Task Generate(){
-        var d=drawing;if(d==null)return;
-        ClearPlan();SetBusy(true);status.Text="Calculando…";
+        var d=drawing;if(d==null||busy)return;
+        ClearPlan();CancellationToken token=BeginWork();status.Text="Calculando…";
         try{
             var options=new MaterialOptions(thread.Checked,sequin.Checked,bead.Checked,
                 (double)spacing.Value,(double)stitch.Value,(double)diameter.Value,(double)beadDiameter.Value,(double)gap.Value,reserve.Checked);
             var (result,diagnostic)=await Task.Run(()=>{
-                var generated=MaterialPlan.Create(d,options);
-                return (generated,CoverageAnalyzer.Analyze(d,generated));
+                var generated=MaterialPlan.Create(d,options,token);
+                return (generated,CoverageAnalyzer.Analyze(d,generated,cancellationToken:token));
             });
+            token.ThrowIfCancellationRequested();
             plan=result;coverage=diagnostic;
             preview.Runs=result.Runs;preview.Sequins=result.Sequins;preview.Beads=result.Beads;
             var items=new List<string>();
@@ -245,8 +272,9 @@ internal sealed class MainForm : Form
             if(d.OpenCount>0)status.Text+="\n"+d.OpenCount+" contornos abertos excluídos.";
             status.Text+=diagnostic.HasWarnings?"\nAtenção: revise a cobertura por região.":"\nRevise a cobertura antes de salvar.";
             preview.Invalidate();
-        }catch(Exception ex){ClearPlan();status.Text="Não foi possível gerar: "+ex.Message;}
-        finally{SetBusy(false);}
+        }catch(OperationCanceledException){ClearPlan();status.Text="Simulação cancelada. Gere uma nova quando quiser.";}
+        catch(Exception ex){ClearPlan();status.Text="Não foi possível gerar: "+ex.Message;}
+        finally{EndWork();}
     }
     private bool ReviewCoverage(bool forSaving){
         if(busy||drawing==null||plan==null||coverage==null)return false;
@@ -284,8 +312,12 @@ internal sealed class MainForm : Form
     private async Task ReviewAndSaveDst(byte[] data,string suggestedName){
         var art=drawing??throw new InvalidOperationException("Nenhuma arte disponível.");
         status.Text="Lendo coordenadas do DST…";
-        var check=await Task.Run(()=>HoopCheck.Read(data));
-        using var review=new HoopDialog(DrawingBounds.From(art),check);
+        var current=plan??throw new InvalidOperationException("Nenhum plano disponível.");
+        var (check,sequence)=await Task.Run(()=>{
+            var decoded=HoopCheck.Read(data);
+            return (decoded,DstSequenceReview.Analyze(decoded.Document,current));
+        });
+        using var review=new HoopDialog(DrawingBounds.From(art),check,sequence);
         if(review.ShowDialog(this)!=DialogResult.OK){status.Text="Exportação cancelada.";return;}
         string? temporary=null;
         try{
@@ -310,9 +342,15 @@ internal sealed class MainForm : Form
         if(busy||plan==null||!ReviewCoverage(true))return;
         using var dialog=new SaveFileDialog{Filter="CSV de simulação (*.csv)|*.csv",FileName="simulacao.csv",DefaultExt="csv",AddExtension=true,OverwritePrompt=false};
         if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+        _=SaveCsv(plan,dialog.FileName);
+    }
+    private async Task SaveCsv(MaterialPlan current,string path){
+        CancellationToken token=BeginWork();status.Text="Salvando CSV…";
         try{
-            plan.SaveNewCsv(dialog.FileName);
+            await Task.Run(()=>current.SaveNewCsv(path,token));
             status.Text="CSV salvo. Use somente para análise, não na máquina.";
-        }catch(Exception ex){status.Text="Falha ao salvar: "+ex.Message;}
+        }catch(OperationCanceledException){status.Text="CSV cancelado; nenhum destino novo criado.";}
+        catch(Exception ex){status.Text="Falha ao salvar: "+ex.Message;}
+        finally{EndWork();}
     }
 }

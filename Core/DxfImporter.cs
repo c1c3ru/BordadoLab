@@ -11,13 +11,15 @@ public sealed class DxfImporter : IDrawingImporter
     private const int BaseSteps=8, MaxDepth=32;
     private readonly record struct Pair(int Code,string Value);
 
-    public Drawing Read(TextReader reader)
+    public Drawing Read(TextReader reader,CancellationToken cancellationToken=default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(reader);
         var pairs=new List<Pair>();
         int pairCount=0;
         string? line;
         while((line=reader.ReadLine())!=null){
+            cancellationToken.ThrowIfCancellationRequested();
             if(!int.TryParse(line.Trim(),NumberStyles.Integer,CultureInfo.InvariantCulture,out int code))
                 throw new FormatException("DXF ASCII inválido: código de grupo.");
             string value=reader.ReadLine()??throw new FormatException("DXF truncado.");
@@ -26,18 +28,19 @@ public sealed class DxfImporter : IDrawingImporter
                 throw new FormatException("Dados após EOF. Exporte um único DXF completo.");
             if(code!=999)pairs.Add(new(code,value.Trim())); // Comentários não são geometria.
         }
-        var (start,end)=ValidateSections(pairs);
+        var (start,end)=ValidateSections(pairs,cancellationToken);
         var contours=new List<Contour>();
         int total=0;
         for(int i=start;i<end;){
+            cancellationToken.ThrowIfCancellationRequested();
             if(pairs[i].Code!=0) throw new FormatException("Entidade malformada.");
             string kind=pairs[i++].Value; int begin=i;
-            while(i<end && pairs[i].Code!=0) i++;
+            while(i<end && pairs[i].Code!=0){cancellationToken.ThrowIfCancellationRequested();i++;}
             var data=pairs.GetRange(begin,i-begin);
             ValidatePlane(data);
             Contour contour=kind switch {
                 "LWPOLYLINE"=>Polyline(data),
-                "SPLINE"=>Spline(data),
+                "SPLINE"=>Spline(data,cancellationToken),
                 "LINE"=>new(kind,new[]{Point(data,10,20),Point(data,11,21)},false),
                 "CIRCLE"=>Circle(data),
                 _=>throw new FormatException($"Entidade não suportada: {kind}. Exporte curvas 2D suportadas.")
@@ -47,16 +50,18 @@ public sealed class DxfImporter : IDrawingImporter
             contours.Add(contour);
         }
         if(contours.Count==0) throw new FormatException("Não há contornos.");
+        cancellationToken.ThrowIfCancellationRequested();
         return new Drawing(contours);
     }
 
-    private static (int Start,int End) ValidateSections(List<Pair> pairs)
+    private static (int Start,int End) ValidateSections(List<Pair> pairs,CancellationToken cancellationToken)
     {
         // Validar a moldura de TODO o documento antes de extrair qualquer arte.
         // Somente ENTITIES fornece geometria; as demais seções conhecidas são metadados/definições.
         var sections=new Dictionary<string,(int Start,int End)>(StringComparer.Ordinal);
         bool eof=false;
         for(int i=0;i<pairs.Count;){
+            cancellationToken.ThrowIfCancellationRequested();
             if(pairs[i]==new Pair(0,"EOF")){
                 if(i!=pairs.Count-1)throw new FormatException("Dados após EOF. Exporte um único DXF completo.");
                 eof=true;break;
@@ -69,6 +74,7 @@ public sealed class DxfImporter : IDrawingImporter
             if(sections.ContainsKey(name))throw new FormatException($"Seção DXF repetida: {name}. Exporte um único desenho.");
             int start=i+2;i=start;
             while(i<pairs.Count&&pairs[i]!=new Pair(0,"ENDSEC")){
+                cancellationToken.ThrowIfCancellationRequested();
                 if(pairs[i]==new Pair(0,"SECTION")||pairs[i]==new Pair(0,"EOF"))
                     throw new FormatException($"Seção {name} sem ENDSEC. Exporte novamente o desenho.");
                 if(name!="HEADER"&&pairs[i]==new Pair(9,"$INSUNITS"))
@@ -87,6 +93,7 @@ public sealed class DxfImporter : IDrawingImporter
             throw new FormatException("HEADER inválido: esperava uma variável de cabeçalho. Exporte novamente.");
         int units=-1;
         for(int i=header.Start;i<header.End;i++){
+            cancellationToken.ThrowIfCancellationRequested();
             if(pairs[i].Code==0)
                 throw new FormatException("Entidade indevida dentro de HEADER. Exporte novamente o DXF.");
             if(pairs[i]!=new Pair(9,"$INSUNITS"))continue;
@@ -147,7 +154,7 @@ public sealed class DxfImporter : IDrawingImporter
         var pts=Enumerable.Range(0,n).Select(i=>CheckedPoint(center.X+r*Math.Cos(i*2*Math.PI/n),center.Y+r*Math.Sin(i*2*Math.PI/n))).ToArray();
         return Complete("CIRCLE",pts,true,false);
     }
-    private static Contour Spline(List<Pair> p){
+    private static Contour Spline(List<Pair> p,CancellationToken cancellationToken){
         var control=Points(p); var knots=Values(p,40); var weights=Values(p,41);
         int degree=Int(p,71);
         if(degree<1||degree>8||control.Length<=degree||knots.Length!=control.Length+degree+1
@@ -161,6 +168,7 @@ public sealed class DxfImporter : IDrawingImporter
         var sampled=new List<Pt>();
         int pieces=0;
         for(int span=degree;span<control.Length;span++){
+            cancellationToken.ThrowIfCancellationRequested();
             double lo=knots[span],hi=knots[span+1]; if(hi<=lo)continue;
             // Oito trechos iniciais por intervalo de nós; cada um é dividido até caber na tolerância.
             double from=lo;var start=Evaluate(control,weights,knots,degree,span,lo);
@@ -179,6 +187,7 @@ public sealed class DxfImporter : IDrawingImporter
             if(sampled.Count==0||sampled[^1].Distance(point)>1e-9)sampled.Add(point);
         }
         void Refine(int span,double a,Pt start,double b,Pt end,int depth){
+            cancellationToken.ThrowIfCancellationRequested();
             if(WithinTolerance(control,weights,knots,degree,span,a,start,b,end)){
                 // Contar trechos, e não só vértices: pontos coincidentes também custam trabalho.
                 if(++pieces>=MaxVertices)throw OutOfTolerance();

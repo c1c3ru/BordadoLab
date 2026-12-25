@@ -7,7 +7,7 @@ class CoverageUiTests(unittest.TestCase):
         source=(Path(__file__).resolve().parents[2]/"Desktop/Program.cs").read_text(encoding="utf-8")
         self.assertEqual(source.count("!ReviewCoverage(true)"),3)
         self.assertIn("coverage=null",source.split("private void ClearPlan()",1)[1].split("private ",1)[0])
-        self.assertIn("CoverageAnalyzer.Analyze(d,generated)",source)
+        self.assertIn("CoverageAnalyzer.Analyze(d,generated,cancellationToken:token)",source)
         decoration=source.split("private async Task ExportDecorations()",1)[1].split("private async Task ExportDst()",1)[0]
         line=source.split("private async Task ExportDst()",1)[1].split("private async Task ReviewAndSaveDst(",1)[0]
         csv=source.split("private void Export()",1)[1]

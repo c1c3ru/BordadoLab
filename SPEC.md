@@ -245,24 +245,21 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   preserva arquivos; cada exportação exige nova revisão e mudança de arte ou
   parâmetros invalida plano e diagnóstico. BL-014 e BL-015 continuam ativos.
 
-## BL-021 — regressão automatizada da interface Windows (recorte 1)
+## BL-025 — sequência e ligações do DST experimental
 
-- Projeto de QA separado (`UiTests`) executa a janela e os controles WinForms
-  reais na thread STA, usando o exemplo sintético e arquivos temporários de QA.
-  Exercita estado inicial, importação, sete combinações de materiais, reserva,
-  invalidação por parâmetro/nova arte, recusa de arquivo inválido depois de
-  válido e reabertura. Não grava arquivo DST nem opera dosadores.
-- Aciona os botões de exportação para conferir cancelamento nos diálogos de
-  cobertura e de adornos, ausência de códigos predefinidos, recusa de códigos
-  iguais e aviso textual sobre ausência de evidência de validação. A seleção
-  programática de códigos nessa suíte não representa configuração física.
-- Verifica nome acessível e possibilidade de seleção por Tab dos controles
-  principais e de dosador. Não equivale a navegação real por teclado/leitor
-  de tela. A escolha do segundo arquivo aciona a continuação de importação
-  após o diálogo nativo; diálogos nativos e ações de comparação/inspeção não
-  são exercitados integralmente neste recorte.
-- CI Windows executa a suíte de UI sem suprimir os testes existentes.
-  Registrar OS, commit, DPI e área útil observados; timeout explícito e
-  falhas não são convertidas em sucesso. Homologação em sessão Windows
-  interativa, DPI 100/125/150%, foco, tamanho mínimo, capturas e arquivos reais
-  de QA continuam pendentes em #34 e #6.
+- Revisar os registros reais em memória, no diálogo comum de conferência
+  antes de escolher o destino. Contar pontos de costura, deslocamento
+  de costura, grupos de saltos convencionais contíguos, comprimento de
+  cada grupo, origem/destino e primeiros/últimos pontos. Separar a
+  aproximação inicial das ligações após o primeiro ponto.
+- Saltos após costura podem exigir avaliação do fio. Não inferir cortes,
+  arremates, troca de linha/agulha ou quantidade física de aplicações a
+  partir dos registros especiais, alternâncias ou mudanças de cor.
+- A checagem de contagem do perfil considera os pontos Tatami quantizados
+  sem duplicatas consecutivas e a entrada da primeira fixação antes do
+  primeiro evento especial; não equivale a verificação evento a evento
+  (BL-018/#31). Incompatibilidades ficam explícitas na revisão.
+- Todo arquivo segue experimental, sem perfil homologado. Registrar por
+  arquivo, material, equipamento, mapeamento e resultado de acabamento
+  observado no protocolo BL-006. Não acrescentar comandos de máquina
+  nesta etapa nem alterar o escritor.

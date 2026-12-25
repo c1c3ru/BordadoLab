@@ -20,8 +20,9 @@ public sealed partial class PltImporter : IDrawingImporter
     [GeneratedRegex(@"^\d+(?:\.\d+)?(?:\s*,\s*\d+)?$", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
     private static partial Regex StylePattern();
 
-    public Drawing Read(TextReader reader)
+    public Drawing Read(TextReader reader,CancellationToken cancellationToken=default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(reader);
         var contours = new List<Contour>();
         var path = new List<(int X,int Y)>();
@@ -31,6 +32,7 @@ public sealed partial class PltImporter : IDrawingImporter
 
         void FinishPath()
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if(path.Count>=2)
             {
                 bool closed=path.Count>=4 && path[0]==path[^1];
@@ -64,6 +66,7 @@ public sealed partial class PltImporter : IDrawingImporter
             if(values.Count%2!=0)throw new FormatException("Coordenadas HP-GL devem formar pares X,Y.");
             for(int i=0;i<values.Count;i+=2)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if(!int.TryParse(values[i].Value,NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out int x)
                     || !int.TryParse(values[i+1].Value,NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out int y))
                     throw new FormatException("Coordenadas HP-GL fora do limite.");
@@ -78,6 +81,7 @@ public sealed partial class PltImporter : IDrawingImporter
 
         void Command(string raw)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var command=raw.Trim();
             if(command.Length==0)return;
             if(command.Length<2)throw new FormatException("Comando HP-GL truncado.");
@@ -116,6 +120,7 @@ public sealed partial class PltImporter : IDrawingImporter
         int ch;
         while((ch=reader.Read())!=-1)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if(++count>MaxCharacters)throw new FormatException("PLT excede o limite de tamanho.");
             if(ch==';'){Command(buffer.ToString());buffer.Clear();}
             else
@@ -127,6 +132,7 @@ public sealed partial class PltImporter : IDrawingImporter
         if(buffer.ToString().Trim().Length!=0)throw new FormatException("Comando HP-GL sem terminador.");
         FinishPath();
         if(!initialized||contours.Count==0)throw new FormatException("PLT sem trajetórias.");
+        cancellationToken.ThrowIfCancellationRequested();
         return new Drawing(contours);
     }
 }

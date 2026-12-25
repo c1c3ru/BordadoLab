@@ -183,6 +183,35 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   terminar em `-experimental.dst`. Nenhum resultado
   indica homologação do equipamento ou aprovação para produção.
 
+## BL-018 — conferência do DST gravado com o plano
+
+- Gravar em arquivo temporário na pasta de destino, fechar, reler do disco com
+  DstReader e comparar com o plano e a seleção. Só então mover para o destino,
+  sem sobrescrever. O destino nunca recebe um arquivo não conferido.
+- A expectativa é derivada do plano por DstVerifier, sem usar DstExport nem os
+  bytes gerados em memória. As duas implementações seguem este contrato:
+  - Posições no décimo mais próximo de coordenada × 10 em double, metade
+    afastando de zero. Trajetos na ordem do plano, um ponto de entrada em cada
+    um, sem repetir posições iguais consecutivas.
+  - Deslocamento entre trajetos ou peças com o menor número n de saltos de até
+    121 unidades por eixo. O salto i para em saída + truncar(distância × i / n).
+  - Adornos após a linha, alternando lantejoula e miçanga. Por peça: salto até a
+    fixação, ponto, alternância, um salto especial até o centro, código menos um
+    saltos zero, ponto oposto e alternância. A fixação fica no primeiro décimo
+    estritamente além do raio.
+  - Um único fim, na última posição e com modo desligado, sem dados posteriores.
+  - Cabeçalho de 512 bytes conferido por inteiro: ST, CO, limites com a origem,
+    posição final, rótulo, campos fixos e preenchimento.
+- Na divergência, informar o primeiro registro físico (a partir de 1), com tipo e
+  posição esperados e lidos, ou o campo do cabeçalho. Registro ilegível usa a
+  mensagem do leitor. Remover o temporário e preservar os demais arquivos, também
+  em falha de gravação, cancelamento e colisão de nome.
+- As regras estritas valem só para o arquivo escrito pelo aplicativo. A inspeção
+  de DST de outros programas continua tolerante.
+- Mudança no perfil de DstExport exige mudar este contrato e DstVerifier.
+- Correspondência digital não valida fixação, dosador ou máquina (BL-006/#6).
+  O CI mantém a leitura independente com pyembroidery.
+
 ## BL-017 — declaração de mapeamento e evidência BL-006
 
 - Nenhum código, lado, equipamento, firmware ou dosador é predefinido.
@@ -244,32 +273,3 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   exclusões ou incertezas exige ciência explícita para inspeção. Cancelar
   preserva arquivos; cada exportação exige nova revisão e mudança de arte ou
   parâmetros invalida plano e diagnóstico. BL-014 e BL-015 continuam ativos.
-
-## BL-018 — conferência do DST gravado com o plano
-
-- Gravar em arquivo temporário na pasta de destino, fechar, reler do disco com
-  DstReader e comparar com o plano e a seleção. Só então mover para o destino,
-  sem sobrescrever. O destino nunca recebe um arquivo não conferido.
-- A expectativa é derivada do plano por DstVerifier, sem usar DstExport nem os
-  bytes gerados em memória. As duas implementações seguem este contrato:
-  - Posições no décimo mais próximo de coordenada × 10 em double, metade
-    afastando de zero. Trajetos na ordem do plano, um ponto de entrada em cada
-    um, sem repetir posições iguais consecutivas.
-  - Deslocamento entre trajetos ou peças com o menor número n de saltos de até
-    121 unidades por eixo. O salto i para em saída + truncar(distância × i / n).
-  - Adornos após a linha, alternando lantejoula e miçanga. Por peça: salto até a
-    fixação, ponto, alternância, um salto especial até o centro, código menos um
-    saltos zero, ponto oposto e alternância. A fixação fica no primeiro décimo
-    estritamente além do raio.
-  - Um único fim, na última posição e com modo desligado, sem dados posteriores.
-  - Cabeçalho de 512 bytes conferido por inteiro: ST, CO, limites com a origem,
-    posição final, rótulo, campos fixos e preenchimento.
-- Na divergência, informar o primeiro registro físico (a partir de 1), com tipo e
-  posição esperados e lidos, ou o campo do cabeçalho. Registro ilegível usa a
-  mensagem do leitor. Remover o temporário e preservar os demais arquivos, também
-  em falha de gravação, cancelamento e colisão de nome.
-- As regras estritas valem só para o arquivo escrito pelo aplicativo. A inspeção
-  de DST de outros programas continua tolerante.
-- Mudança no perfil de DstExport exige mudar este contrato e DstVerifier.
-- Correspondência digital não valida fixação, dosador ou máquina (BL-006/#6).
-  O CI mantém a leitura independente com pyembroidery.

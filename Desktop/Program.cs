@@ -284,8 +284,12 @@ internal sealed class MainForm : Form
     private async Task ReviewAndSaveDst(byte[] data,string suggestedName){
         var art=drawing??throw new InvalidOperationException("Nenhuma arte disponível.");
         status.Text="Lendo coordenadas do DST…";
-        var check=await Task.Run(()=>HoopCheck.Read(data));
-        using var review=new HoopDialog(DrawingBounds.From(art),check);
+        var current=plan??throw new InvalidOperationException("Nenhum plano disponível.");
+        var (check,sequence)=await Task.Run(()=>{
+            var decoded=HoopCheck.Read(data);
+            return (decoded,DstSequenceReview.Analyze(decoded.Document,current));
+        });
+        using var review=new HoopDialog(DrawingBounds.From(art),check,sequence);
         if(review.ShowDialog(this)!=DialogResult.OK){status.Text="Exportação cancelada.";return;}
         string? temporary=null;
         try{

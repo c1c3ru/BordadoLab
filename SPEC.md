@@ -409,3 +409,17 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   inalteradas; nenhuma autorização física. Uma chamada isolada de IO ou
   ordenação pode terminar antes de observar o token. #35 ainda exige medir
   pintura, redimensionamento e latência em sessão gráfica Windows.
+
+## BL-022 — regressão da interface ao cancelar (terceiro recorte)
+
+- O runner WinForms usa o importador PLT real; um adaptador somente de
+  teste retém a arte já lida até o teste liberar o resultado, inclusive
+  depois do pedido de cancelamento. Não usa atrasos aleatórios para provocar
+  a corrida e não altera o código de produção.
+- Em dois ciclos com plano previamente válido, testa o botão Cancelar e
+  o fechamento durante a importação. Exige token sinalizado, controles
+  ocupados até a conclusão do worker, recusa do resultado tardio, mensagem
+  textual, ausência de exportações obsoletas e nova importação/simulação.
+- A execução é obrigatória no runner Windows; build cruzado não comprova
+  comportamento gráfico. Não substitui medição de pintura, zoom ajustado,
+  importação típica/densa ou cancelamento interativo na estação do operador.

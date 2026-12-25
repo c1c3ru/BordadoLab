@@ -5,7 +5,7 @@ namespace BordadoLab.UiTests;
 
 /// <summary>Runs real WinForms controls and handlers on their owning STA thread.
 /// No native file picker automation, machine, private art or operator workstation.</summary>
-internal static class Program
+internal static partial class Program
 {
     [STAThread]
     private static int Main()
@@ -24,13 +24,16 @@ internal static class Program
         Console.WriteLine($"Windows {Environment.OSVersion.VersionString}; commit {Environment.GetEnvironmentVariable("GITHUB_SHA")??"local"}");
         var assembly=Assembly.Load("BordadoLab");
         var type=assembly.GetType("BordadoLab.Desktop.MainForm",throwOnError:true)!;
-        using var form=(Form)Activator.CreateInstance(type,new DxfImporter(),new PltImporter())!;
+        var importer=new ControlledPltImporter();
+        using var form=(Form)Activator.CreateInstance(type,new DxfImporter(),importer)!;
         var root=Directory.CreateTempSubdirectory("bordadolab-ui-qa-");
         int result=1;
         form.Shown+=async (_,_)=>{
             try{
                 Console.WriteLine($"DPI={form.DeviceDpi}; working area={Screen.FromControl(form).WorkingArea.Size}");
                 await Exercise(form,root.FullName);
+                await ExerciseCancellation(form, importer, root.FullName);
+                Console.WriteLine("Operator QA complete; keyboard, DPI matrix, screenshot and native file dialogs require interactive Windows QA.");
                 result=0;
             }catch(Exception ex){Console.Error.WriteLine("FAIL operator QA: "+ex);}
             finally{form.Close();}
@@ -205,6 +208,5 @@ internal static class Program
         sample.PerformClick();await Wait(()=>sample.Enabled&&thread.Enabled,"reopen sample");
         NoExports();Check(!generate.Enabled,"Reopening retained stale simulation.");
         Console.WriteLine("PASS second artwork, invalid after valid, and reopen");
-        Console.WriteLine("Operator QA complete; keyboard, DPI matrix, screenshot and native file dialogs require interactive Windows QA.");
     }
 }

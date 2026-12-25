@@ -54,7 +54,7 @@ public static class DstExport
         {
             int dx=target.X-current.X,dy=target.Y-current.Y;
             if(Math.Abs(dx)>MaxDelta||Math.Abs(dy)>MaxDelta)
-                throw new ArgumentException("Ponto excede deslocamento DST de 12,1 mm por eixo.");
+                throw new ArgumentException(FormattableString.Invariant($"Deslocamento DST inválido: X={dx / 10.0:F1} mm, Y={dy / 10.0:F1} mm. Reduza o comprimento do ponto para até 12,1 mm por eixo."));
             if(body.Count/3>=MaxRecords-1)throw new InvalidOperationException("Limite de registros DST excedido.");
             Span<byte> record=stackalloc byte[3];
             record.Clear(); record[2]=jump?(byte)0x83:(byte)0x03;
@@ -86,7 +86,7 @@ public static class DstExport
             // cobre até 0,1 mm de avanço mais o erro de quantização do centro.
             double offset = Math.Floor(pieces.Diameter * 5) + 1;
             if (!double.IsFinite(offset) || offset < 1 || offset > MaxDelta)
-                throw new ArgumentException("Fixação excede o deslocamento DST.");
+                throw new ArgumentException(FormattableString.Invariant($"Fixação da peça de {pieces.Diameter:F2} mm excede 12,1 mm por eixo. Reduza o diâmetro para este perfil DST."));
             int distance = (int)offset;
             var (dx,dy) = setting.Side switch {
                 AnchorSide.North => (0,distance), AnchorSide.South => (0,-distance),
@@ -104,6 +104,41 @@ public static class DstExport
             for(int i=1;i<setting.Code;i++)Move(center,true);
             Move(new(center.X-dx,center.Y-dy),false);
             Toggle();
+        }
+
+        // Tatami is horizontal. Detect overlap introduced between distinct rows
+        // by quantization, without rejecting intentionally repeated original rows.
+        var intervals = new List<(int Y, int Left, int Right, double OriginalY)>();
+        foreach (var run in runs)
+        {
+            if (run?.Points == null || run.Points.Count < 2) continue;
+            var first = run.Points[0];
+            if (!run.Points.All(p => p.Y == first.Y)) continue;
+            var left = run.Points.Min(p => p.X);
+            var right = run.Points.Max(p => p.X);
+            int qLeft = Coordinate(left), qRight = Coordinate(right);
+            if (qLeft < qRight)
+                intervals.Add((Coordinate(first.Y), qLeft, qRight, first.Y));
+        }
+        foreach (var row in intervals.GroupBy(i => i.Y))
+        {
+            int end = int.MinValue, otherEnd = int.MinValue;
+            double sourceY = double.NaN;
+            foreach (var interval in row.OrderBy(i => i.Left))
+            {
+                int conflictingEnd = interval.OriginalY == sourceY ? otherEnd : end;
+                if (conflictingEnd > interval.Left)
+                    throw new ArgumentException(FormattableString.Invariant(
+                        $"Trajetos sobrepostos após quantização DST em Y={row.Key / 10.0:F1} mm. Aumente o espaçamento e gere novamente."));
+                if (interval.Right > end)
+                {
+                    if (interval.OriginalY != sourceY) otherEnd = end;
+                    end = interval.Right;
+                    sourceY = interval.OriginalY;
+                }
+                else if (interval.OriginalY != sourceY)
+                    otherEnd = Math.Max(otherEnd, interval.Right);
+            }
         }
 
         foreach(var run in runs)

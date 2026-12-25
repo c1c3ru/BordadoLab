@@ -21,8 +21,9 @@ public sealed class MaterialPlan
         CanExportDecorations = reserve && (sequins != null || beads != null);
     }
 
-    public static MaterialPlan Create(Drawing drawing, MaterialOptions options)
+    public static MaterialPlan Create(Drawing drawing, MaterialOptions options,CancellationToken cancellationToken=default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(drawing);
         ArgumentNullException.ThrowIfNull(options);
         if (!options.Thread && !options.Sequins && !options.Beads)
@@ -30,7 +31,7 @@ public sealed class MaterialPlan
         if (drawing.ClosedCount == 0)
             throw new InvalidOperationException("A arte precisa de ao menos um contorno fechado.");
 
-        var runs = options.Thread ? FillPlanner.Tatami(drawing, options.Spacing, options.MaxLength) : null;
+        var runs = options.Thread ? FillPlanner.Tatami(drawing, options.Spacing, options.MaxLength,cancellationToken) : null;
         if (runs is { Count: 0 })
             throw new InvalidOperationException("Nenhuma linha cabe na arte. Revise o espaçamento.");
         if (!options.Sequins && !options.Beads) return new(runs, null, null);
@@ -46,7 +47,7 @@ public sealed class MaterialPlan
         double bead = Diameter(options.Beads, options.BeadDiameter);
         // Uma única malha evita a sobreposição de peças de materiais diferentes.
         double envelope = Math.Max(sequin, bead) + (options.ReserveFixing ? 0.4 : 0);
-        var grid = FillPlanner.Sequins(drawing, envelope, options.Gap);
+        var grid = FillPlanner.Sequins(drawing, envelope, options.Gap,cancellationToken);
         bool both = options.Sequins && options.Beads;
         if (grid.Centers.Count < (both ? 2 : 1))
             throw new InvalidOperationException("A malha não comporta os adornos escolhidos. Revise medidas e folga.");
@@ -57,15 +58,22 @@ public sealed class MaterialPlan
                 : new(runs, null, pieces, options.ReserveFixing);
         }
 
-        var sequins = new SequinPlan(sequin, grid.Centers.Where((_, i) => i % 2 == 0).ToArray());
-        var beads = new SequinPlan(bead, grid.Centers.Where((_, i) => i % 2 != 0).ToArray());
+        var sequinPoints=new List<Pt>();var beadPoints=new List<Pt>();
+        for(int i=0;i<grid.Centers.Count;i++){
+            cancellationToken.ThrowIfCancellationRequested();
+            (i%2==0?sequinPoints:beadPoints).Add(grid.Centers[i]);
+        }
+        var sequins = new SequinPlan(sequin, sequinPoints.ToArray());
+        var beads = new SequinPlan(bead, beadPoints.ToArray());
+        cancellationToken.ThrowIfCancellationRequested();
         return new(runs, sequins, beads, options.ReserveFixing);
     }
 
-    public void WriteCsv(TextWriter writer) => SimulationCsv.WriteMaterials(writer, Runs, Sequins, Beads);
+    public void WriteCsv(TextWriter writer,CancellationToken cancellationToken=default) => SimulationCsv.WriteMaterials(writer, Runs, Sequins, Beads,cancellationToken);
 
-    public void SaveNewCsv(string path)
+    public void SaveNewCsv(string path,CancellationToken cancellationToken=default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         string destination = Path.GetFullPath(path);
         if (!Path.GetExtension(destination).Equals(".csv", StringComparison.OrdinalIgnoreCase) ||
             File.Exists(destination))
@@ -78,8 +86,9 @@ public sealed class MaterialPlan
             {
                 created = true;
                 using var writer = new StreamWriter(stream);
-                WriteCsv(writer);
+                WriteCsv(writer,cancellationToken);
             }
+            cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporary, destination, overwrite: false);
             created = false;
         }

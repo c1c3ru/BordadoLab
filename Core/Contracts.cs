@@ -13,6 +13,6 @@ public sealed record Drawing(IReadOnlyList<Contour> Contours)
     public int ClosedCount => Contours.Count(c => c.Closed);
     public int OpenCount => Contours.Count(c => !c.Closed);
 }
-public interface IDrawingImporter { Drawing Read(TextReader reader); }
+public interface IDrawingImporter { Drawing Read(TextReader reader,CancellationToken cancellationToken=default); }
 public sealed record TatamiRun(IReadOnlyList<Pt> Points);
 public sealed record SequinPlan(double Diameter, IReadOnlyList<Pt> Centers);

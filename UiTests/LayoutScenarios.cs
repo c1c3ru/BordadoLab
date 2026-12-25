@@ -112,6 +112,11 @@ internal static partial class Program
             if(control is ButtonBase or Label&&control.GetPreferredSize(new(control.Width,0)) is var need&&(need.Height>control.Height+2||need.Width>control.Width+2))
                 problems.Add($"{scaleName} · {name}: texto não cabe em {Describe(control)}: {control.Size} para {need}");
         }
+        if(form.AutoSize){
+            int bottom=Descendants(form).Where(c=>c.Visible&&c is ButtonBase or Label).Max(c=>c.RectangleToScreen(c.ClientRectangle).Bottom);
+            int empty=form.RectangleToScreen(form.ClientRectangle).Bottom-bottom;
+            if(empty>60*form.DeviceDpi/96)problems.Add($"{scaleName} · {name}: {empty} px vazios no fim da janela");
+        }
         foreach(var canvas in Descendants(form).Where(c=>c.Visible&&c.GetType().Name.Contains("Preview")))
             if(canvas.Height<60*form.DeviceDpi/96)problems.Add($"{scaleName} · {name}: prévia com {canvas.Height} px de altura");
         if(captures==null)return;

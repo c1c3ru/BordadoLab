@@ -52,10 +52,20 @@ internal class AppWindow : Form
 
     private static IEnumerable<ColumnHeader> Columns(Control parent)=>parent.Controls.Cast<Control>()
         .SelectMany(c=>c is ListView list?list.Columns.Cast<ColumnHeader>():Columns(c));
+    // O conteúdo automático já nasce com a fonte ampliada; sem encolher, seria ampliado duas vezes.
+    private static void ShrinkToContent(Control parent)
+    {
+        foreach(Control child in parent.Controls){
+            if(child is Button{AutoSize:true} button)button.AutoSizeMode=AutoSizeMode.GrowAndShrink;
+            if(child is FlowLayoutPanel{AutoSize:true} panel)panel.AutoSizeMode=AutoSizeMode.GrowAndShrink;
+            ShrinkToContent(child);
+        }
+    }
     private void ApplyScale()
     {
         float factor=DeviceDpi/96f;
         if(factor==1)return;
+        ShrinkToContent(this);
         var columns=Columns(this).Select(c=>(Column:c,c.Width)).ToArray();
         Scale(new SizeF(factor,factor));
         foreach(var (column,width) in columns)column.Width=(int)Math.Round(width*factor);

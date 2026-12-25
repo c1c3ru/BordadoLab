@@ -5,7 +5,11 @@ permissions:
 jobs:
   test:
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        display: ['1024,768,100', '1366,768,125', '1920,1080,125', '1920,1080,150']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -14,8 +18,8 @@ jobs:
       - run: dotnet build UiTests -c Release
       - shell: pwsh
         run: |
-          foreach ($d in @(@(1024,768,100), @(1366,768,100), @(1366,768,125), @(1920,1080,125), @(1920,1080,150))) {
-            Write-Host "=== $d"
+          foreach ($d in ,@('${{ matrix.display }}'.Split(','))) {
+            Write-Host "=== $($d -join ' ')"
             try { pwsh -NoProfile -File .github/scripts/set-ci-display.ps1 $d[0] $d[1] $d[2] } catch { Write-Host "falhou: $_" }
             dotnet run --project UiTests -c Release --no-build -- --layout "$env:RUNNER_TEMP/cap/$($d[0])x$($d[1])" 2>&1 | Out-Host
           }

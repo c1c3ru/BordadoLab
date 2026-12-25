@@ -56,6 +56,7 @@ internal sealed class MainForm : AppWindow
         MinimumSize=new Size(850,660);Size=new Size(1200,800);
         StartPosition=FormStartPosition.CenterScreen;
         var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Padding=new Padding(12)};
+        root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,365));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         var sidebar=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(4,4,10,4)};

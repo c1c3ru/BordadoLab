@@ -4,7 +4,7 @@ using BordadoLab.Core;
 
 namespace BordadoLab.Desktop;
 
-internal sealed class PreviewCanvas : Control
+internal sealed class PreviewCanvas : CachedPreview
 {
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public Drawing? Drawing {get;set;}
@@ -20,20 +20,16 @@ internal sealed class PreviewCanvas : Control
     public DrawingBounds? SharedBounds {get;set;}
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public double? SharedScale {get;set;}
-    public PreviewCanvas(){
-        DoubleBuffered=true;ResizeRedraw=true;BackColor=Color.White;
-    }
-    protected override void OnPaint(PaintEventArgs e){
-        base.OnPaint(e);
-        var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
-        var d=Drawing;
-        if(d==null){
-            TextRenderer.DrawText(g,"Abra um DXF/PLT ou o exemplo",Font,ClientRectangle,Color.DimGray,
-                TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
-            return;
-        }
+    protected override object? ContentKey=>Drawing==null?null:(Drawing,Runs,Sequins,Beads,ShowContours,SharedBounds);
+    protected override object? ScaleKey=>SharedScale;
+    protected override void PaintEmpty(Graphics g)=>
+        TextRenderer.DrawText(g,"Abra um DXF/PLT ou o exemplo",Font,ClientRectangle,Color.DimGray,
+            TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+    protected override void Render(Graphics g){
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        if(Drawing is not { } d)return;
         var points=d.Contours.SelectMany(c=>c.Points).ToArray();
-        if(points.Length==0||Width<80||Height<80)return;
+        if(points.Length==0)return;
         var bounds=SharedBounds??new DrawingBounds(points.Min(p=>p.X),points.Min(p=>p.Y),points.Max(p=>p.X),points.Max(p=>p.Y));
         double minX=bounds.MinX,maxX=bounds.MaxX;
         double minY=bounds.MinY,maxY=bounds.MaxY;

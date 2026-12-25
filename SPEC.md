@@ -359,6 +359,20 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   DPI e ciclos interativos Windows ainda são pendentes em #35/#34.
 
 
+## BL-022 — resposta das prévias
+
+- As prévias do plano, da comparação e do DST guardam a última imagem.
+  Repintar sem mudança copia a imagem. O conteúdo do desenho e as opções
+  de exibição fazem parte da chave: mudou qualquer um, redesenhar na hora e
+  nunca mostrar a imagem anterior.
+- Quando só o tamanho muda e o desenho leva mais de 30 ms, mostrar a
+  imagem ajustada e redesenhar uma vez, 150 ms após o último tamanho. A
+  imagem final é idêntica à de um desenho novo no mesmo tamanho.
+- Metas no CI Windows: repintar em até 50 ms, passo de redimensionamento
+  em até 100 ms e voltar ao estado livre em até 500 ms após cancelar o
+  cálculo. O primeiro desenho após um cálculo não tem meta e ainda ocupa
+  a janela. Medidas e limites em docs/BL022_PREVIA.md.
+
 ## BL-021 — regressão automatizada da interface Windows (recorte 1)
 
 - Projeto de QA separado (`UiTests`) executa a janela e os controles WinForms

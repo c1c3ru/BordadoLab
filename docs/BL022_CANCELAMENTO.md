@@ -107,3 +107,25 @@ ausente), build Desktop zero avisos/erros; UiTests compilou para alvo Windows.
 Ambos controles DST f70e9e… e f46f74… permanecem byte-idênticos e o leitor
 independente pyembroidery passou. CI Windows e QA real de cancelamento/
 pintura ainda necessários. Nenhum arquivo de produção.
+
+## Recorte 3 — regressão WinForms após integração do #55
+
+Base ed524c7. O harness `UiTests` usa um adaptador de teste ao redor do
+importador PLT real. O adaptador lê uma arte válida e aguarda um sinal de
+liberação, com prazo máximo de 15 s. Mesmo quando recebe cancelamento,
+devolve o desenho lido: a interface de produção precisa recusar essa
+resposta tardia. O teste não simula tempo de disco nem modifica o aplicativo.
+
+Após as 11 verificações anteriores, o runner cria um plano válido, inicia
+nova importação e aciona o botão Cancelar. Confere que os comandos ficam
+indisponíveis até liberar o worker, que nenhum plano antigo é exportável
+e que a mensagem textual indica cancelamento. Reabre o exemplo e repete
+o ciclo usando o fechamento da janela (deve solicitar cancelamento sem
+descartar controles). Por fim, recalcula e confere as opções de exportação
+de linha. Não abre destino nativo nem escreve saída de máquina.
+
+O teste estático de registro falha sem o novo cenário na entrada do runner;
+a execução efetiva das asserções ocorre em Windows no CI existente. A
+prévia, latência sob carga, outros workers e estação Windows do operador
+continuam pendentes; não interpretar o prazo do adaptador como meta de
+desempenho. #35 permanece aberta. Nenhum dado de cliente ou arquivo de máquina.

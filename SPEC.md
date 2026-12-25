@@ -10,7 +10,7 @@ de terceiros. O núcleo .NET 10 independe da interface WinForms.
   entidades não suportadas; a mensagem identifica o motivo. Unidade diferente
   de mm não é assumida. Sem INSERT, HATCH, ARCs, bulge, DXF binário ou 3D.
 - I2: splines avaliadas por de Boor racional, com amostragem por intervalo
-  não nulo de nó; aproximação poligonal de resolução fixa, não precisão CAD garantida.
+  não nulo de nó; aproximação poligonal com tolerância de 0,01 mm (ver BL-020).
 - G1: somente contornos explicitamente fechados e com área não nula entram no
   preenchimento. Sem fechar automaticamente caminhos abertos, mesmo quase
   coincidentes. Contorno marcado como fechado mas com lacuna >0,05 mm é rejeitado
@@ -201,3 +201,24 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - Não existe cadastro de perfis homologados nesta versão; não é possível
   liberar produção pelo app. Coleta de evidência física em BL-006 (#6),
   mantendo os arquivos experimentais e o aviso já existente.
+
+## BL-020 — precisão das curvas DXF
+
+- SPLINE e CIRCLE viram poligonais cuja distância à curva importada é de no
+  máximo 0,01 mm, um décimo da resolução DST e um quinto do erro máximo de
+  arredondamento por eixo (0,05 mm). É distância à curva, não diferença
+  vertical: em trechos inclinados, a diferença em Y pode ser maior.
+- SPLINE: oito trechos iniciais por intervalo não nulo de nós, divididos ao
+  meio enquanto algum ponto de controle de Bézier do trecho distar da corda
+  mais que a tolerância. Com pesos positivos, a curva está no fecho convexo
+  desses pontos, o que limita o erro sem depender de amostras. Os vértices
+  ficam sobre a curva. Extremos, orientação e fechamento seguem G1.
+- CIRCLE: segmentos suficientes para flecha de até 0,01 mm, sem reduzir a
+  quantidade mínima anterior (32, ou uma corda a cada 0,2 mm até 4.096).
+- Atingir 100.000 trechos na curva, 100.000 vértices no arquivo ou o limite
+  de subdivisão recusa a importação com mensagem. Não reduzir a precisão
+  silenciosamente nem importar parte da arte.
+- Um vão entre duas curvas pode variar até 0,02 mm. Vãos dessa ordem estão
+  abaixo da resolução DST e não têm garantia de separação.
+- A tolerância trata só da conversão para poligonal. Não corrige o desenho
+  de origem nem inclui o arredondamento DST ou o comportamento da máquina.

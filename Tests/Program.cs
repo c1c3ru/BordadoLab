@@ -33,6 +33,7 @@ cases = cases.Concat(DecorationTests.Cases).ToArray();
 cases = cases.Concat(DecorationProfileTests.Cases).ToArray();
 cases = cases.Concat(FixturePairTests.Cases).ToArray();
 cases = cases.Concat(ImportStructureTests.Cases).ToArray();
+cases = cases.Concat(CurvePrecisionTests.Cases).ToArray();
 if(args.Contains("--synthetic-only",StringComparer.Ordinal)){
     Console.WriteLine("Modo CI: regressões reais de clientes não executadas; rode sem a opção com as amostras locais.");
     cases=cases.Where(c=>!c.Name.StartsWith("FRUTAS:",StringComparison.Ordinal)).ToArray();

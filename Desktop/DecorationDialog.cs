@@ -31,6 +31,17 @@ internal sealed class DecorationDialog : Form
             "Uma combinação de letras pode acionar várias saídas. O código não é o número da agulha.",
             MaximumSize = new Size(445,0), AutoSize = true });
 
+        TextBox Identification(string name)
+        {
+            var field=new TextBox { Width=420, MaxLength=120, AccessibleName=name, PlaceholderText="Não informado" };
+            panel.Controls.Add(new Label { Text=name+" (opcional para inspeção)", AutoSize=true });
+            panel.Controls.Add(field);
+            return field;
+        }
+        var equipment=Identification("Equipamento");
+        var firmware=Identification("Firmware");
+        var dispenser=Identification("Modelo/configuração do dosador");
+
         Channel Add(string name, SequinPlan pieces)
         {
             panel.Controls.Add(new Label { Text = $"{name} · {pieces.Centers.Count:N0} posições · Ø {pieces.Diameter:F2} mm",
@@ -40,8 +51,7 @@ internal sealed class DecorationDialog : Form
                 Width = 165, AccessibleName = name + " — código" };
             for(int n = 1; n <= 15; n++)
             {
-                var letters = "ABCD".Where((_, i) => (n & (1 << i)) != 0);
-                code.Items.Add($"{n}  ·  {string.Join("+", letters)}");
+                code.Items.Add($"{n}  ·  {DecorationProfile.Letters(n)}");
             }
             var side = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList,
                 Width = 165, AccessibleName = name + " — primeiro ponto" };
@@ -58,20 +68,49 @@ internal sealed class DecorationDialog : Form
             "Não carregue este arquivo na máquina.", ForeColor = Color.DarkRed,
             Margin = new Padding(3,16,3,6), MaximumSize = new Size(445,0), AutoSize = true };
         panel.Controls.Add(warning);
+        var summary=new Label { AutoSize=true, MaximumSize=new Size(445,0), UseMnemonic=false };
+        panel.Controls.Add(summary);
         var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-        var confirm = new Button { Text = "Gerar para inspeção…", AutoSize = true };
+        var confirm = new Button { Text = "Gerar para inspeção…", AutoSize = true, Enabled=false };
         var cancel = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, AutoSize = true };
+        DecorationProfile CurrentProfile()=>DecorationProfile.FromPlan(plan,equipment.Text,firmware.Text,
+            dispenser.Text,Sequins,Beads);
+        void RefreshSummary()
+        {
+            confirm.Enabled=false;
+            if((sequins!=null&&Sequins==null)||(beads!=null&&Beads==null)){
+                summary.Text="Escolha o código e o lado de cada material. Nenhum perfil validado.";
+                return;
+            }
+            try {
+                var profile=CurrentProfile();
+                static string Material(string name,DecorationMaterialProfile? material)=>
+                    material==null?"":$"{name}: Ø {material.Diameter:F2} mm · código {material.Setting.Code} ({DecorationProfile.Letters(material.Setting.Code)}) · lado {material.Setting.Side switch {AnchorSide.North=>"Norte",AnchorSide.South=>"Sul",AnchorSide.East=>"Leste",_=>"Oeste"}}.\n";
+                summary.Text=Material("Lantejoulas",profile.Sequins)+Material("Miçangas",profile.Beads);
+                if(profile.SharedLetters.Length>0)
+                    summary.Text+=$"Atenção: saídas em comum ({profile.SharedLetters}).\n";
+                // Não há cadastro de evidências BL-006 neste aplicativo.
+                if(profile.Compare(null)==DecorationEvidenceState.NotRecorded)
+                    summary.Text+="Mapeamento apenas declarado; nenhuma evidência de validação registrada. Os campos de identificação não homologam o equipamento.";
+                confirm.Enabled=true;
+            } catch(ArgumentException ex) { summary.Text=ex.Message; }
+        }
+        foreach(var channel in new[]{sequins,beads}){
+            if(channel==null)continue;
+            channel.Code.SelectedIndexChanged+=(_,_)=>RefreshSummary();
+            channel.Side.SelectedIndexChanged+=(_,_)=>RefreshSummary();
+        }
+        foreach(var field in new[]{equipment,firmware,dispenser})field.TextChanged+=(_,_)=>RefreshSummary();
         confirm.Click += (_,_) => {
-            if ((sequins != null && Sequins == null) || (beads != null && Beads == null))
-                MessageBox.Show(this,"Escolha o código e o lado de cada material.");
-            else if (Sequins?.Code == Beads?.Code)
-                MessageBox.Show(this,"Escolha códigos diferentes para os dois materiais.");
-            else if (Sequins is { } s && Beads is { } b && (s.Code & b.Code) != 0 &&
-                MessageBox.Show(this,"Os códigos compartilham letras. Confirme o mapeamento do dosador. Continuar só para inspeção?",
+            try{
+                var profile=CurrentProfile();
+                if(profile.SharedLetters.Length>0&&MessageBox.Show(this,$"As saídas {profile.SharedLetters} são compartilhadas. Continuar somente para inspeção?",
                     "Códigos com saídas em comum",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
-                    MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-            else DialogResult = DialogResult.OK;
+                    MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                DialogResult=DialogResult.OK;
+            }catch(ArgumentException ex){MessageBox.Show(this,ex.Message);}
         };
+        RefreshSummary();
         buttons.Controls.Add(confirm);
         buttons.Controls.Add(cancel);
         panel.Controls.Add(buttons);

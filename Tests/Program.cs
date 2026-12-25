@@ -30,6 +30,7 @@ cases = cases.Concat(HoopReviewContractTests.Cases).ToArray();
 cases = cases.Concat(DstReaderTests.Cases).ToArray();
 cases = cases.Concat(MaterialTests.Cases).ToArray();
 cases = cases.Concat(DecorationTests.Cases).ToArray();
+cases = cases.Concat(DecorationProfileTests.Cases).ToArray();
 cases = cases.Concat(FixturePairTests.Cases).ToArray();
 cases = cases.Concat(CoverageTests.Cases).ToArray();
 cases = cases.Concat(ImportStructureTests.Cases).ToArray();

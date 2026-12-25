@@ -183,45 +183,21 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   terminar em `-experimental.dst`. Nenhum resultado
   indica homologação do equipamento ou aprovação para produção.
 
-## BL-015 — coerência na grade DST antes de salvar
+## BL-017 — declaração de mapeamento e evidência BL-006
 
-- Os trajetos são quantizados na grade do DST (0,1 mm, empate afastando de
-  zero). A sequência de avaliação usa os mesmos pontos do escritor. Não
-  arredondar, recentrar ou aumentar densidade da simulação silenciosamente.
-- Bloquear comprimento colinear sobreposto entre segmentos de **trajetos
-  distintos** após quantização, incluindo segmentos oblíquos e coordenadas
-  negativas. Contato em um extremo, cruzamento pontual e retorno no próprio
-  trajeto não são sobreposição de comprimento; avaliação de acabamento,
-  ligações e arremates permanece em BL-025/#38.
-- A checagem usa intervalos e ordenação O(n log n) na grade inteira. Em
-  caso de conflito, indicar os dois trajetos, comprimento coincidente e
-  ajuste possível; trajetos colapsados também são recusados.
-- O escritor rejeita deslocamentos acima de 12,1 mm por eixo, fixações
-  cujo raio quantizado exceda esse limite e mais de 500.000 registros.
-  Não alterar as opções do operador para contornar a rejeição.
-- A simulação geométrica e CSV continuam disponíveis. Os dois fluxos DST
-  codificam antes de abrir a escolha de destino, portanto não oferecem
-  gravação de um DST inconsistente. A conferência visual dos bytes
-  quantizados e do bastidor é BL-014/#27; não implica homologação física.
-
-## BL-016 — diagnóstico de cobertura geométrica por contorno
-
-- Sem modificar geometria, malha, paridade ou plano, verificar anéis simples
-  e separar regiões preenchíveis (profundidade par) de buracos (ímpar),
-  inclusive ilhas dentro de buracos. Contornos abertos são excluídos.
-- Toque, cruzamento, coincidência, autointerseção ou fronteira numericamente
-  incerta impedem classificar com segurança os anéis envolvidos; marcar
-  os demais anéis do grupo de caixas sobrepostas como não classificados.
-  Não inferir união. Grupos disjuntos continuam avaliáveis.
-- Atribuir os centros de lantejoula/miçanga e os segmentos Tatami do plano
-  existente à região preenchível mais interna. Contar posições de linha por
-  trajeto atribuído pelo ponto médio do segmento horizontal. Para cada
-  material ativo, região sem posição recebe aviso; buraco pela paridade
-  não equivale a omissão. Não certificar densidade uniforme ou cobertura física.
-- Se a análise atingir 20 milhões de passos, descartar classificações fechadas
-  parciais e reportar diagnóstico incompleto, nunca presumir cobertura.
-- Mostrar lista e prévia destacando contornos/regiões e permitir revisão
-  antes de salvar qualquer CSV ou DST experimental. Aviso de omissões,
-  exclusões ou incertezas exige ciência explícita para inspeção. Cancelar
-  preserva arquivos; cada exportação exige nova revisão e mudança de arte ou
-  parâmetros invalida plano e diagnóstico. BL-014 e BL-015 continuam ativos.
+- Nenhum código, lado, equipamento, firmware ou dosador é predefinido.
+  O diálogo informa o material, diâmetro, código/letras e orientação.
+  Códigos iguais são recusados; letras compartilhadas são destacadas e
+  exigem confirmação explícita apenas para gerar o arquivo de inspeção.
+- Identificação de equipamento, firmware e dosador é declarativa e opcional
+  para inspeção. Um código informado não significa canal mapeado ou validado.
+  Não memorizar a seleção para outro trabalho.
+- O modelo de escopo inclui identificação completa, materiais separados,
+  diâmetro, código, lado, presença de Tatami e versão da geometria circular
+  simétrica com reserva. Comparação exata com uma evidência externa/testada
+  pode indicar apenas correspondência do escopo. Qualquer alteração
+  pertinente invalida a correspondência; um ensaio isolado não comprova
+  a combinação. Nenhuma evidência é criada pelo diálogo.
+- Não existe cadastro de perfis homologados nesta versão; não é possível
+  liberar produção pelo app. Coleta de evidência física em BL-006 (#6),
+  mantendo os arquivos experimentais e o aviso já existente.

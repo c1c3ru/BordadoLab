@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 426" width="900" height="426" role="img" aria-labelledby="title desc">
+  <title id="title">Uma fixação ultrapassa a área útil em 0,1 mm</title>
+  <desc id="desc">Exemplo sintético do teste Fixing. A origem está no canto inferior esquerdo. O registro 12 chega a X 5,3 mm e Y 1,2 mm. A borda direita fica em X 5,2 mm.</desc>
+  <rect width="900" height="426" fill="#f6f8fb"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#183046">
+    <text x="42" y="40" font-size="14" font-weight="bold" letter-spacing="2">BL-014  /  EXEMPLO SINTÉTICO</text>
+    <text x="42" y="78" font-size="26" font-weight="bold">A fixação ultrapassa a borda em 0,1 mm</text>
+    <rect x="52" y="120" width="520" height="230" fill="#e3f5ed" stroke="#18714a" stroke-width="5"/>
+    <rect x="52" y="120" width="530" height="230" stroke="#2259b5" stroke-width="2" stroke-dasharray="8 5" fill="none"/>
+    <path d="M43 350h18 M52 341v18" stroke="#183046" stroke-width="3"/>
+    <circle cx="582" cy="230" r="8" fill="#fff" stroke="#b62435" stroke-width="4"/>
+    <path d="M592 230H623" stroke="#b62435" stroke-width="2"/>
+    <g font-size="17">
+      <text x="76" y="156" fill="#18714a">Área útil de 5,2 × 2,3 mm</text>
+      <text x="76" y="182" fill="#2259b5">Percurso de 5,3 × 2,3 mm</text>
+      <text x="52" y="382">Origem (0, 0)</text>
+      <text x="632" y="222" font-weight="bold" fill="#b62435">Registro 12</text>
+      <text x="632" y="248">X 5,3 mm · Y 1,2 mm</text>
+      <text x="632" y="275">Ponto de costura</text>
+      <text x="854" y="382" text-anchor="end" font-size="15">Somente para inspeção</text>
+    </g>
+  </g>
+</svg>

@@ -10,6 +10,7 @@ public static class DstExport
 {
     private const int MaxCoordinate=99_999, MaxDelta=121, MaxRecords=500_000;
     private readonly record struct GridPoint(int X,int Y);
+    private readonly record struct GridSegment(int Ux,int Uy,long Line,long Start,long End,int Run);
     private static readonly (int Byte,int Positive,int Negative)[] XBits =
         {(0,0,1),(1,0,1),(0,2,3),(1,2,3),(2,2,3)};
     private static readonly (int Byte,int Positive,int Negative)[] YBits =
@@ -47,6 +48,7 @@ public static class DstExport
         if(runs.Count>MaxRecords)
             throw new ArgumentException("Informe um plano de linha não vazio e dentro do limite.",nameof(runs));
         var body=new List<byte>();
+        var segments=new List<GridSegment>();
         var current=new GridPoint(0,0);
         int minX=0,maxX=0,minY=0,maxY=0,inputPoints=0;
 
@@ -54,8 +56,8 @@ public static class DstExport
         {
             int dx=target.X-current.X,dy=target.Y-current.Y;
             if(Math.Abs(dx)>MaxDelta||Math.Abs(dy)>MaxDelta)
-                throw new ArgumentException(FormattableString.Invariant($"Deslocamento DST inválido: X={dx / 10.0:F1} mm, Y={dy / 10.0:F1} mm. Reduza o comprimento do ponto para até 12,1 mm por eixo."));
-            if(body.Count/3>=MaxRecords-1)throw new InvalidOperationException("Limite de registros DST excedido.");
+                throw new ArgumentException($"Ponto excede deslocamento DST de 12,1 mm por eixo (X={Math.Abs(dx)/10m:F1} mm, Y={Math.Abs(dy)/10m:F1} mm). Reduza o comprimento do ponto ou as medidas da fixação.");
+            if(body.Count/3>=MaxRecords-1)throw new InvalidOperationException("Limite de 500.000 registros DST excedido. Aumente o espaçamento ou divida a arte.");
             Span<byte> record=stackalloc byte[3];
             record.Clear(); record[2]=jump?(byte)0x83:(byte)0x03;
             WriteAxis(dx,XBits,record);WriteAxis(dy,YBits,record);
@@ -76,7 +78,7 @@ public static class DstExport
 
         void Toggle()
         {
-            if(body.Count/3>=MaxRecords-1)throw new InvalidOperationException("Limite de registros DST excedido.");
+            if(body.Count/3>=MaxRecords-1)throw new InvalidOperationException("Limite de 500.000 registros DST excedido. Aumente o espaçamento ou divida a arte.");
             body.Add(0);body.Add(0);body.Add(0x43);
         }
 
@@ -86,7 +88,7 @@ public static class DstExport
             // cobre até 0,1 mm de avanço mais o erro de quantização do centro.
             double offset = Math.Floor(pieces.Diameter * 5) + 1;
             if (!double.IsFinite(offset) || offset < 1 || offset > MaxDelta)
-                throw new ArgumentException(FormattableString.Invariant($"Fixação da peça de {pieces.Diameter:F2} mm excede 12,1 mm por eixo. Reduza o diâmetro para este perfil DST."));
+                throw new ArgumentException($"Fixação para peça de {pieces.Diameter:F2} mm excede o deslocamento DST de 12,1 mm por eixo. Reduza o diâmetro ou mantenha a simulação CSV.");
             int distance = (int)offset;
             var (dx,dy) = setting.Side switch {
                 AnchorSide.North => (0,distance), AnchorSide.South => (0,-distance),
@@ -106,43 +108,10 @@ public static class DstExport
             Toggle();
         }
 
-        // Tatami is horizontal. Detect overlap introduced between distinct rows
-        // by quantization, without rejecting intentionally repeated original rows.
-        var intervals = new List<(int Y, int Left, int Right, double OriginalY)>();
-        foreach (var run in runs)
-        {
-            if (run?.Points == null || run.Points.Count < 2) continue;
-            var first = run.Points[0];
-            if (!run.Points.All(p => p.Y == first.Y)) continue;
-            var left = run.Points.Min(p => p.X);
-            var right = run.Points.Max(p => p.X);
-            int qLeft = Coordinate(left), qRight = Coordinate(right);
-            if (qLeft < qRight)
-                intervals.Add((Coordinate(first.Y), qLeft, qRight, first.Y));
-        }
-        foreach (var row in intervals.GroupBy(i => i.Y))
-        {
-            int end = int.MinValue, otherEnd = int.MinValue;
-            double sourceY = double.NaN;
-            foreach (var interval in row.OrderBy(i => i.Left))
-            {
-                int conflictingEnd = interval.OriginalY == sourceY ? otherEnd : end;
-                if (conflictingEnd > interval.Left)
-                    throw new ArgumentException(FormattableString.Invariant(
-                        $"Trajetos sobrepostos após quantização DST em Y={row.Key / 10.0:F1} mm. Aumente o espaçamento e gere novamente."));
-                if (interval.Right > end)
-                {
-                    if (interval.OriginalY != sourceY) otherEnd = end;
-                    end = interval.Right;
-                    sourceY = interval.OriginalY;
-                }
-                else if (interval.OriginalY != sourceY)
-                    otherEnd = Math.Max(otherEnd, interval.Right);
-            }
-        }
-
+        int runNumber=0;
         foreach(var run in runs)
         {
+            runNumber++;
             if(run?.Points==null||run.Points.Count<2||run.Points.Count>MaxRecords-inputPoints)
                 throw new ArgumentException("Trajeto inválido ou limite de posições excedido.");
             inputPoints+=run.Points.Count;
@@ -156,10 +125,12 @@ public static class DstExport
             {
                 var target=Quantize(run.Points[i]);
                 if(target==current)continue;
+                segments.Add(ToSegment(current,target,runNumber));
                 Move(target,false);hasMovement=true;
             }
-            if(!hasMovement)throw new ArgumentException("Trajeto sem deslocamento na resolução DST de 0,1 mm.");
+            if(!hasMovement)throw new ArgumentException($"Trajeto {runNumber} sem deslocamento na resolução DST de 0,1 mm. Revise as medidas da arte ou mantenha a simulação CSV.");
         }
+        RejectOverlaps(segments);
         if (plan != null)
         {
             // Desfazer a divisão par/ímpar da malha mista, mantendo sua ordem.
@@ -180,6 +151,45 @@ public static class DstExport
         body.CopyTo(result,512);
         result[^1]=0xf3;
         return result;
+    }
+
+    // Linha e intervalo exatos na grade inteira de 0,1 mm. Segmentos de
+    // trajetos distintos não podem compartilhar comprimento positivo;
+    // contato nos extremos e retornos dentro de um mesmo trajeto são permitidos.
+    private static GridSegment ToSegment(GridPoint a,GridPoint b,int run)
+    {
+        int dx=b.X-a.X,dy=b.Y-a.Y;
+        int x=Math.Abs(dx),y=Math.Abs(dy);
+        while(y!=0){int next=x%y;x=y;y=next;}
+        int ux=dx/x,uy=dy/x;
+        if(ux<0||(ux==0&&uy<0)){ux=-ux;uy=-uy;}
+        long line=(long)ux*a.Y-(long)uy*a.X;
+        long pa=(long)ux*a.X+(long)uy*a.Y,pb=(long)ux*b.X+(long)uy*b.Y;
+        return new(ux,uy,line,Math.Min(pa,pb),Math.Max(pa,pb),run);
+    }
+
+    private static void RejectOverlaps(List<GridSegment> segments)
+    {
+        // Ordenação O(n log n), n limitado pelo número de pontos/registros.
+        // Em cada linha, manter os dois maiores extremos de trajetos distintos.
+        foreach(var line in segments.GroupBy(s=>(s.Ux,s.Uy,s.Line)))
+        {
+            GridSegment? longest=null,other=null;
+            foreach(var segment in line.OrderBy(s=>s.Start))
+            {
+                var previous=longest is GridSegment best&&best.Run!=segment.Run?longest:other;
+                if(previous is GridSegment overlap&&overlap.End>segment.Start)
+                {
+                    double length=(Math.Min(overlap.End,segment.End)-segment.Start)
+                        /Math.Sqrt((double)segment.Ux*segment.Ux+(double)segment.Uy*segment.Uy)/10;
+                    throw new ArgumentException($"Sobreposição no DST entre trajetos {overlap.Run} e {segment.Run} ({length:F2} mm) na grade de 0,1 mm. Aumente o espaçamento ou revise os contornos; CSV de simulação continua disponível.");
+                }
+                if(longest is not GridSegment max){longest=segment;continue;}
+                if(segment.Run==max.Run){if(segment.End>max.End)longest=segment;}
+                else if(segment.End>max.End){other=longest;longest=segment;}
+                else if(other==null||segment.End>other.Value.End)other=segment;
+            }
+        }
     }
 
     private static GridPoint Quantize(Pt p)=>new(Coordinate(p.X),Coordinate(p.Y));

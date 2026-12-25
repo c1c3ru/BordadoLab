@@ -14,6 +14,8 @@ internal static class Program
     // Metas de docs/BL022_PREVIA.md, com folga para a variação do CI.
     private const double RepaintGoalMs=50,ResizeGoalMs=100;
 
+    private static readonly List<string> missed=new();
+
     [STAThread]
     private static int Main()
     {
@@ -30,6 +32,7 @@ internal static class Program
                     await Measure(form,name,side);
                 using var process=Process.GetCurrentProcess();
                 Console.WriteLine($"pico de memória {process.PeakWorkingSet64/1048576} MiB");
+                Check(missed.Count==0,"meta de resposta não atingida: "+string.Join(", ",missed));
                 result=0;
             }catch(Exception ex){Console.Error.WriteLine("FAIL "+ex);}
             finally{form.Close();}
@@ -91,8 +94,8 @@ internal static class Program
         form.ClientSize=start;canvas.Update();change(canvas);canvas.Invalidate();canvas.Update();
         Check(Fingerprint(canvas)==Fresh(true),name+": conteúdo antigo exibido após mudança");
         string image=Fresh(false);
-        Console.WriteLine($"{name} ({content}): primeira {first:F0} ms; repetir {repaint[Repeats/2]:F0} ms; redimensionar pior passo {resize.Max():F0} ms, {ResizeSteps} passos {resize.Sum():F0} ms; imagem {image}");
-        Check(repaint[Repeats/2]<=RepaintGoalMs&&resize.Max()<=ResizeGoalMs,name+": meta de resposta não atingida");
+        Console.WriteLine($"{name} ({content}): primeira {first:F0} ms; repetir {repaint[Repeats/2]:F0} ms; redimensionar pior passo {resize.Max():F0} ms, {ResizeSteps} passos {resize.Sum():F0} ms ({string.Join(" ",resize.Select(ms=>$"{ms:F0}"))}); imagem {image}");
+        if(repaint[Repeats/2]>RepaintGoalMs||resize.Max()>ResizeGoalMs)missed.Add(name);
         form.Controls.Remove(canvas);
     }
 

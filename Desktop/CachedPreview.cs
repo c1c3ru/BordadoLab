@@ -37,6 +37,9 @@ internal abstract class CachedPreview : Control
             if(content==null)PaintEmpty(e.Graphics);
             return;
         }
+        // A imagem é opaca: copiar sem mistura nem interpolação é várias vezes mais rápido no GDI+.
+        e.Graphics.CompositingMode=CompositingMode.SourceCopy;
+        e.Graphics.InterpolationMode=InterpolationMode.NearestNeighbor;
         var layout=(Size,ScaleKey,DeviceDpi);
         bool current=image!=null&&content.Equals(imageContent);
         if(current&&!layout.Equals(imageLayout)&&!settled&&renderMs>DirectRenderMs){
@@ -44,14 +47,11 @@ internal abstract class CachedPreview : Control
             if(!layout.Equals(pendingLayout)){pendingLayout=layout;settle.Stop();settle.Start();}
             float scale=Math.Min((float)Width/image!.Width,(float)Height/image.Height);
             float w=image.Width*scale,h=image.Height*scale;
-            e.Graphics.InterpolationMode=InterpolationMode.Low;
             e.Graphics.DrawImage(image,(Width-w)/2,(Height-h)/2,w,h);
             return;
         }
         if(!current||!layout.Equals(imageLayout))Draw(content,layout);
         settle.Stop();settled=false;pendingLayout=null;
-        e.Graphics.CompositingMode=CompositingMode.SourceCopy;
-        e.Graphics.InterpolationMode=InterpolationMode.NearestNeighbor;
         e.Graphics.PixelOffsetMode=PixelOffsetMode.Half;
         e.Graphics.DrawImage(image!,new Rectangle(Point.Empty,Size),0,0,Width,Height,GraphicsUnit.Pixel);
     }

@@ -182,3 +182,22 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   explícita de limites desconhecidos ou excedidos. O arquivo novo deve
   terminar em `-experimental.dst`. Nenhum resultado
   indica homologação do equipamento ou aprovação para produção.
+
+## BL-017 — declaração de mapeamento e evidência BL-006
+
+- Nenhum código, lado, equipamento, firmware ou dosador é predefinido.
+  O diálogo informa o material, diâmetro, código/letras e orientação.
+  Códigos iguais são recusados; letras compartilhadas são destacadas e
+  exigem confirmação explícita apenas para gerar o arquivo de inspeção.
+- Identificação de equipamento, firmware e dosador é declarativa e opcional
+  para inspeção. Um código informado não significa canal mapeado ou validado.
+  Não memorizar a seleção para outro trabalho.
+- O modelo de escopo inclui identificação completa, materiais separados,
+  diâmetro, código, lado, presença de Tatami e versão da geometria circular
+  simétrica com reserva. Comparação exata com uma evidência externa/testada
+  pode indicar apenas correspondência do escopo. Qualquer alteração
+  pertinente invalida a correspondência; um ensaio isolado não comprova
+  a combinação. Nenhuma evidência é criada pelo diálogo.
+- Não existe cadastro de perfis homologados nesta versão; não é possível
+  liberar produção pelo app. Coleta de evidência física em BL-006 (#6),
+  mantendo os arquivos experimentais e o aviso já existente.

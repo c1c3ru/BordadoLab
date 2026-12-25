@@ -28,3 +28,15 @@ A amostra de 7 × 3 mm tem duas peças circulares de 2 mm e folga de 0,6 mm. O e
 O runner com a opção de amostra da BL-004 gera também um arquivo auxiliar com sufixo adicional `.adornos.dst` em pasta de testes. Use nomes novos. O verificador independente lê os dois arquivos com pyembroidery. A amostra de adornos tem 14 eventos, quatro alternâncias e dois centros. O leitor externo identifica eventos especiais genéricos e não distingue o material físico.
 
 No Windows, abra o exemplo sintético, selecione os dois adornos e simule sem reserva. Confira o bloqueio da exportação. Marque a reserva, recalcule, confira campos vazios, rejeição de códigos iguais, cancelamento e preservação de destino existente. Reabra o resultado no leitor de inspeção. Verifique que nova importação ou mudança de medidas invalida o plano. Testar teclado e escalas de 100%, 125% e 150%. Registrar resultados em BL-006 antes de qualquer decisão sobre o equipamento.
+
+## BL-017 — registro da configuração declarada
+
+O diálogo mantém vazios os identificadores de equipamento, firmware e
+dosador e a escolha de código/lado. Exibe as letras compartilhadas antes
+da confirmação. Registrar a identificação real, material/diâmetro, código,
+orientação, presença de Tatami e geometria de fixação no protocolo da #6.
+A comparação de escopos é exata: mudar qualquer um desses dados exige
+nova evidência correspondente. O resultado dessa comparação não é licença
+para produção; o aplicativo não tem cadastro de configurações homologadas
+e a saída permanece `-experimental.dst`. Não há mudança de bytes do perfil
+de arquivo nesta etapa.

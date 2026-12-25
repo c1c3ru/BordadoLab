@@ -244,3 +244,22 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   exclusões ou incertezas exige ciência explícita para inspeção. Cancelar
   preserva arquivos; cada exportação exige nova revisão e mudança de arte ou
   parâmetros invalida plano e diagnóstico. BL-014 e BL-015 continuam ativos.
+
+## BL-025 — sequência e ligações do DST experimental
+
+- Revisar os registros reais em memória, no diálogo comum de conferência
+  antes de escolher o destino. Contar pontos de costura, deslocamento
+  de costura, grupos de saltos convencionais contíguos, comprimento de
+  cada grupo, origem/destino e primeiros/últimos pontos. Separar a
+  aproximação inicial das ligações após o primeiro ponto.
+- Saltos após costura podem exigir avaliação do fio. Não inferir cortes,
+  arremates, troca de linha/agulha ou quantidade física de aplicações a
+  partir dos registros especiais, alternâncias ou mudanças de cor.
+- A checagem de contagem do perfil considera os pontos Tatami quantizados
+  sem duplicatas consecutivas e a entrada da primeira fixação antes do
+  primeiro evento especial; não equivale a verificação evento a evento
+  (BL-018/#31). Incompatibilidades ficam explícitas na revisão.
+- Todo arquivo segue experimental, sem perfil homologado. Registrar por
+  arquivo, material, equipamento, mapeamento e resultado de acabamento
+  observado no protocolo BL-006. Não acrescentar comandos de máquina
+  nesta etapa nem alterar o escritor.

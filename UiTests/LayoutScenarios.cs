@@ -59,12 +59,16 @@ internal static partial class Program
         for(var parent=control.Parent;parent!=null;parent=parent.Parent){
             var client=parent.RectangleToScreen(parent.ClientRectangle);
             bool scroll=parent is ScrollableControl{AutoScroll:true}&&!scrolled;
+            if(scroll&&parent is ScrollableControl{HorizontalScroll.Visible:true}){
+                problems.Add($"{scaleName} · {form.Text}: {issue}: {parent.GetType().Name} exige rolagem horizontal");return;
+            }
             int right=area.Right-client.Right,left=client.Left-area.Left;
             int bottom=scroll?0:area.Bottom-client.Bottom,top=scroll?0:client.Top-area.Top;
             // Bordas de 1 a 2 px não escondem conteúdo.
             int worst=Math.Max(Math.Max(right,left),Math.Max(bottom,top));
             if(worst>2){problems.Add($"{scaleName} · {form.Text}: {issue}: {Describe(control)} cortado em {worst} px por {parent.GetType().Name}");return;}
-            if(scroll)area=Rectangle.Intersect(area,client);
+            // Fora da vista vertical, mas alcançável: daqui em diante vale a área que rola.
+            if(scroll)area=client;
         }
     }
 
@@ -72,10 +76,14 @@ internal static partial class Program
     {
         await Task.Delay(60);
         var screen=Screen.FromControl(form).WorkingArea;
-        if(form.Width>screen.Width||form.Height>screen.Height)
-            problems.Add($"{scaleName} · {name}: janela {form.Width}×{form.Height} maior que a área útil {screen.Width}×{screen.Height}");
-        foreach(var control in Descendants(form).Where(c=>c.Visible&&c.Width>0&&c is ButtonBase or ComboBox or NumericUpDown or TextBox or Label or ListView))
-            if(control.Parent is not UpDownBase&&control.Visible)Hidden(form,control,"layout "+name);
+        if(!screen.Contains(form.Bounds))
+            problems.Add($"{scaleName} · {name}: janela {form.Bounds} fora da área útil {screen}");
+        foreach(var control in Descendants(form).Where(c=>c.Visible&&c.Width>0&&c is ButtonBase or ComboBox or NumericUpDown or TextBox or Label or ListView)){
+            if(!control.Visible||control.Parent is UpDownBase)continue;
+            Hidden(form,control,"layout "+name);
+            if(control is ButtonBase or Label&&control.GetPreferredSize(new(control.Width,0)) is var need&&(need.Height>control.Height+2||need.Width>control.Width+2))
+                problems.Add($"{scaleName} · {name}: texto não cabe em {Describe(control)}: {control.Size} para {need}");
+        }
         if(captures==null)return;
         using var image=new Bitmap(form.Width,form.Height,PixelFormat.Format32bppArgb);
         form.DrawToBitmap(image,new(Point.Empty,image.Size));
@@ -162,7 +170,7 @@ internal static partial class Program
         using(var inspection=Window("DstInspectionForm",DstReader.Read(stream),"sintetico-experimental.dst")){
             inspection.Show(form);await AuditBoth(inspection,"inspecao");inspection.Close();
         }
-        foreach(var problem in problems)Console.WriteLine("PROBLEMA "+problem);
+        foreach(var problem in problems.Distinct())Console.WriteLine("PROBLEMA "+problem);
         Check(problems.Count==0,$"{problems.Count} problemas de acesso em {scaleName}.");
         Console.WriteLine($"PASS keyboard-only flow, focus and layout at {scaleName}");
     }

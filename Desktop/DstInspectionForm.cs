@@ -4,12 +4,12 @@ using BordadoLab.Core;
 
 namespace BordadoLab.Desktop;
 
-internal sealed class DstInspectionForm : Form
+internal sealed class DstInspectionForm : AppWindow
 {
     public DstInspectionForm(DstDocument document,string name)
     {
         Text="BordadoLab — inspeção DST (somente leitura)";
-        Font=new Font("Segoe UI",10);MinimumSize=new Size(850,600);Size=new Size(1200,820);
+        MinimumSize=new Size(850,600);Size=new Size(1200,820);
         StartPosition=FormStartPosition.CenterParent;
         var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=4,Padding=new Padding(12)};
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -42,11 +42,7 @@ internal sealed class DstInspectionForm : Form
         root.Controls.Add(footer,0,3);Controls.Add(root);
         showMoves.CheckedChanged+=(_,_)=>{canvas.ShowJumps=showMoves.Checked;canvas.Invalidate();};
         showSpecial.CheckedChanged+=(_,_)=>{canvas.ShowSpecial=showSpecial.Checked;canvas.Invalidate();};
-        root.SizeChanged+=(_,_)=>{
-            int width=Math.Max(100,root.ClientSize.Width-32);
-            footer.MaximumSize=new Size(width,0);
-            foreach(var label in header.Controls.OfType<Label>())label.MaximumSize=new Size(width,0);
-        };
+        WrapText(root,root);
     }
     private static string Describe(bool? value)=>value is true?"coincidem":value is false?"divergem":"não declarados";
 }

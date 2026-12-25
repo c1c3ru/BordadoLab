@@ -20,5 +20,7 @@ jobs:
             dotnet run --project UiTests -c Release --no-build -- --layout "$env:RUNNER_TEMP/cap/$($d[0])x$($d[1])" 2>&1 | Out-Host
           }
           Get-ChildItem "$env:RUNNER_TEMP/cap" -Recurse -Filter *.png | ForEach-Object {
-            Write-Host "PNG|$($_.Directory.Name)|$($_.Name)|$([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))" }
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            for ($i = 0; $i -lt $b.Length; $i += 8000) { Write-Host "PNG|$($_.Directory.Name)|$($_.Name)|$($b.Substring($i, [Math]::Min(8000, $b.Length - $i)))" } }
+          Write-Host 'FIM'
           exit 0

@@ -2,7 +2,7 @@ using BordadoLab.Core;
 
 namespace BordadoLab.Desktop;
 
-internal sealed class ComparisonForm : Form
+internal sealed class ComparisonForm : AppWindow
 {
     private readonly DrawingComparison comparison;
     private readonly PreviewCanvas dxf=new(){Dock=DockStyle.Fill};
@@ -15,7 +15,6 @@ internal sealed class ComparisonForm : Form
     {
         this.comparison=comparison;
         Text="BordadoLab — comparação DXF / PLT";
-        Font=new Font("Segoe UI",10);
         MinimumSize=new Size(860,600);Size=new Size(1280,820);
         StartPosition=FormStartPosition.CenterParent;
         var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=4,Padding=new Padding(12)};
@@ -48,12 +47,11 @@ internal sealed class ComparisonForm : Form
         root.Controls.Add(footer,0,3);root.SetColumnSpan(footer,2);
         root.SizeChanged+=(_,_)=>{
             int full=Math.Max(100,root.ClientSize.Width-32);
-            foreach(var label in header.Controls.OfType<Label>().Concat(footer.Controls.OfType<Label>()))
-                label.MaximumSize=new Size(full,0);
             dxfMetrics.MaximumSize=new Size(Math.Max(100,full/2-12),0);
             pltMetrics.MaximumSize=dxfMetrics.MaximumSize;
         };
         Controls.Add(root);
+        WrapText(root,header);WrapText(root,footer);
         mode.SelectedIndexChanged+=(_,_)=>ApplyMode();
         dxf.SizeChanged+=(_,_)=>RefreshScale();
         plt.SizeChanged+=(_,_)=>RefreshScale();

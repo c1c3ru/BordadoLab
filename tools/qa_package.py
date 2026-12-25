@@ -127,7 +127,9 @@ def build(repo, ref, output):
         app = root / "app"
         print(f"Commit {commit}", flush=True)
         dotnet(source, "publish", "Desktop", "-c", "Release", "-r", "win-x64", "--self-contained", "true",
-               "-p:DebugType=none", "-p:DebugSymbols=false", f"-p:SourceRevisionId={commit}", "-o", str(app))
+               "-p:DebugType=none", "-p:DebugSymbols=false", f"-p:SourceRevisionId={commit}",
+               # A pasta temporária muda a cada execução e alteraria o identificador das DLLs.
+               f"-p:PathMap={source}=/bordadolab", "-o", str(app))
         packs = runtime_packs(source)
         runtimes = {f["name"]: f["version"] for f in json.loads(
             (app / "BordadoLab.runtimeconfig.json").read_text("utf-8"))["runtimeOptions"]["includedFrameworks"]}

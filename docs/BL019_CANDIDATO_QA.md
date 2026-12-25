@@ -18,7 +18,7 @@ git fetch origin main
 python tools/qa_package.py C:\QA\candidato-novo --commit origin/main
 ```
 
-A pasta indicada não pode existir. Alterações locais fora do commit não entram. O comando compila, confere o conteúdo, executa a suíte sintética com a `Core.dll` do pacote e grava o ZIP e o arquivo `.sha256`.
+A pasta indicada não pode existir. Alterações locais fora do commit não entram. O comando compila, confere o conteúdo, executa a suíte sintética com a `Core.dll` do pacote e grava o ZIP e o arquivo `.sha256`. Repetir o comando com o mesmo commit, SDK e sistema deve dar a mesma soma SHA-256.
 
 O script `build-windows.ps1` continua servindo à compilação local, mas reaproveita a pasta `publish` e exige as amostras privadas. Não o use para candidatos.
 

@@ -211,6 +211,8 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   pacotes de runtime .NET usados. Qualquer outro arquivo, inclusive DXF, PLT,
   DST, DHE, CSV e PDB, recusa o pacote. O exemplo deve ser igual ao do commit, e
   os binários próprios não podem conter o caminho da compilação.
+- Gerar de novo o mesmo commit, com o mesmo SDK e sistema, produz o mesmo ZIP.
+  Não há garantia de bytes iguais entre SDKs ou sistemas diferentes.
 - A suíte sintética é executada com a Core.dll do pacote. Não cobre a interface.
 - O ZIP inclui instruções, licenças, verificadores e MANIFESTO.json com commit,
   SDK, runtimes e SHA-256 dos arquivos. A soma do ZIP fica fora dele e deve chegar

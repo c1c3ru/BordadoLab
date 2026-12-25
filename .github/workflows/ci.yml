@@ -24,6 +24,9 @@ jobs:
           python tools/verify_dst.py "$env:RUNNER_TEMP/bordado-fixture.dst"
       - name: Build Windows desktop
         run: dotnet build Desktop -c Release
+      - name: Exercise synthetic operator flows on Windows
+        timeout-minutes: 3
+        run: dotnet run --project UiTests -c Release
       - name: Publish and check self-contained Windows x64 startup
         shell: pwsh
         run: |

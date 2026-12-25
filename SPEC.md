@@ -244,3 +244,25 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   exclusões ou incertezas exige ciência explícita para inspeção. Cancelar
   preserva arquivos; cada exportação exige nova revisão e mudança de arte ou
   parâmetros invalida plano e diagnóstico. BL-014 e BL-015 continuam ativos.
+
+## BL-021 — regressão automatizada da interface Windows (recorte 1)
+
+- Projeto de QA separado (`UiTests`) executa a janela e os controles WinForms
+  reais na thread STA, usando o exemplo sintético e arquivos temporários de QA.
+  Exercita estado inicial, importação, sete combinações de materiais, reserva,
+  invalidação por parâmetro/nova arte, recusa de arquivo inválido depois de
+  válido e reabertura. Não grava arquivo DST nem opera dosadores.
+- Aciona os botões de exportação para conferir cancelamento nos diálogos de
+  cobertura e de adornos, ausência de códigos predefinidos, recusa de códigos
+  iguais e aviso textual sobre ausência de evidência de validação. A seleção
+  programática de códigos nessa suíte não representa configuração física.
+- Verifica nome acessível e possibilidade de seleção por Tab dos controles
+  principais e de dosador. Não equivale a navegação real por teclado/leitor
+  de tela. A escolha do segundo arquivo aciona a continuação de importação
+  após o diálogo nativo; diálogos nativos e ações de comparação/inspeção não
+  são exercitados integralmente neste recorte.
+- CI Windows executa a suíte de UI sem suprimir os testes existentes.
+  Registrar OS, commit, DPI e área útil observados; timeout explícito e
+  falhas não são convertidas em sucesso. Homologação em sessão Windows
+  interativa, DPI 100/125/150%, foco, tamanho mínimo, capturas e arquivos reais
+  de QA continuam pendentes em #34 e #6.

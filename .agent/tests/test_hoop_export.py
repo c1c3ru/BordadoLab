@@ -8,7 +8,7 @@ class HoopExportTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[2] / "Desktop/Program.cs").read_text(encoding="utf-8")
         self.assertEqual(source.count("await ReviewAndSaveDst("), 2)
         review = source.split("private async Task ReviewAndSaveDst(", 1)[1]
-        check = review.index("HoopCheck.Read(data)")
+        check = review.index("HoopCheck.Read(data,token)")
         prompt = review.index("review.ShowDialog(this)!=DialogResult.OK")
         save = review.index("new SaveFileDialog")
         self.assertLess(check, prompt)

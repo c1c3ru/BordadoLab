@@ -22,8 +22,9 @@ public static class DstReader
     private static readonly (int Byte,int Positive,int Negative,int Weight)[] YBits =
         {(0,7,6,1),(1,7,6,3),(0,5,4,9),(1,5,4,27),(2,5,4,81)};
 
-    public static DstDocument Read(Stream stream)
+    public static DstDocument Read(Stream stream,CancellationToken cancellationToken=default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(stream);
         Span<byte> headerBytes=stackalloc byte[512];
         try{stream.ReadExactly(headerBytes);}catch(EndOfStreamException){throw new FormatException("Cabeçalho DST incompleto.");}
@@ -33,7 +34,9 @@ public static class DstReader
         bool mode=false;
         int x=0,y=0,minX=0,minY=0,maxX=0,maxY=0;
         for(int i=0;i<MaxRecords;i++){
+            cancellationToken.ThrowIfCancellationRequested();
             try{stream.ReadExactly(record);}catch(EndOfStreamException){throw new FormatException("Registro DST incompleto ou sem fim.");}
+            cancellationToken.ThrowIfCancellationRequested();
             int raw=record[0]|(record[1]<<8)|(record[2]<<16);
             if(raw==0xf30000){
                 events.Add(new(DstEventKind.End,x,y,0,0,mode,raw));
@@ -44,6 +47,7 @@ public static class DstReader
                 bool? bounds=header.PositiveX is int px&&header.NegativeX is int nx&&
                     header.PositiveY is int py&&header.NegativeY is int ny
                     ? maxX==px&&-minX==nx&&maxY==py&&-minY==ny : null;
+                cancellationToken.ThrowIfCancellationRequested();
                 return new(header,events.AsReadOnly(),minX,minY,maxX,maxY,differs,bounds);
             }
             if((record[2]&3)!=3||(record[2]&0xf3)==0xf3)

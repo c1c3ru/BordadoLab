@@ -20,14 +20,16 @@ public static class DstSequenceReview
     private static (double X,double Y) Grid(Pt p)=>(Math.Round(p.X*10,MidpointRounding.AwayFromZero),
         Math.Round(p.Y*10,MidpointRounding.AwayFromZero));
 
-    private static int ExpectedThreadPositions(MaterialPlan plan)
+    private static int ExpectedThreadPositions(MaterialPlan plan,CancellationToken token)
     {
         int total=0;
         if(plan.Runs==null)return 0;
         foreach(var run in plan.Runs){
+            token.ThrowIfCancellationRequested();
             if(run.Points.Count==0)continue;
             var previous=Grid(run.Points[0]);total++;
             for(int i=1;i<run.Points.Count;i++){
+                token.ThrowIfCancellationRequested();
                 var current=Grid(run.Points[i]);
                 if(current!=previous){total++;previous=current;}
             }
@@ -35,8 +37,9 @@ public static class DstSequenceReview
         return total;
     }
 
-    public static SequenceReport Analyze(DstDocument document,MaterialPlan plan)
+    public static SequenceReport Analyze(DstDocument document,MaterialPlan plan,CancellationToken cancellationToken=default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(document);ArgumentNullException.ThrowIfNull(plan);
         var links=new List<SequenceLink>();
         int stitches=0,jumps=0,modeJumps=0,toggles=0,colors=0,firstSpecial=0,beforeSpecial=0;
@@ -44,6 +47,7 @@ public static class DstSequenceReview
         Pt? first=null,last=null;
         var events=document.Events;
         for(int i=0;i<events.Count;i++){
+            cancellationToken.ThrowIfCancellationRequested();
             var e=events[i];
             switch(e.Kind){
                 case DstEventKind.Stitch:
@@ -56,6 +60,7 @@ public static class DstSequenceReview
                     var from=new Pt((e.X-e.Dx)/10d,(e.Y-e.Dy)/10d);
                     var to=Position(e);
                     while(i<events.Count&&events[i].Kind==DstEventKind.Jump){
+                        cancellationToken.ThrowIfCancellationRequested();
                         var jump=events[i];length+=Length(jump);to=Position(jump);count++;i++;
                     }
                     i--;jumps+=count;
@@ -70,7 +75,7 @@ public static class DstSequenceReview
                 case DstEventKind.ColorChange:colors++;break;
             }
         }
-        int expectedThread=ExpectedThreadPositions(plan);
+        int expectedThread=ExpectedThreadPositions(plan,cancellationToken);
         int decorations=(plan.Sequins?.Centers.Count??0)+(plan.Beads?.Centers.Count??0);
         var order=SequenceOrder.Inconsistent;
         if(colors==0&&events.Count>0&&events[^1].Kind==DstEventKind.End&&!events[^1].SpecialMode){
@@ -83,6 +88,7 @@ public static class DstSequenceReview
                 toggles==2*decorations&&modeJumps>=decorations&&stitches==expectedThread+2*decorations)
                 order=expectedThread>0?SequenceOrder.ConsistentWithMixedProfile:SequenceOrder.ConsistentWithDecorationProfile;
         }
+        cancellationToken.ThrowIfCancellationRequested();
         return new(stitches,stitchLength,jumps,modeJumps,toggles,colors,firstSpecial,first,last,order,links.AsReadOnly());
     }
 }

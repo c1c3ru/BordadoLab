@@ -186,19 +186,21 @@ internal sealed class MainForm : Form
         using var dialog=new OpenFileDialog{Title="Inspecionar DST",Filter="DST (*.dst)|*.dst",CheckFileExists=true};
         if(dialog.ShowDialog(this)!=DialogResult.OK)return;
         string path=dialog.FileName,oldStatus=status.Text;
-        SetBusy(true);status.Text="Lendo registros DST…";
+        CancellationToken token=BeginWork();status.Text="Lendo registros DST…";
         try{
             var result=await Task.Run(()=>{
                 if(!Path.GetExtension(path).Equals(".dst",StringComparison.OrdinalIgnoreCase))
                     throw new FormatException("Escolha um arquivo DST.");
                 using var stream=File.OpenRead(path);
                 if(stream.Length>512L+3L*DstReader.MaxRecords+1L)throw new FormatException("Arquivo DST maior que o limite de leitura.");
-                return DstReader.Read(stream);
+                return DstReader.Read(stream,token);
             });
+            token.ThrowIfCancellationRequested();
             using var window=new DstInspectionForm(result,path);
             status.Text=oldStatus;window.ShowDialog(this);
-        }catch(Exception ex){status.Text="DST recusado: "+ex.Message;}
-        finally{SetBusy(false);}
+        }catch(OperationCanceledException){status.Text="Inspeção DST cancelada.";}
+        catch(Exception ex){status.Text="DST recusado: "+ex.Message;}
+        finally{EndWork();}
     }
     private async Task CompareDrawings(){
         if(busy)return;
@@ -289,45 +291,52 @@ internal sealed class MainForm : Form
         if(settings.ShowDialog(this)!=DialogResult.OK)return;
         var s=settings.Sequins;
         var b=settings.Beads;
-        SetBusy(true);
+        CancellationToken token=BeginWork();
         try{
             status.Text="Verificando DST de adornos…";
-            var data=await Task.Run(()=>DstExport.EncodeDecorations(current,s,b));
-            await ReviewAndSaveDst(data,current,s,b,"adornos-experimental.dst");
-        }catch(Exception ex){status.Text="Falha no DST de adornos: "+ex.Message;}
-        finally{SetBusy(false);}
+            var data=await Task.Run(()=>DstExport.EncodeDecorations(current,s,b,token));
+            await ReviewAndSaveDst(data,current,s,b,"adornos-experimental.dst",token);
+        }catch(OperationCanceledException){status.Text="DST de adornos cancelado.";}
+        catch(Exception ex){status.Text="Falha no DST de adornos: "+ex.Message;}
+        finally{EndWork();}
     }
     private async Task ExportDst(){
         if(busy||plan?.CanExportDst!=true||plan.Runs is not { } runs||!ReviewCoverage(true))return;
         if(MessageBox.Show(this,"DST experimental apenas para análise. Não use na máquina antes da validação controlada. Continuar?",
             "Exportar DST experimental",MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK)return;
-        SetBusy(true);
+        CancellationToken token=BeginWork();status.Text="Verificando DST de linha…";
         try{
             var current=plan;
-            var data=await Task.Run(()=>DstExport.Encode(runs));
-            await ReviewAndSaveDst(data,current,null,null,"bordado-experimental.dst");
+            var data=await Task.Run(()=>DstExport.Encode(runs,token));
+            await ReviewAndSaveDst(data,current,null,null,"bordado-experimental.dst",token);
         }
+        catch(OperationCanceledException){status.Text="DST de linha cancelado.";}
         catch(Exception ex){status.Text="Falha ao gerar DST: "+ex.Message;}
-        finally{SetBusy(false);}
+        finally{EndWork();}
     }
-    private async Task ReviewAndSaveDst(byte[] data,MaterialPlan source,DecorationSetting? sequins,DecorationSetting? beads,string suggestedName){
+    private async Task ReviewAndSaveDst(byte[] data,MaterialPlan source,DecorationSetting? sequins,DecorationSetting? beads,string suggestedName,CancellationToken token){
         var art=drawing??throw new InvalidOperationException("Nenhuma arte disponível.");
         status.Text="Lendo coordenadas do DST…";
-        var current=plan??throw new InvalidOperationException("Nenhum plano disponível.");
         var (check,sequence)=await Task.Run(()=>{
-            var decoded=HoopCheck.Read(data);
-            return (decoded,DstSequenceReview.Analyze(decoded.Document,current));
+            var decoded=HoopCheck.Read(data,token);
+            return (decoded,DstSequenceReview.Analyze(decoded.Document,source,token));
         });
+        token.ThrowIfCancellationRequested();
         using var review=new HoopDialog(DrawingBounds.From(art),check,sequence);
         if(review.ShowDialog(this)!=DialogResult.OK){status.Text="Exportação cancelada.";return;}
+        token.ThrowIfCancellationRequested();
         try{
             using var dialog=new SaveFileDialog{Title="Salvar para inspeção (nome termina em -experimental.dst)",
                 Filter="DST experimental (*.dst)|*.dst",DefaultExt="dst",AddExtension=true,FileName=suggestedName,OverwritePrompt=false};
             if(dialog.ShowDialog(this)!=DialogResult.OK){status.Text="Exportação cancelada.";return;}
+            token.ThrowIfCancellationRequested();
             // Relê o arquivo temporário e compara com o plano antes de criar o destino.
-            DstFile.SaveNew(dialog.FileName,output=>output.Write(data),source,sequins,beads);
+            string path=dialog.FileName;
+            status.Text="Gravando e conferindo DST…";
+            await Task.Run(()=>DstFile.SaveNew(path,output=>output.Write(data),source,sequins,beads,token));
             status.Text="DST experimental salvo e conferido com o plano. Visualize em leitor independente; não use na máquina.";
-        }catch(Exception ex){status.Text="Falha ao salvar DST: "+ex.Message;}
+        }catch(OperationCanceledException){throw;}
+        catch(Exception ex){status.Text="Falha ao salvar DST: "+ex.Message;}
     }
     private void Export(){
         if(busy||plan==null||!ReviewCoverage(true))return;

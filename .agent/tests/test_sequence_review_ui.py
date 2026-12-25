@@ -7,7 +7,7 @@ class SequenceReviewUiTests(unittest.TestCase):
         root=Path(__file__).resolve().parents[2]
         source=(root/"Desktop/Program.cs").read_text(encoding="utf-8")
         review=source.split("private async Task ReviewAndSaveDst(",1)[1]
-        self.assertLess(review.index("DstSequenceReview.Analyze(decoded.Document,current)"),
+        self.assertLess(review.index("DstSequenceReview.Analyze(decoded.Document,source,token)"),
                         review.index("new HoopDialog"))
         self.assertLess(review.index("review.ShowDialog(this)"),review.index("new SaveFileDialog"))
         dialog=(root/"Desktop/HoopDialog.cs").read_text(encoding="utf-8")

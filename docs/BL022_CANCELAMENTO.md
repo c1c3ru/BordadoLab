@@ -72,3 +72,38 @@ seguinte, controlar colisões e arquivos temporários em pasta própria.
 Repetir depois de integrar #31; só então avaliar metas na plataforma
 alvo e completar #35. #34 e #6 permanecem independentes; não executar
 na máquina de bordado.
+
+## Recorte 2 — DST, após integração de BL-018
+
+Base 725840a, PRs #49–#54 integrados; CI da main 51700812436 aprovado.
+Este recorte estende o mesmo botão de operação para leitura DST, codificação
+de linha/adornos, conferência de sequência e prévia, e gravação verificada
+BL-018. A E/S de gravação/releitura agora fica no worker; antes de mover o
+temporário, conferir novamente o token. Em cancelamento, tenta-se limpar
+o temporário desta tentativa; erros de limpeza de IO/permissão não ocultam
+a causa original. Se cancelar após o ponto de não
+retorno, o arquivo já confirmado permanece. Os diálogos modais mantêm
+Cancelar próprio; não interrompemos chamadas individuais de disco ou sort.
+
+O token não altera nenhuma coordenada, grupo, cabeçalho ou regra de validação.
+O verificador continua independente e necessário, incluindo recusa de
+divergência, nome experimental, colisão e preservação de outros arquivos.
+
+RED 139/144, GREEN preliminar 144/144 sintéticos na base integrada; 53 casos de
+governança (52 aprovados, 1 omitido por PowerShell ausente). Build Windows alvo
+Linux aprovado sem avisos/erros; regressão privada pendente. As seções
+BL-021 e BL-022/recorte 1 da SPEC foram recuperadas das respectivas
+árvores testadas, sem retirar a documentação integrada de outras issues.
+A medição de pintura/zoom, ciclos reais de cancelamento no Windows e
+homologação física continuam pendentes.
+
+Revisão independente sem bloqueio importante (144/144 no recorte
+preliminar e hashes de controle preservados). Sugestões aplicadas:
+verificar token novamente após cada diálogo, distinguir falha de limpeza e
+adicionar cancelamento durante a reconstrução da expectativa BL-018 em
+arquivo temporário já escrito; retentativa e arquivos existentes preservados.
+Verificação final 145/145 sintéticos, 52/53 governança (1 omitido: pwsh
+ausente), build Desktop zero avisos/erros; UiTests compilou para alvo Windows.
+Ambos controles DST f70e9e… e f46f74… permanecem byte-idênticos e o leitor
+independente pyembroidery passou. CI Windows e QA real de cancelamento/
+pintura ainda necessários. Nenhum arquivo de produção.

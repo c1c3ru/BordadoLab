@@ -161,6 +161,27 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   exportações antes da tentativa de abertura. Esse contrato estático foi
   registrado em teste; a navegação e reabertura interativas pertencem a #34.
 
+## BL-020 — precisão das curvas DXF
+
+- SPLINE e CIRCLE viram poligonais cuja distância à curva importada é de no
+  máximo 0,01 mm, um décimo da resolução DST e um quinto do erro máximo de
+  arredondamento por eixo (0,05 mm). É distância à curva, não diferença
+  vertical: em trechos inclinados, a diferença em Y pode ser maior.
+- SPLINE: oito trechos iniciais por intervalo não nulo de nós, divididos ao
+  meio enquanto algum ponto de controle de Bézier do trecho distar da corda
+  mais que a tolerância. Com pesos positivos, a curva está no fecho convexo
+  desses pontos, o que limita o erro sem depender de amostras. Os vértices
+  ficam sobre a curva. Extremos, orientação e fechamento seguem G1.
+- CIRCLE: segmentos suficientes para flecha de até 0,01 mm, sem reduzir a
+  quantidade mínima anterior (32, ou uma corda a cada 0,2 mm até 4.096).
+- Atingir 100.000 trechos na curva, 100.000 vértices no arquivo ou o limite
+  de subdivisão recusa a importação com mensagem. Não reduzir a precisão
+  silenciosamente nem importar parte da arte.
+- Um vão entre duas curvas pode variar até 0,02 mm. Vãos dessa ordem estão
+  abaixo da resolução DST e não têm garantia de separação.
+- A tolerância trata só da conversão para poligonal. Não corrige o desenho
+  de origem nem inclui o arredondamento DST ou o comportamento da máquina.
+
 ## BL-014 — conferência do bastidor na exportação DST
 
 - Usar os mesmos bytes do DST que serão gravados. Reabrir com DstReader

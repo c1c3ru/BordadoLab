@@ -47,6 +47,8 @@ As bordas contam como parte da área. Se o percurso sair dela, a tela indica o p
 
 Com medidas incompletas ou inválidas, a gravação fica bloqueada. Se não souber as medidas, deixe os quatro campos vazios. Área desconhecida ou excedida exige confirmação explícita para salvar uma cópia de inspeção. A referência é opcional quando a área é desconhecida; o nome final deve terminar em `-experimental.dst`. **Mesmo dentro dos limites, o DST continua experimental e não deve ser carregado na máquina.**
 
+Ao salvar, o aplicativo relê o arquivo do disco e compara cada registro e o cabeçalho com o plano. Se houver diferença, nenhum arquivo final é criado e a mensagem indica o primeiro registro ou campo divergente. Essa conferência é digital e não valida o comportamento da máquina.
+
 ## Formatos e limites
 
 | Formato | O que o aplicativo interpreta | O que conferir |

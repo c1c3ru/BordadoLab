@@ -12,5 +12,5 @@ class CoverageUiTests(unittest.TestCase):
         line=source.split("private async Task ExportDst()",1)[1].split("private async Task ReviewAndSaveDst(",1)[0]
         csv=source.split("private void Export()",1)[1]
         self.assertLess(decoration.index("!ReviewCoverage(true)"),decoration.index("new DecorationDialog"))
-        self.assertLess(line.index("!ReviewCoverage(true)"),line.index("DstExport.Encode(runs)"))
+        self.assertLess(line.index("!ReviewCoverage(true)"),line.index("DstExport.Encode(runs,token)"))
         self.assertLess(csv.index("!ReviewCoverage(true)"),csv.index("new SaveFileDialog"))

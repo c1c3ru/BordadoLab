@@ -15,20 +15,22 @@ public static class DstVerifier
     private readonly record struct Expected(DstEventKind Kind, Position At);
 
     /// <exception cref="FormatException">Primeira divergência encontrada, com registro a partir de 1.</exception>
-    public static void Check(Stream dst, MaterialPlan plan, DecorationSetting? sequins, DecorationSetting? beads)
+    public static void Check(Stream dst, MaterialPlan plan, DecorationSetting? sequins, DecorationSetting? beads,CancellationToken cancellationToken=default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(dst);
         ArgumentNullException.ThrowIfNull(plan);
         if ((plan.Sequins == null) != (sequins == null) || (plan.Beads == null) != (beads == null))
             throw new ArgumentException("A seleção não corresponde aos materiais do plano.");
 
         dst.Position = 0;
-        var events = DstReader.Read(dst).Events;
-        var expected = ExpectedEvents(plan, sequins, beads);
+        var events = DstReader.Read(dst,cancellationToken).Events;
+        var expected = ExpectedEvents(plan, sequins, beads,cancellationToken);
         // O leitor garante um único fim, no último registro. Por isso, a primeira
         // diferença aparece antes de esgotar qualquer uma das duas sequências.
         for (int i = 0; i < expected.Count; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var found = new Expected(events[i].Kind, new(events[i].X, events[i].Y));
             if (found != expected[i])
                 throw new FormatException($"DST gravado difere do plano no registro {i + 1}: " +
@@ -38,14 +40,15 @@ public static class DstVerifier
         CheckHeader(dst, ExpectedHeader(expected, decorated: sequins != null || beads != null));
         if (dst.Length != HeaderSize + (long)RecordSize * expected.Count)
             throw new FormatException("DST gravado difere do plano: há dados após o registro de fim.");
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
-    private static List<Expected> ExpectedEvents(MaterialPlan plan, DecorationSetting? sequins, DecorationSetting? beads)
+    private static List<Expected> ExpectedEvents(MaterialPlan plan, DecorationSetting? sequins, DecorationSetting? beads,CancellationToken token)
     {
         var events = new List<Expected>();
         var needle = new Position(0, 0);
 
-        void Add(DstEventKind kind, Position at) { events.Add(new(kind, at)); needle = at; }
+        void Add(DstEventKind kind, Position at) { token.ThrowIfCancellationRequested();events.Add(new(kind, at)); needle = at; }
         void JumpTo(Position target)
         {
             // Menor número de saltos possível, com posições na reta truncadas em direção à saída.
@@ -61,7 +64,7 @@ public static class DstVerifier
             var center = Grid(pieces.Centers[index]);
             // Fixação no primeiro décimo além do raio (diâmetro em mm × 5 = raio em décimos).
             int reach = 0;
-            while (reach <= pieces.Diameter * 5) reach++;
+            while (reach <= pieces.Diameter * 5) { token.ThrowIfCancellationRequested();reach++; }
             var (x, y) = setting.Side switch
             {
                 AnchorSide.North => (0, reach),
@@ -83,8 +86,10 @@ public static class DstVerifier
         {
             JumpTo(Grid(run.Points[0]));
             Add(DstEventKind.Stitch, needle);
-            foreach (var point in run.Points.Skip(1).Select(Grid))
+            foreach (var point in run.Points.Skip(1).Select(Grid)){
+                token.ThrowIfCancellationRequested();
                 if (point != needle) Add(DstEventKind.Stitch, point);
+            }
         }
         for (int i = 0; i < (plan.Sequins?.Centers.Count ?? 0) || i < (plan.Beads?.Centers.Count ?? 0); i++)
         {

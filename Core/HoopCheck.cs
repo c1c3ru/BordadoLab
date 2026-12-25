@@ -85,10 +85,13 @@ public sealed class HoopCheck
             ?? throw new FormatException("O DST gerado não contém pontos de costura.");
     }
 
-    public static HoopCheck Read(byte[] bytes)
+    public static HoopCheck Read(byte[] bytes,CancellationToken cancellationToken=default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         using var stream = new MemoryStream(bytes, writable: false);
-        return new HoopCheck(DstReader.Read(stream));
+        var result=new HoopCheck(DstReader.Read(stream,cancellationToken));
+        cancellationToken.ThrowIfCancellationRequested();
+        return result;
     }
 
     public HoopResult Evaluate(HoopArea? area)

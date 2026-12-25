@@ -16,15 +16,17 @@ public static class DstExport
     private static readonly (int Byte,int Positive,int Negative)[] YBits =
         {(0,7,6),(1,7,6),(0,5,4),(1,5,4),(2,5,4)};
 
-    public static byte[] Encode(IReadOnlyList<TatamiRun> runs)
+    public static byte[] Encode(IReadOnlyList<TatamiRun> runs,CancellationToken cancellationToken=default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(runs);
         if(runs.Count==0)throw new ArgumentException("Informe trajetos de linha.",nameof(runs));
-        return Serialize(runs, null, null, null);
+        return Serialize(runs, null, null, null,cancellationToken);
     }
 
-    public static byte[] EncodeDecorations(MaterialPlan plan, DecorationSetting? sequins, DecorationSetting? beads)
+    public static byte[] EncodeDecorations(MaterialPlan plan, DecorationSetting? sequins, DecorationSetting? beads,CancellationToken cancellationToken=default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(plan);
         if (!plan.CanExportDecorations)
             throw new ArgumentException("Simule os adornos com reserva para fixação DST.");
@@ -39,11 +41,11 @@ public static class DstExport
         Validate(plan.Beads, beads);
         if (sequins?.Code == beads?.Code)
             throw new ArgumentException("Use códigos distintos para lantejoulas e miçangas.");
-        return Serialize(plan.Runs ?? Array.Empty<TatamiRun>(), plan, sequins, beads);
+        return Serialize(plan.Runs ?? Array.Empty<TatamiRun>(), plan, sequins, beads,cancellationToken);
     }
 
     private static byte[] Serialize(IReadOnlyList<TatamiRun> runs, MaterialPlan? plan,
-        DecorationSetting? sequins, DecorationSetting? beads)
+        DecorationSetting? sequins, DecorationSetting? beads,CancellationToken token)
     {
         if(runs.Count>MaxRecords)
             throw new ArgumentException("Informe um plano de linha não vazio e dentro do limite.",nameof(runs));
@@ -54,6 +56,7 @@ public static class DstExport
 
         void Move(GridPoint target,bool jump)
         {
+            token.ThrowIfCancellationRequested();
             int dx=target.X-current.X,dy=target.Y-current.Y;
             if(Math.Abs(dx)>MaxDelta||Math.Abs(dy)>MaxDelta)
                 throw new ArgumentException($"Ponto excede deslocamento DST de 12,1 mm por eixo (X={Math.Abs(dx)/10m:F1} mm, Y={Math.Abs(dy)/10m:F1} mm). Reduza o comprimento do ponto ou as medidas da fixação.");
@@ -78,6 +81,7 @@ public static class DstExport
 
         void Toggle()
         {
+            token.ThrowIfCancellationRequested();
             if(body.Count/3>=MaxRecords-1)throw new InvalidOperationException("Limite de 500.000 registros DST excedido. Aumente o espaçamento ou divida a arte.");
             body.Add(0);body.Add(0);body.Add(0x43);
         }
@@ -111,6 +115,7 @@ public static class DstExport
         int runNumber=0;
         foreach(var run in runs)
         {
+            token.ThrowIfCancellationRequested();
             runNumber++;
             if(run?.Points==null||run.Points.Count<2||run.Points.Count>MaxRecords-inputPoints)
                 throw new ArgumentException("Trajeto inválido ou limite de posições excedido.");
@@ -123,6 +128,7 @@ public static class DstExport
             bool hasMovement=false;
             for(int i=1;i<run.Points.Count;i++)
             {
+                token.ThrowIfCancellationRequested();
                 var target=Quantize(run.Points[i]);
                 if(target==current)continue;
                 segments.Add(ToSegment(current,target,runNumber));
@@ -130,13 +136,14 @@ public static class DstExport
             }
             if(!hasMovement)throw new ArgumentException($"Trajeto {runNumber} sem deslocamento na resolução DST de 0,1 mm. Revise as medidas da arte ou mantenha a simulação CSV.");
         }
-        RejectOverlaps(segments);
+        RejectOverlaps(segments,token);
         if (plan != null)
         {
             // Desfazer a divisão par/ímpar da malha mista, mantendo sua ordem.
             int ns=plan.Sequins?.Centers.Count ?? 0, nb=plan.Beads?.Centers.Count ?? 0;
             for(int i=0;i<Math.Max(ns,nb);i++)
             {
+                token.ThrowIfCancellationRequested();
                 if(i<ns)Place(plan.Sequins!,sequins!,i);
                 if(i<nb)Place(plan.Beads!,beads!,i);
             }
@@ -150,6 +157,7 @@ public static class DstExport
         result[headerLength]=0x1a;
         body.CopyTo(result,512);
         result[^1]=0xf3;
+        token.ThrowIfCancellationRequested();
         return result;
     }
 
@@ -168,15 +176,16 @@ public static class DstExport
         return new(ux,uy,line,Math.Min(pa,pb),Math.Max(pa,pb),run);
     }
 
-    private static void RejectOverlaps(List<GridSegment> segments)
+    private static void RejectOverlaps(List<GridSegment> segments,CancellationToken token)
     {
         // Ordenação O(n log n), n limitado pelo número de pontos/registros.
         // Em cada linha, manter os dois maiores extremos de trajetos distintos.
-        foreach(var line in segments.GroupBy(s=>(s.Ux,s.Uy,s.Line)))
+        foreach(var line in segments.GroupBy(s=>{token.ThrowIfCancellationRequested();return (s.Ux,s.Uy,s.Line);}))
         {
             GridSegment? longest=null,other=null;
             foreach(var segment in line.OrderBy(s=>s.Start))
             {
+                token.ThrowIfCancellationRequested();
                 var previous=longest is GridSegment best&&best.Run!=segment.Run?longest:other;
                 if(previous is GridSegment overlap&&overlap.End>segment.Start)
                 {

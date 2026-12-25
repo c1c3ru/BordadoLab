@@ -332,3 +332,64 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   arquivo, material, equipamento, mapeamento e resultado de acabamento
   observado no protocolo BL-006. Não acrescentar comandos de máquina
   nesta etapa nem alterar o escritor.
+
+
+## BL-022 — cancelamento cooperativo (primeiro recorte)
+
+- Importação DXF/PLT, cálculo de comparação, geração Tatami/adornos e
+  diagnóstico de cobertura recebem um token cooperativo; preservar unidades,
+  limites, ordem e validação existentes. Verificar cancelamento durante leitura,
+  subdivisão, malha, classificação e antes de publicar o resultado.
+- Uma única operação ativa; o botão Cancelar operação solicita interrupção
+  e permanece desabilitado até o worker terminar. Parâmetros e ações que
+  substituem a arte ficam bloqueados durante o trabalho; fechar a janela
+  durante trabalho solicita interrupção quando disponível e exige nova tentativa
+  após o término. Não descartar controles antes da conclusão.
+- Importação cancelada mantém arte/plano vazios; geração cancelada não publica
+  plano ou cobertura parcial. Comparação cancelada não abre o resultado.
+- CSV usa o plano atual e grava fora da thread gráfica; token verificado
+  antes e durante escrita e antes da transferência sem sobrescrita. O arquivo
+  temporário desta tentativa é removido ao cancelar; após a última verificação que inicia a transferência definitiva, uma
+  solicitação tardia não desfaz um salvamento concluído.
+- Neste recorte a codificação/verificação DST e a inspeção DST continuam
+  sem cancelamento cooperativo. Modais não são interrompidos, apenas cancelados
+  normalmente pelo operador. Medições de desenho da prévia, redimensionamento,
+  DPI e ciclos interativos Windows ainda são pendentes em #35/#34.
+
+
+## BL-021 — regressão automatizada da interface Windows (recorte 1)
+
+- Projeto de QA separado (`UiTests`) executa a janela e os controles WinForms
+  reais na thread STA, usando o exemplo sintético e arquivos temporários de QA.
+  Exercita estado inicial, importação, sete combinações de materiais, reserva,
+  invalidação por parâmetro/nova arte, recusa de arquivo inválido depois de
+  válido e reabertura. Não grava arquivo DST nem opera dosadores.
+- Aciona os botões de exportação para conferir cancelamento nos diálogos de
+  cobertura e de adornos, ausência de códigos predefinidos, recusa de códigos
+  iguais e aviso textual sobre ausência de evidência de validação. A seleção
+  programática de códigos nessa suíte não representa configuração física.
+- Verifica nome acessível e possibilidade de seleção por Tab dos controles
+  principais e de dosador. Não equivale a navegação real por teclado/leitor
+  de tela. A escolha do segundo arquivo aciona a continuação de importação
+  após o diálogo nativo; diálogos nativos e ações de comparação/inspeção não
+  são exercitados integralmente neste recorte.
+- CI Windows executa a suíte de UI sem suprimir os testes existentes.
+  Registrar OS, commit, DPI e área útil observados; timeout explícito e
+  falhas não são convertidas em sucesso. Homologação em sessão Windows
+  interativa, DPI 100/125/150%, foco, tamanho mínimo, capturas e arquivos reais
+  de QA continuam pendentes em #34 e #6.
+
+
+## BL-022 — cancelamento cooperativo de DST (segundo recorte)
+
+- Inspeção, codificação dos dois perfis, leitura e revisão prévia de DST
+  recebem o token da operação. Cancelar antes da conferência exibida não
+  abre o diálogo de destino; diálogos modais mantêm seu próprio Cancelar.
+- A gravação e a releitura do temporário BL-018 ocorrem no worker, com
+  conferência independente e sem sobrescrita. Cancelamento antes da última
+  verificação que inicia a transferência tenta remover somente o temporário
+  da tentativa, sem ocultar a falha original. Após esse ponto, não desfazer salvamento concluído.
+- As regras do escritor, leitor, bastidor, sequência e verificador permanecem
+  inalteradas; nenhuma autorização física. Uma chamada isolada de IO ou
+  ordenação pode terminar antes de observar o token. #35 ainda exige medir
+  pintura, redimensionamento e latência em sessão gráfica Windows.

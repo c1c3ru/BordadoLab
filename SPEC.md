@@ -202,23 +202,45 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   liberar produção pelo app. Coleta de evidência física em BL-006 (#6),
   mantendo os arquivos experimentais e o aviso já existente.
 
-## BL-020 — precisão das curvas DXF
+## BL-015 — coerência na grade DST antes de salvar
 
-- SPLINE e CIRCLE viram poligonais cuja distância à curva importada é de no
-  máximo 0,01 mm, um décimo da resolução DST e um quinto do erro máximo de
-  arredondamento por eixo (0,05 mm). É distância à curva, não diferença
-  vertical: em trechos inclinados, a diferença em Y pode ser maior.
-- SPLINE: oito trechos iniciais por intervalo não nulo de nós, divididos ao
-  meio enquanto algum ponto de controle de Bézier do trecho distar da corda
-  mais que a tolerância. Com pesos positivos, a curva está no fecho convexo
-  desses pontos, o que limita o erro sem depender de amostras. Os vértices
-  ficam sobre a curva. Extremos, orientação e fechamento seguem G1.
-- CIRCLE: segmentos suficientes para flecha de até 0,01 mm, sem reduzir a
-  quantidade mínima anterior (32, ou uma corda a cada 0,2 mm até 4.096).
-- Atingir 100.000 trechos na curva, 100.000 vértices no arquivo ou o limite
-  de subdivisão recusa a importação com mensagem. Não reduzir a precisão
-  silenciosamente nem importar parte da arte.
-- Um vão entre duas curvas pode variar até 0,02 mm. Vãos dessa ordem estão
-  abaixo da resolução DST e não têm garantia de separação.
-- A tolerância trata só da conversão para poligonal. Não corrige o desenho
-  de origem nem inclui o arredondamento DST ou o comportamento da máquina.
+- Os trajetos são quantizados na grade do DST (0,1 mm, empate afastando de
+  zero). A sequência de avaliação usa os mesmos pontos do escritor. Não
+  arredondar, recentrar ou aumentar densidade da simulação silenciosamente.
+- Bloquear comprimento colinear sobreposto entre segmentos de **trajetos
+  distintos** após quantização, incluindo segmentos oblíquos e coordenadas
+  negativas. Contato em um extremo, cruzamento pontual e retorno no próprio
+  trajeto não são sobreposição de comprimento; avaliação de acabamento,
+  ligações e arremates permanece em BL-025/#38.
+- A checagem usa intervalos e ordenação O(n log n) na grade inteira. Em
+  caso de conflito, indicar os dois trajetos, comprimento coincidente e
+  ajuste possível; trajetos colapsados também são recusados.
+- O escritor rejeita deslocamentos acima de 12,1 mm por eixo, fixações
+  cujo raio quantizado exceda esse limite e mais de 500.000 registros.
+  Não alterar as opções do operador para contornar a rejeição.
+- A simulação geométrica e CSV continuam disponíveis. Os dois fluxos DST
+  codificam antes de abrir a escolha de destino, portanto não oferecem
+  gravação de um DST inconsistente. A conferência visual dos bytes
+  quantizados e do bastidor é BL-014/#27; não implica homologação física.
+
+## BL-016 — diagnóstico de cobertura geométrica por contorno
+
+- Sem modificar geometria, malha, paridade ou plano, verificar anéis simples
+  e separar regiões preenchíveis (profundidade par) de buracos (ímpar),
+  inclusive ilhas dentro de buracos. Contornos abertos são excluídos.
+- Toque, cruzamento, coincidência, autointerseção ou fronteira numericamente
+  incerta impedem classificar com segurança os anéis envolvidos; marcar
+  os demais anéis do grupo de caixas sobrepostas como não classificados.
+  Não inferir união. Grupos disjuntos continuam avaliáveis.
+- Atribuir os centros de lantejoula/miçanga e os segmentos Tatami do plano
+  existente à região preenchível mais interna. Contar posições de linha por
+  trajeto atribuído pelo ponto médio do segmento horizontal. Para cada
+  material ativo, região sem posição recebe aviso; buraco pela paridade
+  não equivale a omissão. Não certificar densidade uniforme ou cobertura física.
+- Se a análise atingir 20 milhões de passos, descartar classificações fechadas
+  parciais e reportar diagnóstico incompleto, nunca presumir cobertura.
+- Mostrar lista e prévia destacando contornos/regiões e permitir revisão
+  antes de salvar qualquer CSV ou DST experimental. Aviso de omissões,
+  exclusões ou incertezas exige ciência explícita para inspeção. Cancelar
+  preserva arquivos; cada exportação exige nova revisão e mudança de arte ou
+  parâmetros invalida plano e diagnóstico. BL-014 e BL-015 continuam ativos.

@@ -93,6 +93,14 @@ if ($LASTEXITCODE -ne 0) { throw "Falha na publicação de QA" }
 
 Consulte a [validação da migração, teste offline e reversão](docs/BL013_DOTNET10.md). O CI usa uma pasta temporária para verificar o pacote autocontido. Essa etapa não gera uma release.
 
+Para entregar um candidato ao QA, não use a pasta acima. Gere o ZIP rastreável, com manifesto, licenças e verificadores, a partir de um commit. São necessários Git, Python 3.10+ e o SDK .NET 10.
+
+```powershell
+python tools/qa_package.py C:\QA\candidato-novo
+```
+
+Siga o [roteiro do candidato de QA](docs/BL019_CANDIDATO_QA.md) para conferir, testar offline e voltar ao pacote anterior.
+
 Mantenha `BordadoLab.exe`, suas dependências e `samples/example.plt` juntos. Antes de distribuir, valide o pacote em Windows conforme o [roteiro de QA](GOVERNED-AGENT.md#qa-da-interface-windows), verifique os arquivos incluídos e obtenha aprovação do mantenedor.
 
 ## Segurança e contribuições

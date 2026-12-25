@@ -1,0 +1,40 @@
+BORDADOLAB - CANDIDATO DE QA PARA WINDOWS X64
+
+EXPERIMENTAL. Serve somente para testes no computador.
+Não carregue os arquivos DST gerados na máquina de bordar.
+Este pacote não é uma versão publicada nem tem aprovação para produção.
+
+O arquivo MANIFESTO.json identifica o commit, o SDK, os runtimes e o SHA-256
+de cada arquivo. Não é preciso instalar o .NET.
+
+1. CONFERIR O ZIP
+   Antes de extrair, abra o PowerShell na pasta do ZIP e compare o resultado
+   com o SHA-256 recebido por outro canal:
+
+   Get-FileHash .\BordadoLab-QA-*.zip
+
+2. CONFERIR A PASTA EXTRAÍDA
+   Extraia em uma pasta nova. Não misture com um pacote anterior.
+   No PowerShell de 64 bits, dentro da pasta extraída:
+
+   powershell -ExecutionPolicy Bypass -File .\verify_package.ps1
+   powershell -ExecutionPolicy Bypass -File .\verify_windows.ps1 -PackagePath .\app
+
+   O primeiro comando confere os arquivos. O segundo abre e fecha o
+   aplicativo. Faça o teste em um Windows x64 sem SDK e sem rede.
+
+3. TESTAR O APLICATIVO
+   Abra app\BordadoLab.exe e use app\samples\example.plt.
+   a) Marque Linha, gere, salve o DST experimental e abra-o em
+      "Visualizar DST (somente leitura)".
+   b) Marque lantejoulas e miçangas com a reserva para DST, gere, salve o
+      DST de adornos e abra-o na mesma tela.
+   c) Anote Windows, commit, SHA-256 do ZIP, resultado e falhas.
+   Não anexe desenhos de clientes aos registros públicos.
+
+4. VOLTAR AO PACOTE ANTERIOR
+   Feche o aplicativo e abra o pacote anterior na pasta dele. O aplicativo
+   não instala nada, então basta apagar a pasta deste candidato.
+   Guarde o registro da falha antes de apagar.
+
+As licenças do BordadoLab e do .NET estão na pasta licenses.

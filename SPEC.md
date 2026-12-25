@@ -252,6 +252,25 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   liberar produção pelo app. Coleta de evidência física em BL-006 (#6),
   mantendo os arquivos experimentais e o aviso já existente.
 
+## BL-019 — candidato de QA rastreável para Windows
+
+- `tools/qa_package.py` compila uma cópia limpa de um commit em pasta temporária
+  nova. Arquivos locais, desenhos privados e builds anteriores não participam.
+  A pasta de saída não pode existir. Nenhum pacote é sobrescrito.
+- O aplicativo contém somente seis arquivos próprios e cópias idênticas às dos
+  pacotes de runtime .NET usados. Qualquer outro arquivo, inclusive DXF, PLT,
+  DST, DHE, CSV e PDB, recusa o pacote. O exemplo deve ser igual ao do commit, e
+  os binários próprios não podem conter o caminho da compilação.
+- Gerar de novo o mesmo commit, com o mesmo SDK e sistema, produz o mesmo ZIP.
+  Não há garantia de bytes iguais entre SDKs ou sistemas diferentes.
+- A suíte sintética é executada com a Core.dll do pacote. Não cobre a interface.
+- O ZIP inclui instruções, licenças, verificadores e MANIFESTO.json com commit,
+  SDK, runtimes e SHA-256 dos arquivos. A soma do ZIP fica fora dele e deve chegar
+  ao operador por outro canal: o manifesto detecta erro ou mistura de arquivos,
+  mas não prova a origem de um pacote trocado por inteiro.
+- O CI gera, extrai e verifica um pacote descartável. Não o anexa nem publica.
+  O teste em Windows limpo, offline e sem SDK é manual e registrado na BL-006.
+
 ## BL-015 — coerência na grade DST antes de salvar
 
 - Os trajetos são quantizados na grade do DST (0,1 mm, empate afastando de

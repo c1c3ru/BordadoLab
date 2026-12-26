@@ -23,7 +23,7 @@ internal sealed class PreviewCanvas : CachedPreview
     protected override object? ContentKey=>Drawing==null?null:(Drawing,Runs,Sequins,Beads,ShowContours,SharedBounds);
     protected override object? ScaleKey=>SharedScale;
     protected override void PaintEmpty(Graphics g)=>
-        TextRenderer.DrawText(g,"Arraste um DXF ou PLT para cá",Font,ClientRectangle,Color.DimGray,
+        TextRenderer.DrawText(g,"Arraste um CDR, DXF ou PLT para cá",Font,ClientRectangle,Color.DimGray,
             TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
     protected override void Render(Graphics g){
         g.SmoothingMode=SmoothingMode.AntiAlias;

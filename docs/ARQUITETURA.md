@@ -67,7 +67,7 @@ DXF / PLT ──► importador ──► Drawing ──► MaterialPlan ──�
                                                           → mover sem sobrescrever)
 ```
 
-1. **Abertura** (`Desktop/Program.cs`, `MainForm.LoadDrawing`): o arquivo (limite de 32 MB) é lido por `DxfImporter` ou `PltImporter` conforme a extensão, numa tarefa em segundo plano com token de cancelamento. Cada importação começa sem materiais marcados e sem plano anterior.
+1. **Abertura** (`Desktop/Program.cs`, `MainForm.LoadDrawing`): o arquivo (limite de 32 MB) é lido por `CdrImporter`, `DxfImporter` ou `PltImporter` conforme a extensão, numa tarefa em segundo plano com token de cancelamento. Cada importação começa sem materiais marcados e sem plano anterior.
 2. **Importação** (`Core/DxfImporter.cs`, `Core/PltImporter.cs`): o importador valida a estrutura inteira antes de construir qualquer contorno e produz um `Drawing` — uma lista de `Contour` (`Kind`, `Points`, `Closed`). Só contornos explicitamente fechados e com área não nula entram no preenchimento; caminhos abertos são excluídos e mostrados tracejados na prévia.
 3. **Plano** (`Core/MaterialPlan.cs`, `Core/FillPlanner.cs`): `MaterialPlan.Create(Drawing, MaterialOptions)` gera trajetos Tatami e/ou centros de adornos. A seleção vale para toda a arte. Tatami e adornos usam uma única malha dimensionada pelo maior diâmetro (com reserva de 0,2 mm por lado quando pedida para DST); quando lantejoulas e miçangas estão juntas, os centros alternam na mesma malha. Qualquer mudança de material ou parâmetro invalida o plano anterior.
 4. **Simulação CSV** (`Core/SimulationCsv.cs`, `Core/MaterialPlan.cs`): `SaveNewCsv` grava num arquivo temporário e move para o destino sem sobrescrever. O CSV é só simulação: a ordem das linhas não é a sequência da bordadeira.
@@ -83,6 +83,7 @@ Todos em `BordadoLab.Core`, sem dependência de WinForms. Responsabilidade de ca
 
 - `Contracts.cs` — Tipos de dados partilhados: `Pt` (ponto 2D em mm, com operadores), `Contour` (tipo, pontos, fechado), `Drawing` (contornos, com `ClosedCount`/`OpenCount`), `TatamiRun`, `SequinPlan` e a interface `IDrawingImporter` (`Read(TextReader, CancellationToken)` → `Drawing`).
 - `DxfImporter.cs` — Importador DXF ASCII 2D: valida HEADER e ENTITIES antes de extrair geometria, exige `$INSUNITS=4`, aceita `LINE`, `CIRCLE`, `SPLINE` e `LWPOLYLINE` reta. SPLINE é avaliada por de Boor racional e aproximada por poligonal com erro máximo garantido de 0,01 mm; CIRCLE usa segmentos com flecha de até 0,01 mm. Limites: 500.000 pares, 100.000 vértices, ±100.000 mm.
+- `CdrImporter.cs` — Leitor de curvas do CDR em ZIP (CorelDRAW): percorre os blocos RIFF, converte Bézier e B-spline em poligonais com erro de até 0,01 mm e recusa o arquivo se as medidas não conferirem com as gravadas nele.
 - `PltImporter.cs` — Importador PLT/HP-GL (40 unidades/mm): comandos `IN`, `PU`, `PD`, `PA`, `PR`, `SP0`/`SP1` e metadados `VS`/`PW`/`WU0`/`LT`; só a caneta 1; sem arcos nem transformações de escala. Um trajeto só fecha se o fim coincidir exatamente com o início e houver área não nula. Limites: 8.000.000 de caracteres, 100.000 vértices, ±100.000 mm.
 - `FillPlanner.cs` — Geração geométrica: `Tatami` (linhas horizontais espaçadas, direção alternada, pontos subdivididos pelo comprimento máximo, regra par-ímpar nos cruzamentos) e `Sequins` (centros em malha hexagonal com passo diâmetro+folga, centro a pelo menos um raio de todas as bordas). Limites: 100.000 linhas, 500.000 itens, 120.000.000 de unidades de trabalho.
 - `MaterialPlan.cs` — Simulação por arte: combina Tatami e adornos a partir de `MaterialOptions` (materiais, espaçamento, comprimento máximo do ponto, diâmetros, folga, reserva para fixação). Expõe `CanExportDst` (só linha isolada não vazia) e `CanExportDecorations` (reserva + adornos); grava o CSV com temporário e `File.Move` sem sobrescrever.
@@ -178,6 +179,7 @@ Nota: `ci.yml` usa `actions/checkout@v4`, `actions/setup-dotnet@v4` e `actions/s
 | BL-010 — DST de adornos | `Core/DstExport.cs` (`EncodeDecorations`), `Desktop/DecorationDialog.cs`, `docs/BL010_DST_ADORNOS.md` |
 | BL-024 — fixtures de controle | `Tests/FixturePair.cs` (par de fixtures via `--dst-fixture`) |
 | BL-023 — estrutura da importação | `Core/DxfImporter.cs` (`ValidateSections`), `Core/PltImporter.cs` |
+| BL-026 — abertura de CDR | `Core/CdrImporter.cs`, `Desktop/Program.cs` |
 | BL-020 — precisão das curvas DXF | `Core/DxfImporter.cs` (`CurveTolerance = 0.01`, `Spline`, `Circle`) |
 | BL-014 — bastidor | `Core/HoopCheck.cs`, `Desktop/HoopDialog.cs` |
 | BL-018 — DST gravado vs. plano | `Core/DstVerifier.cs`, `Core/DstFile.cs` |

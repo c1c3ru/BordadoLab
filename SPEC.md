@@ -161,6 +161,29 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   exportações antes da tentativa de abertura. Esse contrato estático foi
   registrado em teste; a navegação e reabertura interativas pertencem a #34.
 
+## BL-026 — abertura de CDR do CorelDRAW
+
+- **Abrir desenho…** e arrastar aceitam `.cdr`, sem CorelDRAW instalado. A leitura
+  fica em `Core/CdrImporter.cs`; o arquivo original não é alterado.
+- Só o CDR em ZIP é aceito. As regras vêm de uma única amostra privada autorizada,
+  da versão 24 (`vrsn` 2400), sem especificação pública. Outra versão só abre se
+  tiver a mesma estrutura e passar na conferência de medidas.
+- São lidos dois tipos de objeto: curva (linhas e Bézier, com vários trajetos) e
+  B-spline cúbica uniforme fechada. Nesta, um canto equivale a repetir o ponto de
+  controle três vezes. Coordenadas em 0,1 µm, com a transformação do objeto.
+- Curvas viram poligonais com erro máximo de 0,01 mm. Trajetos fechados sem área ou
+  com lacuna são recusados; trajetos abertos continuam fora do preenchimento.
+- Cada objeto e a página inteira são comparados com as medidas gravadas no CDR.
+  Diferença acima de 0,02 mm em qualquer lado recusa o arquivo. A conferência é das
+  medidas externas: não prova cada ponto interno da curva.
+- Texto, imagem, retângulo, elipse, polígono, grupo, efeito, camada especial, página
+  mestra com objetos e mais de uma página desenhada são recusados com orientação.
+  Nada é ignorado em silêncio.
+- Limites: 64 MB descompactados, 100.000 vértices, cancelamento cooperativo. ZIP ou
+  RIFF corrompido é recusado.
+- Não detecta escala de desenho diferente de 1:1. Testes usam CDR sintético gerado
+  em código; não provam compatibilidade com arquivos de outras versões.
+
 ## BL-020 — precisão das curvas DXF
 
 - SPLINE e CIRCLE viram poligonais cuja distância à curva importada é de no
@@ -291,7 +314,7 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   mouse e teclado, também na inspeção de DST e na comparação, que mostra a mesma
   área nos dois lados. A vista não altera plano, medidas nem exportação. Abrir
   outra arte volta ao ajuste.
-- Soltar um único DXF ou PLT abre a arte; um DST abre a inspeção. DHE é recusado
+- Soltar um único CDR, DXF ou PLT abre a arte; um DST abre a inspeção. DHE é recusado
   com explicação, sem descartar a arte atual.
 
 ## BL-011 — versão e executável único

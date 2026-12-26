@@ -12,4 +12,5 @@
   <ItemGroup>
     <ProjectReference Include="../Desktop/Desktop.csproj" />
   </ItemGroup>
+  <ItemGroup><Compile Include="../Tests/SyntheticCdr.cs" Link="SyntheticCdr.cs"/></ItemGroup>
 </Project>

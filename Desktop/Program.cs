@@ -19,7 +19,7 @@ internal sealed class MainForm : AppWindow
     private readonly IDrawingImporter pltImporter;
     private readonly PreviewCanvas preview=new(){Dock=DockStyle.Fill,AccessibleName="Prévia do desenho"};
     private readonly ZoomBar zoom;
-    private readonly Button open=new(){Text="Abrir DXF / PLT…",AutoSize=true};
+    private readonly Button open=new(){Text="Abrir desenho…",AutoSize=true};
     private readonly Button sample=new(){Text="Abrir exemplo",AutoSize=true};
     private readonly Button inspectDst=new(){Text="Visualizar DST (somente leitura)…",AutoSize=true};
     private readonly Button compare=new(){Text="Comparar DXF e PLT…",AutoSize=true};
@@ -44,7 +44,7 @@ internal sealed class MainForm : AppWindow
     private readonly TableLayoutPanel threadFields=Measures(),sequinFields=Measures(),beadFields=Measures(),gapFields=Measures();
     private readonly FlowLayoutPanel decorationFields=new(){AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Margin=new Padding(20,6,0,3)};
     private readonly Label saveHint=new(){AutoSize=true};
-    private readonly Label status=new(){Text="Abra um DXF ou PLT em milímetros para começar.",AutoSize=true,MaximumSize=new Size(350,0)};
+    private readonly Label status=new(){Text="Abra um desenho CDR, DXF ou PLT para começar.",AutoSize=true,MaximumSize=new Size(350,0)};
     private readonly Label warning=new(){Text="Experimental: use os arquivos só para análise, não na máquina.",AutoSize=true,MaximumSize=new Size(350,0),ForeColor=Color.DarkRed};
     private Drawing? drawing;
     private MaterialPlan? plan;
@@ -125,7 +125,7 @@ internal sealed class MainForm : AppWindow
         reserve.CheckedChanged+=(_,_)=>ClearPlan();
         outlines.CheckedChanged+=(_,_)=>{preview.ShowContours=outlines.Checked;preview.Invalidate();};
         open.Click+=async (_,_)=>{
-            using var dialog=new OpenFileDialog{Filter="Desenhos DXF e PLT (*.dxf;*.plt)|*.dxf;*.plt|DXF (*.dxf)|*.dxf|PLT (*.plt)|*.plt",CheckFileExists=true};
+            using var dialog=new OpenFileDialog{Filter="Desenhos CDR, DXF e PLT (*.cdr;*.dxf;*.plt)|*.cdr;*.dxf;*.plt|CorelDRAW (*.cdr)|*.cdr|DXF (*.dxf)|*.dxf|PLT (*.plt)|*.plt",CheckFileExists=true};
             if(dialog.ShowDialog(this)==DialogResult.OK)await LoadDrawing(dialog.FileName);
         };
         sample.Click+=async (_,_)=>await LoadDrawing(Path.Combine(AppContext.BaseDirectory,"samples","example.plt"));
@@ -178,12 +178,12 @@ internal sealed class MainForm : AppWindow
     }
     private static string? DroppedFile(DragEventArgs e)=>
         e.Data?.GetData(DataFormats.FileDrop) is string[]{Length:1} files&&
-        Path.GetExtension(files[0]).ToLowerInvariant() is ".dxf" or ".plt" or ".dst" or ".dhe"?files[0]:null;
+        Path.GetExtension(files[0]).ToLowerInvariant() is ".cdr" or ".dxf" or ".plt" or ".dst" or ".dhe"?files[0]:null;
     private async Task OpenFile(string path){
         if(busy)return;
         switch(Path.GetExtension(path).ToLowerInvariant()){
             case ".dst":await InspectDst(path);break;
-            case ".dhe":status.Text="O formato DHE ainda não é suportado. Abra a arte em DXF ou PLT, ou o bordado em DST.";break;
+            case ".dhe":status.Text="O formato DHE ainda não é suportado. Abra a arte em CDR, DXF ou PLT, ou o bordado em DST.";break;
             default:await LoadDrawing(path);break;
         }
     }
@@ -304,7 +304,9 @@ internal sealed class MainForm : AppWindow
     private Drawing ReadDrawing(string path,CancellationToken token){
         token.ThrowIfCancellationRequested();
         if(new FileInfo(path).Length>32*1024*1024)throw new FormatException("Desenho maior que 32 MB.");
-        var importer=Path.GetExtension(path).ToLowerInvariant() switch {
+        string extension=Path.GetExtension(path).ToLowerInvariant();
+        if(extension==".cdr"){using var file=File.OpenRead(path);return CdrImporter.Read(file,token);}
+        var importer=extension switch {
             ".dxf"=>dxfImporter, ".plt"=>pltImporter,
             _=>throw new FormatException("Extensão não suportada.")
         };

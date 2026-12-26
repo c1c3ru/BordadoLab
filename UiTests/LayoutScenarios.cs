@@ -197,6 +197,9 @@ internal static partial class Program
         await PressByKeyboard(hoop,Find<Button>(hoop,"Ver ligações de fio e sequência…"));
         var sequence=await Modal(hoop,"Revisar ligações");
         await AuditBoth(sequence,"sequencia");
+        var operations=Descendants(sequence).OfType<ListView>().Single(l=>l.AccessibleName=="Operações do arquivo");
+        Check(operations.Items.Count==6&&operations.Items.Cast<ListViewItem>().All(i=>i.SubItems[3].Text=="Não"),"Toda operação aparece, nenhuma como homologada.");
+        Check(operations.Items.Cast<ListViewItem>().Last().SubItems[4].Text.Contains("entre Tatami e adornos",StringComparison.Ordinal),"O plano misto deve pedir a conferência da troca.");
         await Key(Escape);
         await Wait(()=>!sequence.Visible,"Esc fecha a sequência");
         hoop.Activate();

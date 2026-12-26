@@ -20,23 +20,46 @@ internal sealed class SequenceDialog : AppWindow
             "O arquivo não comprova corte, arremate, troca de agulha, alimentação ou mudança de linha. Em arte mista, o operador precisa conferir a intervenção necessária. Apenas inspeção; nenhum perfil homologado.";
     }
 
+    private static string[] Row(OperationStatus status,SequenceReport report)
+    {
+        var (name,quantity,note)=status.Operation switch{
+            SequenceOperation.Stitch=>("Costura",$"{status.Count:N0} pontos",
+                report.FirstStitch is { } first&&report.LastStitch is { } last?$"Entrada {Point(first)}; saída {Point(last)}":"—"),
+            SequenceOperation.Jump=>("Salto entre trechos",$"{status.Count:N0} grupos","Veja cada ligação na lista abaixo"),
+            SequenceOperation.Decoration=>("Aplicação de adornos",$"{status.Count:N0} grupos",
+                status.NeedsOperator?"Conferir dosador, código e lado na máquina":"—"),
+            SequenceOperation.Trim=>("Corte de fio",$"{status.Count:N0} locais",status.NeedsOperator?"Avaliar cada ligação após costura":"—"),
+            SequenceOperation.TieOff=>("Arremate",$"{status.Count:N0} trechos",status.NeedsOperator?"Avaliar o início e o fim de cada trecho":"—"),
+            _=>("Troca de linha ou agulha",$"{status.Count:N0} registros",status.NeedsOperator?
+                report.Order==SequenceOrder.ConsistentWithMixedProfile?$"Conferir antes do registro {report.FirstSpecialRecord:N0}, entre Tatami e adornos":"Conferir a sequência antes de qualquer uso":"—")
+        };
+        return new[]{name,status.InFile?"Sim":"Não",quantity,status.IsApproved?"Sim":"Não",note};
+    }
+    private static string Point(Pt p)=>$"X {p.X:F1} · Y {p.Y:F1}";
+
     internal SequenceDialog(SequenceReport report)
     {
         Text="Revisar ligações e sequência • DST experimental";
         StartPosition=FormStartPosition.CenterParent;
-        ClientSize=new Size(900,530);MinimumSize=new Size(620,420);
-        var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=1,RowCount=3};
+        ClientSize=new Size(900,640);MinimumSize=new Size(620,600);
+        var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=1,RowCount=4};
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         Controls.Add(root);
         root.Controls.Add(new Label{Text=Summary(report),AutoSize=true,MaximumSize=new Size(820,0)},0,0);
+        var operations=new ListView{Anchor=AnchorStyles.Left|AnchorStyles.Right,Height=175,View=View.Details,FullRowSelect=true,
+            AccessibleName="Operações do arquivo"};
+        operations.Columns.Add("Operação",175);operations.Columns.Add("No arquivo",85);operations.Columns.Add("Quantidade",120);
+        operations.Columns.Add("Homologada",95);operations.Columns.Add("O que o operador confere",375);
+        foreach(var status in report.Operations)operations.Items.Add(new ListViewItem(Row(status,report)));
+        root.Controls.Add(operations,0,1);
         var list=new ListView{Dock=DockStyle.Fill,View=View.Details,FullRowSelect=true,VirtualMode=true,
             VirtualListSize=report.Links.Count,AccessibleName="Grupos de salto convencional"};
         list.Columns.Add("Registros",110);list.Columns.Add("Tipo",170);list.Columns.Add("Saída (mm)",140);
         list.Columns.Add("Entrada (mm)",140);list.Columns.Add("Distância (mm)",130);
-        static string Point(Pt p)=>$"X {p.X:F1} · Y {p.Y:F1}";
         list.RetrieveVirtualItem+=(_,e)=>{
             var link=report.Links[e.ItemIndex];
             e.Item=new ListViewItem(new[]{
@@ -45,8 +68,8 @@ internal sealed class SequenceDialog : AppWindow
                 Point(link.From),Point(link.To),link.LengthMm.ToString("F2")
             });
         };
-        root.Controls.Add(list,0,1);
+        root.Controls.Add(list,0,2);
         var close=new Button{Text="Voltar à conferência",DialogResult=DialogResult.OK,AutoSize=true};
-        root.Controls.Add(close,0,2);AcceptButton=close;CancelButton=close;WrapText(root,root);
+        root.Controls.Add(close,0,3);AcceptButton=close;CancelButton=close;WrapText(root,root);
     }
 }

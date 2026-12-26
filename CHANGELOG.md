@@ -10,6 +10,7 @@ Do CorelDRAW ao DST em menos passos. **Continua experimental: não carregue os a
 - **Converter para bordadeira…** simula, mostra a cobertura e segue para salvar o DST.
 - A tela inicial ensina os quatro passos. **Como usar** mostra as instruções de novo.
 - As etapas marcam o que já foi feito, e as mensagens distinguem pronto, atenção e erro.
+- A revisão da sequência mostra quais operações o arquivo contém e o que fica com o operador: corte, arremate e troca de linha não são gerados.
 - Avisa quando há versão nova e a instala com a sua confirmação. Quem usa a 0.3.0 ou anterior precisa baixar esta versão manualmente.
 
 ## 0.3.0

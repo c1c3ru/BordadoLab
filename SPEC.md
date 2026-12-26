@@ -427,6 +427,20 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   arquivo, material, equipamento, mapeamento e resultado de acabamento
   observado no protocolo BL-006. Não acrescentar comandos de máquina
   nesta etapa nem alterar o escritor.
+- Registrar, para cada arquivo, as operações do perfil. A coluna de homologação
+  permanece "Não" até existir evidência da #6 vinculada ao arquivo e ao perfil.
+
+| Operação | Linha | Adornos | Misto | Homologada |
+| --- | --- | --- | --- | --- |
+| Costura | gerada | gerada (fixação) | gerada | não |
+| Salto entre trechos | gerado | gerado | gerado | não |
+| Aplicação de adornos | — | gerada pelo código declarado | gerada pelo código declarado | não |
+| Corte de fio | não gerado; avaliar cada ligação após costura | idem | idem | não |
+| Arremate | não gerado; avaliar início e fim de cada trecho | idem | idem | não |
+| Troca de linha ou agulha | não gerada | não gerada | não gerada; conferir entre Tatami e adornos | não |
+
+- As quantidades de corte e arremate são locais a avaliar, não comandos do arquivo.
+  Sequência inconsistente ou mudança de cor sempre pede conferência do operador.
 
 
 ## BL-022 — cancelamento cooperativo (primeiro recorte)

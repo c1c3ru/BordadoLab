@@ -150,10 +150,20 @@ internal static partial class Program
         var decorations=Find<Button>(form,"Salvar DST de adornos (teste)…");
         await PressByKeyboard(form,sample);
         await Wait(()=>sample.Enabled&&Find<CheckBox>(form,"Linha (Tatami)").Enabled,"abrir o exemplo pelo teclado");
+        int deactivated=0;
+        form.Deactivate+=(_,_)=>deactivated++;
         foreach(var name in new[]{"Linha (Tatami)","Lantejoulas","Miçangas","Reservar 0,2 mm por lado para DST"}){
             var box=Find<CheckBox>(form,name);
-            await PressByKeyboard(form,box);
-            Check(box.Checked,"Espaço não marcou "+name);
+            // Outra janela do Windows pode tomar a ativação entre apertar e soltar, e o botão desfaz o aperto.
+            // Só esse caso é repetido; com a janela ativa, a primeira falha reprova.
+            for(int attempt=0;;attempt++){
+                int before=deactivated;
+                await PressByKeyboard(form,box);
+                if(box.Checked||deactivated==before||attempt==2)break;
+                Console.WriteLine($"Ativação perdida ao marcar {name}; repetindo.");
+                form.Activate();await Task.Delay(100);
+            }
+            Check(box.Checked,$"Espaço não marcou {name} (ativação perdida {deactivated}×).");
         }
         await PressByKeyboard(form,generate);
         await Wait(()=>decorations.Enabled,"simular pelo teclado");

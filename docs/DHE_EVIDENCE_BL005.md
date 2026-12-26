@@ -107,5 +107,7 @@ licenciamento, nem faz modificações em executáveis.
 - [ ] Decodificador independente, testes negativos e especificação validada.
 - [ ] Validação controlada com operador (BL-006).
 
+O [recorte 3](DHE_DECODE_BL005.md) demonstra a leitura dos deslocamentos da amostra A.
+
 A issue BL-005 permanece aberta. BL-007 não deve emitir DHE antes dos
 critérios acima. Não carregar arquivos experimentais na máquina.

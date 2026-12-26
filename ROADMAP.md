@@ -19,6 +19,6 @@ Arquivos reais de cliente ficam privados.
 - FLORES.DST: cabeçalho 29.490; 92.430 registros físicos; 62.940 registros
   de deslocamento zero em grupos de dez no modo de lantejoulas. Não inferir
   número de aplicações físicas nem clonar o padrão sem validação.
-- ROSA BIJOUX.DHE: 5.312 bytes; estrutura diferente de DST, não decodificada.
+- ROSA BIJOUX.DHE: 5.312 bytes; estrutura diferente de DST; deslocamentos lidos, demais campos em aberto (`docs/DHE_DECODE_BL005.md`).
 - Usuário confirmou funcionamento de ambos os arquivos de bordado na
   Sun Special DAHAO A15 e que ambos são de lantejoulas.

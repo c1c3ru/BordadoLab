@@ -1,9 +1,10 @@
 namespace BordadoLab.Core;
 
 public sealed record MaterialOptions(bool Thread, bool Sequins, bool Beads,
-    double Spacing, double MaxLength, double SequinDiameter, double BeadDiameter, double Gap, bool ReserveFixing = false);
+    double Spacing, double MaxLength, double SequinDiameter, double BeadDiameter, double Gap, bool ReserveFixing = false,
+    IReadOnlyCollection<int>? Contours = null);
 
-/// <summary>Simulação geométrica para toda a arte. Não determina acionamentos.</summary>
+/// <summary>Simulação geométrica para a arte ou os contornos escolhidos. Não determina acionamentos.</summary>
 public sealed class MaterialPlan
 {
     public IReadOnlyList<TatamiRun>? Runs { get; }
@@ -12,6 +13,9 @@ public sealed class MaterialPlan
     public bool CanExportDst => Runs is { Count: > 0 } && Sequins == null && Beads == null;
 
     public bool CanExportDecorations { get; }
+
+    /// <summary>Contornos escolhidos, pela posição na arte; nulo quando todos entram.</summary>
+    public IReadOnlySet<int>? Contours { get; private init; }
 
     private MaterialPlan(IReadOnlyList<TatamiRun>? runs, SequinPlan? sequins, SequinPlan? beads, bool reserve = false)
     {
@@ -31,10 +35,26 @@ public sealed class MaterialPlan
         if (drawing.ClosedCount == 0)
             throw new InvalidOperationException("A arte precisa de ao menos um contorno fechado.");
 
+        var chosen = options.Contours?.ToHashSet();
+        if (chosen != null && (chosen.Count == 0 ||
+            chosen.Any(i => i < 0 || i >= drawing.Contours.Count || !drawing.Contours[i].Closed)))
+            throw new ArgumentException("Marque ao menos um contorno fechado da arte.");
+        // O cálculo usa a arte inteira: desmarcar uma peça não muda as outras nem preenche um buraco.
+        var owners = chosen == null ? null : new ContourOwners(drawing);
+        bool Chosen(Pt p)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return owners == null || (owners.At(p) is int owner && chosen!.Contains(owner));
+        }
+        string place = chosen == null ? "na arte" : "nos contornos escolhidos";
+
         var runs = options.Thread ? FillPlanner.Tatami(drawing, options.Spacing, options.MaxLength,cancellationToken) : null;
+        // Cada trajeto fica entre duas bordas vizinhas; o ponto médio identifica o contorno.
+        if (runs != null && owners != null)
+            runs = runs.Where(run => Chosen((run.Points[0] + run.Points[^1]) * .5)).ToArray();
         if (runs is { Count: 0 })
-            throw new InvalidOperationException("Nenhuma linha cabe na arte. Revise o espaçamento.");
-        if (!options.Sequins && !options.Beads) return new(runs, null, null);
+            throw new InvalidOperationException($"Nenhuma linha cabe {place}. Revise o espaçamento.");
+        if (!options.Sequins && !options.Beads) return new(runs, null, null) { Contours = chosen };
 
         static double Diameter(bool active, double value)
         {
@@ -47,26 +67,27 @@ public sealed class MaterialPlan
         double bead = Diameter(options.Beads, options.BeadDiameter);
         // Uma única malha evita a sobreposição de peças de materiais diferentes.
         double envelope = Math.Max(sequin, bead) + (options.ReserveFixing ? 0.4 : 0);
-        var grid = FillPlanner.Sequins(drawing, envelope, options.Gap,cancellationToken);
+        var centers = FillPlanner.Sequins(drawing, envelope, options.Gap,cancellationToken).Centers;
+        if (owners != null) centers = centers.Where(Chosen).ToArray();
         bool both = options.Sequins && options.Beads;
-        if (grid.Centers.Count < (both ? 2 : 1))
-            throw new InvalidOperationException("A malha não comporta os adornos escolhidos. Revise medidas e folga.");
+        if (centers.Count < (both ? 2 : 1))
+            throw new InvalidOperationException($"Os adornos não cabem {place}. Revise medidas e folga.");
         if (!both)
         {
-            var pieces = new SequinPlan(Math.Max(sequin, bead), grid.Centers);
-            return options.Sequins ? new(runs, pieces, null, options.ReserveFixing)
-                : new(runs, null, pieces, options.ReserveFixing);
+            var pieces = new SequinPlan(Math.Max(sequin, bead), centers);
+            return options.Sequins ? new(runs, pieces, null, options.ReserveFixing) { Contours = chosen }
+                : new(runs, null, pieces, options.ReserveFixing) { Contours = chosen };
         }
 
         var sequinPoints=new List<Pt>();var beadPoints=new List<Pt>();
-        for(int i=0;i<grid.Centers.Count;i++){
+        for(int i=0;i<centers.Count;i++){
             cancellationToken.ThrowIfCancellationRequested();
-            (i%2==0?sequinPoints:beadPoints).Add(grid.Centers[i]);
+            (i%2==0?sequinPoints:beadPoints).Add(centers[i]);
         }
         var sequins = new SequinPlan(sequin, sequinPoints.ToArray());
         var beads = new SequinPlan(bead, beadPoints.ToArray());
         cancellationToken.ThrowIfCancellationRequested();
-        return new(runs, sequins, beads, options.ReserveFixing);
+        return new(runs, sequins, beads, options.ReserveFixing) { Contours = chosen };
     }
 
     public void WriteCsv(TextWriter writer,CancellationToken cancellationToken=default) => SimulationCsv.WriteMaterials(writer, Runs, Sequins, Beads,cancellationToken);

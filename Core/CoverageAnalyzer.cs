@@ -1,7 +1,7 @@
 namespace BordadoLab.Core;
 
 [Flags] public enum FillMaterial { None=0,Thread=1,Sequins=2,Beads=4 }
-public enum CoverageRole { OpenExcluded,Fillable,Hole,Ambiguous,Unresolved }
+public enum CoverageRole { OpenExcluded,Fillable,Hole,Ambiguous,Unresolved,NotChosen }
 public sealed record ContourCoverage(int Number,CoverageRole Role,int ThreadPositions,int SequinPositions,int BeadPositions,FillMaterial Missing);
 public sealed record CoverageReport(IReadOnlyList<ContourCoverage> Contours,FillMaterial Selected,bool BudgetExceeded,int UnassignedPositions)
 {
@@ -54,6 +54,9 @@ public static class CoverageAnalyzer
             (plan.Beads!=null?FillMaterial.Beads:FillMaterial.None);
         var entries=drawing.Contours.Select((c,i)=>new ContourCoverage(i+1,c.Closed?CoverageRole.Unresolved:
             CoverageRole.OpenExcluded,0,0,0,FillMaterial.None)).ToArray();
+        // Buraco segue identificado: nada é gerado nele, marcado ou não.
+        CoverageRole Seen(int index,CoverageRole role)=>
+            role==CoverageRole.Hole||plan.Contours?.Contains(index)!=false?role:CoverageRole.NotChosen;
         var rings=drawing.Contours.Select((c,i)=>(c,i)).Where(x=>x.c.Closed).Select(x=>
             new Ring(x.i,x.c.Points)).ToArray();
         var budget=new Budget(workLimit,cancellationToken);
@@ -116,6 +119,7 @@ public static class CoverageAnalyzer
                 CoverageRole role=ring.Ambiguous?CoverageRole.Ambiguous:uncertain.Contains(groups.Find(i))?
                     CoverageRole.Unresolved:ring.Depth%2==0?CoverageRole.Fillable:CoverageRole.Hole;
                 int thread=counts[i,0],seq=counts[i,1],beads=counts[i,2];
+                role=Seen(ring.Index,role);
                 if(role!=CoverageRole.Fillable){
                     unassigned+=thread+seq+beads;
                     thread=seq=beads=0;
@@ -135,7 +139,7 @@ public static class CoverageAnalyzer
             // Nenhum resultado parcial pode se apresentar como região comprovada.
             var total=(plan.Runs?.Sum(r=>r.Points.Count)??0)+(plan.Sequins?.Centers.Count??0)+(plan.Beads?.Centers.Count??0);
             for(int i=0;i<entries.Length;i++)
-                if(drawing.Contours[i].Closed)entries[i]=new(i+1,CoverageRole.Unresolved,0,0,0,FillMaterial.None);
+                if(drawing.Contours[i].Closed)entries[i]=new(i+1,Seen(i,CoverageRole.Unresolved),0,0,0,FillMaterial.None);
             return new(entries,selection,true,total);
         }
     }

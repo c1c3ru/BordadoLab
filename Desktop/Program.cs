@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using BordadoLab.Core;
 using System.Globalization;
 
@@ -59,6 +60,8 @@ internal sealed partial class MainForm : AppWindow
     private Drawing? drawing;
     private MaterialPlan? plan;
     private CoverageReport? coverage;
+    // Contornos a bordar nesta arte; nulo quando todos entram.
+    private IReadOnlySet<int>? chosen;
     private bool busy;
     private CancellationTokenSource? work;
 
@@ -367,7 +370,7 @@ internal sealed partial class MainForm : AppWindow
         if(busy)return;
         showHelp=false;
         thread.Checked=sequin.Checked=bead.Checked=reserve.Checked=false;
-        ClearPlan();drawing=null;preview.Drawing=null;preview.ResetView();fileName.Text="Carregando…";metrics.Text="—";preview.Invalidate();
+        ClearPlan();drawing=null;chosen=preview.Chosen=null;preview.Drawing=null;preview.ResetView();fileName.Text="Carregando…";metrics.Text="—";preview.Invalidate();
         CancellationToken token=BeginWork();status.Text="Importando desenho…";
         try{
             var (d,bounds)=await Task.Run(()=>{var art=ReadDrawing(path,token);return (art,DrawingBounds.From(art));});
@@ -387,7 +390,7 @@ internal sealed partial class MainForm : AppWindow
         ClearPlan();CancellationToken token=BeginWork();status.Text="Calculando…";
         try{
             var options=new MaterialOptions(thread.Checked,sequin.Checked,bead.Checked,
-                (double)spacing.Value,(double)stitch.Value,(double)diameter.Value,(double)beadDiameter.Value,(double)gap.Value,reserve.Checked);
+                (double)spacing.Value,(double)stitch.Value,(double)diameter.Value,(double)beadDiameter.Value,(double)gap.Value,reserve.Checked,chosen);
             var (result,diagnostic)=await Task.Run(()=>{
                 var generated=MaterialPlan.Create(d,options,token);
                 return (generated,CoverageAnalyzer.Analyze(d,generated,cancellationToken:token));
@@ -396,6 +399,7 @@ internal sealed partial class MainForm : AppWindow
             plan=result;coverage=diagnostic;
             preview.Runs=result.Runs;preview.Sequins=result.Sequins;preview.Beads=result.Beads;
             var items=new List<string>();
+            if(chosen!=null)items.Add(chosen.Count==1?"Só 1 contorno escolhido.":$"Só {chosen.Count} contornos escolhidos.");
             if(result.Runs is { } runs)items.Add($"{runs.Count:N0} trajetos · {runs.Sum(r=>r.Points.Count):N0} posições");
             if(result.Sequins is { } s)items.Add($"{s.Centers.Count:N0} lantejoulas · Ø {s.Diameter:F2} mm");
             if(result.Beads is { } b)items.Add($"{b.Centers.Count:N0} miçangas · Ø {b.Diameter:F2} mm");
@@ -406,7 +410,13 @@ internal sealed partial class MainForm : AppWindow
             SetTone(diagnostic.HasWarnings||d.OpenCount>0?Tone.Warning:Tone.Done);
             preview.Invalidate();
         }catch(OperationCanceledException){ClearPlan();status.Text="Simulação cancelada. Gere uma nova quando quiser.";}
-        catch(Exception ex){ClearPlan();Say(Tone.Error,"Não foi possível gerar: "+ex.Message);}
+        catch(Exception ex){
+            ClearPlan();
+            // Sem plano não há revisão onde mudar a escolha; voltar a todos evita um beco sem saída.
+            string reset=chosen==null?"":"\nA escolha voltou para todos os contornos.";
+            chosen=preview.Chosen=null;preview.Invalidate();
+            Say(Tone.Error,"Não foi possível gerar: "+ex.Message+reset);
+        }
         finally{EndWork();}
         if(plan!=null)(exportDecorations.Parent as ScrollableControl)?.ScrollControlIntoView(exportDecorations);
     }
@@ -420,12 +430,26 @@ internal sealed partial class MainForm : AppWindow
         if(ready.CanExportDst)await ExportDst();
         else if(ready.CanExportDecorations)await ExportDecorations();
     }
-    private bool ReviewCoverage(bool forSaving){
+    private bool ReviewCoverage(bool forSaving,[CallerMemberName]string route=""){
         if(busy||drawing==null||plan==null||coverage==null)return false;
-        using var dialog=new CoverageDialog(drawing,coverage,forSaving);
-        bool accepted=dialog.ShowDialog(this)==DialogResult.OK;
+        using var dialog=new CoverageDialog(drawing,coverage,chosen,forSaving);
+        var answer=dialog.ShowDialog(this);
+        if(answer==DialogResult.Retry){_=ApplyChoice(dialog.Chosen,forSaving?route:"");return false;}
+        bool accepted=answer==DialogResult.OK;
         if(forSaving&&!accepted)status.Text="Salvamento cancelado; revise a cobertura.";
         return accepted;
+    }
+    /// <summary>Simula só os contornos escolhidos e retoma o caminho de onde a revisão foi aberta.</summary>
+    private async Task ApplyChoice(IReadOnlySet<int>? choice,string route){
+        chosen=preview.Chosen=choice;
+        await Generate();
+        if(plan==null)return;
+        switch(route){
+            case nameof(ExportDst):await ExportDst();break;
+            case nameof(ExportDecorations):await ExportDecorations();break;
+            case nameof(Export):Export();break;
+            default:ReviewCoverage(false);break;
+        }
     }
     private async Task ExportDecorations(){
         if(busy||plan is not {CanExportDecorations:true} current||!ReviewCoverage(true))return;

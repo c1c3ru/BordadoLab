@@ -43,6 +43,7 @@ internal static partial class Program
                 await ExerciseCancellation(form, importer, root.FullName);
                 await ExerciseMainWindow(form, root.FullName);
                 await ExerciseGuide(form, root.FullName);
+                await ExerciseChoice(form, root.FullName);
                 await ExerciseZoom(form);
                 // Por último: a atualização fecha a janela.
                 await ExerciseUpdate(form, root.FullName);

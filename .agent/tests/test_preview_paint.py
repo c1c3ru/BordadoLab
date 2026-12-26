@@ -16,7 +16,7 @@ class PreviewPaintContract(unittest.TestCase):
         source = (ROOT / "Desktop/PreviewCanvas.cs").read_text(encoding="utf-8")
         keys = "".join(line for line in source.splitlines() if "ContentKey" in line or "ScaleKey" in line)
         properties = [line.split("{get;set;}")[0].split()[-1] for line in source.splitlines() if "{get;set;}" in line]
-        self.assertEqual(len(properties), 7)
+        self.assertEqual(len(properties), 8)
         for name in properties:
             self.assertIn(name, keys)
 

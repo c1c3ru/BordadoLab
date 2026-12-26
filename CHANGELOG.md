@@ -2,6 +2,13 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.5.0
+
+Escolha do que será bordado. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- Na revisão da cobertura, marque um, alguns ou todos os contornos, na lista ou clicando na prévia. Só os marcados vão para o CSV e o DST.
+- Desmarcar uma peça não muda as outras nem preenche buracos.
+
 ## 0.4.0
 
 Do CorelDRAW ao DST em menos passos. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

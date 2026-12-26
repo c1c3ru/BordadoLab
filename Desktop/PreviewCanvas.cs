@@ -23,7 +23,7 @@ internal sealed class PreviewCanvas : CachedPreview
     protected override object? ContentKey=>Drawing==null?null:(Drawing,Runs,Sequins,Beads,ShowContours,SharedBounds);
     protected override object? ScaleKey=>SharedScale;
     protected override void PaintEmpty(Graphics g)=>
-        TextRenderer.DrawText(g,"Abra um DXF/PLT ou o exemplo",Font,ClientRectangle,Color.DimGray,
+        TextRenderer.DrawText(g,"Arraste um DXF ou PLT para cá",Font,ClientRectangle,Color.DimGray,
             TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
     protected override void Render(Graphics g){
         g.SmoothingMode=SmoothingMode.AntiAlias;
@@ -43,6 +43,14 @@ internal sealed class PreviewCanvas : CachedPreview
         using var sequinBrush=new SolidBrush(Color.FromArgb(105,35,181,157));
         using var closedPen=new Pen(Color.FromArgb(45,91,151),1.5f);
         using var openPen=new Pen(Color.Firebrick,1.7f){DashStyle=DashStyle.Dash};
+        if(Runs==null&&Sequins==null&&Beads==null){
+            // Regra par-ímpar, a mesma do cálculo: aberturas e sobreposições ficam em branco.
+            using var fillable=new GraphicsPath(FillMode.Alternate);
+            foreach(var contour in d.Contours)
+                if(contour.Closed&&contour.Points.Count>=3)fillable.AddPolygon(contour.Points.Select(Map).ToArray());
+            using var fill=new SolidBrush(Color.FromArgb(226,234,245));
+            g.FillPath(fill,fillable);
+        }
         if(Runs!=null){
             foreach(var run in Runs){
                 var pts=run.Points.Select(Map).ToArray();

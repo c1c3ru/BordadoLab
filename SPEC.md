@@ -161,6 +161,21 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   exportações antes da tentativa de abertura. Esse contrato estático foi
   registrado em teste; a navegação e reabertura interativas pertencem a #34.
 
+## BL-027 — conversão em um botão, instruções e retorno visual
+
+- **Converter para bordadeira…** simula, quando preciso, e segue para o DST de linha
+  ou de adornos conforme os materiais marcados. Com adornos, marca a reserva de
+  0,2 mm, visível ao operador. Revisão de cobertura, avisos, mapeamento dos dosadores
+  e conferência do bastidor continuam obrigatórios.
+- Sem desenho aberto, a área da prévia mostra os quatro passos, a orientação para o
+  CorelDRAW e os atalhos para abrir um desenho ou o exemplo. Não há janela extra nem
+  registro no computador. **Como usar** mostra as instruções de novo, sem perder a arte.
+- Cada etapa indica concluída (✓) ou atual (▶) também em texto acessível. Salvar conta
+  como concluído só depois de gravar CSV ou DST, e volta a pendente se o plano mudar.
+- Mensagens finais levam título com símbolo e palavra: Pronto, Atenção ou Não foi
+  possível concluir. Uma barra indica operação em andamento, sem porcentagem.
+- Nenhum formato de máquina novo: a saída é o DST experimental existente.
+
 ## BL-026 — abertura de CDR do CorelDRAW
 
 - **Abrir desenho…** e arrastar aceitam `.cdr`, sem CorelDRAW instalado. A leitura

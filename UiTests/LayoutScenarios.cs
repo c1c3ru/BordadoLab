@@ -205,6 +205,14 @@ internal static partial class Program
         await Wait(()=>!hoop.Visible&&sample.Enabled,"Esc fecha o bastidor");
         Check(Descendants(form).OfType<Label>().Any(l=>l.Text=="Exportação cancelada."),"Cancelamento sem aviso em texto.");
 
+        var help=Find<Button>(form,"Como usar");
+        await PressByKeyboard(form,help);
+        await Wait(()=>Find<Button>(form,"Testar com o exemplo").Visible,"abrir as instruções pelo teclado");
+        await AuditBoth(form,"principal-instrucoes");
+        await PressByKeyboard(form,help);
+        await Wait(()=>!Find<Button>(form,"Testar com o exemplo").Visible,"voltar ao desenho pelo teclado");
+        await AuditBoth(form,"principal-desenho");
+
         // Janelas abertas depois de seletores nativos, com os mesmos dados sintéticos.
         var art=new Drawing(new[]{new Contour("synthetic",new Pt[]{new(0,0),new(60,0),new(60,40),new(0,40)},true)});
         using(var comparison=Window("ComparisonForm",DrawingComparison.Create(art,art,.5,3,3,.4),"sintetico.dxf","sintetico.plt",.5,3d,3d,.4)){

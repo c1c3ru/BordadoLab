@@ -24,6 +24,12 @@ internal sealed class MainForm : AppWindow
     private readonly Button inspectDst=new(){Text="Visualizar DST (somente leitura)…",AutoSize=true};
     private readonly Button compare=new(){Text="Comparar DXF e PLT…",AutoSize=true};
     private readonly Button cancelWork=new(){Text="Cancelar operação",AutoSize=true,Enabled=false};
+    private readonly Button convert=new(){Text="Converter para bordadeira…",AutoSize=true,Enabled=false};
+    private readonly Button help=new(){Text="Como usar",AutoSize=true};
+    private readonly WelcomePanel welcome=new(){Dock=DockStyle.Fill};
+    private readonly Label[] steps=Enumerable.Range(0,StepNames.Length).Select(_=>Section("")).ToArray();
+    private readonly Label tone=new(){AutoSize=true,Visible=false,Font=new Font("Segoe UI",10,FontStyle.Bold)};
+    private readonly ProgressBar progress=new(){Dock=DockStyle.Fill,Style=ProgressBarStyle.Marquee,Visible=false,AccessibleName="Operação em andamento"};
     private readonly Button generate=new(){Text="Gerar simulação",AutoSize=true,Enabled=false};
     private readonly Button reviewCoverage=new(){Text="Revisar cobertura…",AutoSize=true,Enabled=false};
     private readonly Button export=new(){Text="Salvar CSV de simulação…",AutoSize=true,Enabled=false};
@@ -46,6 +52,8 @@ internal sealed class MainForm : AppWindow
     private readonly Label saveHint=new(){AutoSize=true};
     private readonly Label status=new(){Text="Abra um desenho CDR, DXF ou PLT para começar.",AutoSize=true,MaximumSize=new Size(350,0)};
     private readonly Label warning=new(){Text="Experimental: use os arquivos só para análise, não na máquina.",AutoSize=true,MaximumSize=new Size(350,0),ForeColor=Color.DarkRed};
+    private static readonly string[] StepNames={"1. Desenho","2. Materiais (medidas em mm)","3. Converter","4. Salvar"};
+    private bool showHelp,saved;
     private Drawing? drawing;
     private MaterialPlan? plan;
     private CoverageReport? coverage;
@@ -65,9 +73,9 @@ internal sealed class MainForm : AppWindow
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         var sidebar=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(4,4,10,4)};
         sidebar.Controls.Add(fileName);sidebar.Controls.Add(metrics);
-        sidebar.Controls.Add(Section("1. Desenho"));
+        sidebar.Controls.Add(steps[0]);
         sidebar.Controls.Add(Row(open,sample));
-        sidebar.Controls.Add(Section("2. Materiais (medidas em mm)"));
+        sidebar.Controls.Add(steps[1]);
         // Linhas fixas: em um painel de fluxo, mostrar um campo oculto pode mudar a ordem.
         var materials=new TableLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=1,Margin=new Padding(0)};
         var rows=new Control[]{thread,threadFields,sequin,sequinFields,bead,beadFields,decorationFields};
@@ -83,17 +91,21 @@ internal sealed class MainForm : AppWindow
         AddMeasure(gapFields,"Folga entre peças",gap,"Folga entre peças (mm)");
         gapFields.Margin=new Padding(0);
         decorationFields.Controls.Add(gapFields);decorationFields.Controls.Add(reserve);
-        sidebar.Controls.Add(Section("3. Simulação"));
+        sidebar.Controls.Add(steps[2]);
+        sidebar.Controls.Add(Row(convert));
         sidebar.Controls.Add(Row(generate,cancelWork));sidebar.Controls.Add(reviewCoverage);
-        sidebar.Controls.Add(Section("4. Salvar"));
+        sidebar.Controls.Add(steps[3]);
         sidebar.Controls.Add(saveHint);
         sidebar.Controls.Add(export);sidebar.Controls.Add(exportDst);
         sidebar.Controls.Add(exportDecorations);
         sidebar.Controls.Add(Section("Outras ferramentas"));
-        sidebar.Controls.Add(compare);sidebar.Controls.Add(inspectDst);
+        sidebar.Controls.Add(compare);sidebar.Controls.Add(inspectDst);sidebar.Controls.Add(help);
         // Fora da rolagem: resultado, erros e aviso de uso ficam sempre à vista.
         var footer=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,
             BackColor=SystemColors.Window,Margin=new Padding(0,6,0,0),Padding=new Padding(6)};
+        // O espaço da barra é fixo para a janela não se mexer a cada operação.
+        var progressSpace=new Panel{Size=new Size(320,8)};progressSpace.Controls.Add(progress);
+        footer.Controls.Add(progressSpace);footer.Controls.Add(tone);
         footer.Controls.Add(status);footer.Controls.Add(warning);
         var left=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=new Padding(0)};
         left.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
@@ -105,7 +117,8 @@ internal sealed class MainForm : AppWindow
         right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         zoom=new ZoomBar(preview){Dock=DockStyle.Fill};
-        right.Controls.Add(zoom,0,0);right.Controls.Add(preview,0,1);
+        var art=new Panel{Dock=DockStyle.Fill,Margin=new Padding(0)};art.Controls.Add(preview);art.Controls.Add(welcome);
+        right.Controls.Add(zoom,0,0);right.Controls.Add(art,0,1);
         var legend=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Padding=new Padding(8)};
         legend.Controls.Add(outlines);
         legend.Controls.Add(new Label{Text="● Fechado",ForeColor=Color.FromArgb(45,91,151),AutoSize=true});
@@ -114,7 +127,7 @@ internal sealed class MainForm : AppWindow
         legend.Controls.Add(new Label{Text="◆ Miçangas",ForeColor=Color.Indigo,AutoSize=true});
         right.Controls.Add(legend,0,2);
         root.Controls.Add(right,1,0);Controls.Add(root);
-        generate.EnabledChanged+=(_,_)=>Highlight(generate);Highlight(generate);
+        convert.EnabledChanged+=(_,_)=>Highlight(convert);Highlight(convert);
         AllowDrop=true;
         DragEnter+=(_,e)=>e.Effect=!busy&&DroppedFile(e)!=null?DragDropEffects.Copy:DragDropEffects.None;
         // Adiar libera o Explorer antes de abrir janelas ou processar o arquivo.
@@ -124,11 +137,19 @@ internal sealed class MainForm : AppWindow
         foreach(var input in new[]{spacing,stitch,diameter,beadDiameter,gap})input.ValueChanged+=(_,_)=>ClearPlan();
         reserve.CheckedChanged+=(_,_)=>ClearPlan();
         outlines.CheckedChanged+=(_,_)=>{preview.ShowContours=outlines.Checked;preview.Invalidate();};
-        open.Click+=async (_,_)=>{
+        status.TextChanged+=(_,_)=>SetTone(Tone.None);
+        async Task ChooseDrawing(){
             using var dialog=new OpenFileDialog{Filter="Desenhos CDR, DXF e PLT (*.cdr;*.dxf;*.plt)|*.cdr;*.dxf;*.plt|CorelDRAW (*.cdr)|*.cdr|DXF (*.dxf)|*.dxf|PLT (*.plt)|*.plt",CheckFileExists=true};
             if(dialog.ShowDialog(this)==DialogResult.OK)await LoadDrawing(dialog.FileName);
-        };
-        sample.Click+=async (_,_)=>await LoadDrawing(Path.Combine(AppContext.BaseDirectory,"samples","example.plt"));
+        }
+        Task OpenSample()=>LoadDrawing(Path.Combine(AppContext.BaseDirectory,"samples","example.plt"));
+        open.Click+=async (_,_)=>await ChooseDrawing();
+        sample.Click+=async (_,_)=>await OpenSample();
+        // O painel some ao abrir a arte: levar o foco à próxima etapa.
+        welcome.OpenArt.Click+=async (_,_)=>{await ChooseDrawing();if(thread.Enabled)thread.Select();};
+        welcome.OpenSample.Click+=async (_,_)=>{await OpenSample();if(thread.Enabled)thread.Select();};
+        help.Click+=(_,_)=>{showHelp=!showHelp;RefreshGuide();};
+        convert.Click+=async (_,_)=>await ConvertDrawing();
         compare.Click+=async (_,_)=>await CompareDrawings();
         inspectDst.Click+=async (_,_)=>{
             using var dialog=new OpenFileDialog{Title="Inspecionar DST",Filter="DST (*.dst)|*.dst",CheckFileExists=true};
@@ -140,7 +161,7 @@ internal sealed class MainForm : AppWindow
         export.Click+=(_,_)=>Export();
         exportDst.Click+=async (_,_)=>await ExportDst();
         exportDecorations.Click+=async (_,_)=>await ExportDecorations();
-        WrapText(sidebar,sidebar);WrapText(footer,footer);
+        WrapText(sidebar,sidebar);WrapText(footer,footer);WrapText(welcome,welcome);
         RefreshFields();RefreshSaveHint();
     }
 
@@ -176,6 +197,30 @@ internal sealed class MainForm : AppWindow
         button.ForeColor=button.Enabled?Color.White:Color.Empty;
         button.UseVisualStyleBackColor=!button.Enabled;
     }
+    private enum Tone { None, Done, Warning, Error }
+    private void SetTone(Tone value){
+        tone.Text=value switch{Tone.Done=>"✓ Pronto",Tone.Warning=>"⚠ Atenção",Tone.Error=>"✕ Não foi possível concluir",_=>""};
+        if(!SystemInformation.HighContrast)
+            tone.ForeColor=value switch{Tone.Done=>Color.DarkGreen,Tone.Warning=>Color.FromArgb(140,80,0),_=>Color.Firebrick};
+        tone.Visible=value!=Tone.None;
+    }
+    private void Say(Tone value,string text){status.Text=text;SetTone(value);}
+    /// <summary>Marca as etapas prontas e a atual e mostra as instruções enquanto não há desenho.</summary>
+    private void RefreshGuide(){
+        bool art=drawing is {ClosedCount:>0},materials=art&&(thread.Checked||sequin.Checked||bead.Checked);
+        var done=new[]{art,materials,plan!=null,plan!=null&&saved};
+        int current=Array.IndexOf(done,false);
+        for(int i=0;i<steps.Length;i++){
+            steps[i].Text=(done[i]?"✓ ":i==current?"▶ ":"")+StepNames[i];
+            steps[i].AccessibleName=StepNames[i]+(done[i]?": concluída":i==current?": etapa atual":": pendente");
+            if(!SystemInformation.HighContrast)
+                steps[i].ForeColor=done[i]?Color.DarkGreen:i==current?Color.FromArgb(45,91,151):SystemColors.ControlText;
+        }
+        bool guide=!busy&&(drawing==null||showHelp);
+        welcome.Visible=guide;preview.Visible=!guide;
+        help.Text=showHelp&&drawing!=null?"Voltar ao desenho":"Como usar";
+        help.Enabled=!busy&&drawing!=null;
+    }
     private static string? DroppedFile(DragEventArgs e)=>
         e.Data?.GetData(DataFormats.FileDrop) is string[]{Length:1} files&&
         Path.GetExtension(files[0]).ToLowerInvariant() is ".cdr" or ".dxf" or ".plt" or ".dst" or ".dhe"?files[0]:null;
@@ -183,7 +228,7 @@ internal sealed class MainForm : AppWindow
         if(busy)return;
         switch(Path.GetExtension(path).ToLowerInvariant()){
             case ".dst":await InspectDst(path);break;
-            case ".dhe":status.Text="O formato DHE ainda não é suportado. Abra a arte em CDR, DXF ou PLT, ou o bordado em DST.";break;
+            case ".dhe":Say(Tone.Warning,"O formato DHE ainda não é suportado. Abra a arte em CDR, DXF ou PLT, ou o bordado em DST.");break;
             default:await LoadDrawing(path);break;
         }
     }
@@ -204,10 +249,11 @@ internal sealed class MainForm : AppWindow
         beadDiameter.Enabled=ready&&bead.Checked;
         reserve.Enabled=gap.Enabled=ready&&(sequin.Checked||bead.Checked);
         zoom.Enabled=drawing!=null;
-        generate.Enabled=ready&&(thread.Checked||sequin.Checked||bead.Checked);
+        convert.Enabled=generate.Enabled=ready&&(thread.Checked||sequin.Checked||bead.Checked);
+        RefreshGuide();
     }
     private void SetBusy(bool value){
-        busy=value;cancelWork.Enabled=value&&work is {IsCancellationRequested:false};open.Enabled=!value;sample.Enabled=!value;compare.Enabled=!value;inspectDst.Enabled=!value;
+        busy=value;progress.Visible=value;cancelWork.Enabled=value&&work is {IsCancellationRequested:false};open.Enabled=!value;sample.Enabled=!value;compare.Enabled=!value;inspectDst.Enabled=!value;
         reviewCoverage.Enabled=!value&&coverage!=null;
         export.Enabled=!value&&plan!=null;
         exportDecorations.Enabled=!value&&plan?.CanExportDecorations==true;
@@ -233,8 +279,8 @@ internal sealed class MainForm : AppWindow
         status.Text="Aguarde o término da operação para fechar.";
     }
     private void ClearPlan(){
-        plan=null;coverage=null;reviewCoverage.Enabled=false;preview.Runs=null;preview.Sequins=null;preview.Beads=null;
-        preview.Invalidate();export.Enabled=false;exportDst.Enabled=false;exportDecorations.Enabled=false;RefreshSaveHint();
+        plan=null;coverage=null;saved=false;reviewCoverage.Enabled=false;preview.Runs=null;preview.Sequins=null;preview.Beads=null;
+        preview.Invalidate();export.Enabled=false;exportDst.Enabled=false;exportDecorations.Enabled=false;RefreshSaveHint();RefreshGuide();
         if(drawing!=null)status.Text=generate.Enabled?"Gere uma nova simulação.":"Marque um ou mais materiais.";
     }
     private bool ConfirmComparisonSettings(out double s,out double l,out double d,out double g){
@@ -275,7 +321,7 @@ internal sealed class MainForm : AppWindow
             using var window=new DstInspectionForm(result,path);
             status.Text=oldStatus;window.ShowDialog(this);
         }catch(OperationCanceledException){status.Text="Inspeção DST cancelada.";}
-        catch(Exception ex){status.Text="DST recusado: "+ex.Message;}
+        catch(Exception ex){Say(Tone.Error,"DST recusado: "+ex.Message);}
         finally{EndWork();}
     }
     private async Task CompareDrawings(){
@@ -298,7 +344,7 @@ internal sealed class MainForm : AppWindow
             using var window=new ComparisonForm(result,dxfPath,pltPath,s,l,d,g);
             status.Text=oldStatus;window.ShowDialog(this);
         }catch(OperationCanceledException){status.Text="Comparação cancelada.";}
-        catch(Exception ex){status.Text="Comparação recusada: "+ex.Message;}
+        catch(Exception ex){Say(Tone.Error,"Comparação recusada: "+ex.Message);}
         finally{EndWork();}
     }
     private Drawing ReadDrawing(string path,CancellationToken token){
@@ -314,6 +360,7 @@ internal sealed class MainForm : AppWindow
     }
     private async Task LoadDrawing(string path){
         if(busy)return;
+        showHelp=false;
         thread.Checked=sequin.Checked=bead.Checked=reserve.Checked=false;
         ClearPlan();drawing=null;preview.Drawing=null;preview.ResetView();fileName.Text="Carregando…";metrics.Text="—";preview.Invalidate();
         CancellationToken token=BeginWork();status.Text="Importando desenho…";
@@ -324,10 +371,10 @@ internal sealed class MainForm : AppWindow
             fileName.Text=Path.GetFileName(path);
             double w=bounds.Width,h=bounds.Height;
             metrics.Text=$"{w:F1} × {h:F1} mm · {d.ClosedCount} fechados · {d.OpenCount} abertos";
-            status.Text=d.ClosedCount==0?"Sem áreas fechadas. Feche os contornos no editor e importe novamente.":
-                "Marque um ou mais materiais."+(d.OpenCount>0?" Contornos abertos serão excluídos.":"");
+            Say(d.OpenCount>0?Tone.Warning:Tone.Done,d.ClosedCount==0?"Sem áreas fechadas. Feche os contornos no editor e importe novamente.":
+                "Desenho aberto. Marque um ou mais materiais."+(d.OpenCount>0?" Contornos abertos serão excluídos.":""));
         }catch(OperationCanceledException){fileName.Text="Nenhum desenho carregado";status.Text="Importação cancelada.";}
-        catch(Exception ex){fileName.Text="Nenhum desenho carregado";status.Text="Importação recusada: "+ex.Message;}
+        catch(Exception ex){fileName.Text="Nenhum desenho carregado";Say(Tone.Error,"Importação recusada: "+ex.Message);}
         finally{EndWork();}
     }
     private async Task Generate(){
@@ -351,11 +398,22 @@ internal sealed class MainForm : AppWindow
             status.Text=string.Join(Environment.NewLine,items);
             if(d.OpenCount>0)status.Text+="\n"+d.OpenCount+" contornos abertos excluídos.";
             status.Text+=diagnostic.HasWarnings?"\nAtenção: revise a cobertura por região.":"\nRevise a cobertura antes de salvar.";
+            SetTone(diagnostic.HasWarnings||d.OpenCount>0?Tone.Warning:Tone.Done);
             preview.Invalidate();
         }catch(OperationCanceledException){ClearPlan();status.Text="Simulação cancelada. Gere uma nova quando quiser.";}
-        catch(Exception ex){ClearPlan();status.Text="Não foi possível gerar: "+ex.Message;}
+        catch(Exception ex){ClearPlan();Say(Tone.Error,"Não foi possível gerar: "+ex.Message);}
         finally{EndWork();}
         if(plan!=null)(exportDecorations.Parent as ScrollableControl)?.ScrollControlIntoView(exportDecorations);
+    }
+    /// <summary>Do desenho ao DST em um clique; as conferências antes de salvar continuam as mesmas.</summary>
+    private async Task ConvertDrawing(){
+        if(busy)return;
+        // O DST de adornos exige a reserva; a caixa marcada mostra a escolha ao operador.
+        if(sequin.Checked||bead.Checked)reserve.Checked=true;
+        if(plan==null)await Generate();
+        if(plan is not { } ready)return;
+        if(ready.CanExportDst)await ExportDst();
+        else if(ready.CanExportDecorations)await ExportDecorations();
     }
     private bool ReviewCoverage(bool forSaving){
         if(busy||drawing==null||plan==null||coverage==null)return false;
@@ -376,7 +434,7 @@ internal sealed class MainForm : AppWindow
             var data=await Task.Run(()=>DstExport.EncodeDecorations(current,s,b,token));
             await ReviewAndSaveDst(data,current,s,b,"adornos-experimental.dst",token);
         }catch(OperationCanceledException){status.Text="DST de adornos cancelado.";}
-        catch(Exception ex){status.Text="Falha no DST de adornos: "+ex.Message;}
+        catch(Exception ex){Say(Tone.Error,"Falha no DST de adornos: "+ex.Message);}
         finally{EndWork();}
     }
     private async Task ExportDst(){
@@ -390,7 +448,7 @@ internal sealed class MainForm : AppWindow
             await ReviewAndSaveDst(data,current,null,null,"bordado-experimental.dst",token);
         }
         catch(OperationCanceledException){status.Text="DST de linha cancelado.";}
-        catch(Exception ex){status.Text="Falha ao gerar DST: "+ex.Message;}
+        catch(Exception ex){Say(Tone.Error,"Falha ao gerar DST: "+ex.Message);}
         finally{EndWork();}
     }
     private async Task ReviewAndSaveDst(byte[] data,MaterialPlan source,DecorationSetting? sequins,DecorationSetting? beads,string suggestedName,CancellationToken token){
@@ -413,9 +471,9 @@ internal sealed class MainForm : AppWindow
             string path=dialog.FileName;
             status.Text="Gravando e conferindo DST…";
             await Task.Run(()=>DstFile.SaveNew(path,output=>output.Write(data),source,sequins,beads,token));
-            status.Text="DST experimental salvo e conferido com o plano. Visualize em leitor independente; não use na máquina.";
+            saved=true;Say(Tone.Done,"DST experimental salvo e conferido com o plano. Visualize em leitor independente; não use na máquina.");
         }catch(OperationCanceledException){throw;}
-        catch(Exception ex){status.Text="Falha ao salvar DST: "+ex.Message;}
+        catch(Exception ex){Say(Tone.Error,"Falha ao salvar DST: "+ex.Message);}
     }
     private void Export(){
         if(busy||plan==null||!ReviewCoverage(true))return;
@@ -427,9 +485,9 @@ internal sealed class MainForm : AppWindow
         CancellationToken token=BeginWork();status.Text="Salvando CSV…";
         try{
             await Task.Run(()=>current.SaveNewCsv(path,token));
-            status.Text="CSV salvo. Use somente para análise, não na máquina.";
+            saved=true;Say(Tone.Done,"CSV salvo. Use somente para análise, não na máquina.");
         }catch(OperationCanceledException){status.Text="CSV cancelado; nenhum destino novo criado.";}
-        catch(Exception ex){status.Text="Falha ao salvar: "+ex.Message;}
+        catch(Exception ex){Say(Tone.Error,"Falha ao salvar: "+ex.Message);}
         finally{EndWork();}
     }
 }

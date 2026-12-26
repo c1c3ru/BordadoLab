@@ -2,6 +2,12 @@ namespace BordadoLab.Core;
 
 /// <summary>Conferência digital da ordem esperada; não é validação física.</summary>
 public enum SequenceOrder { Inconsistent,ConsistentWithLineProfile,ConsistentWithDecorationProfile,ConsistentWithMixedProfile }
+public enum SequenceOperation { Stitch,Jump,Decoration,Trim,TieOff,ThreadChange }
+/// <summary>O que o arquivo contém e o que fica com o operador. Nenhuma operação tem evidência física registrada (#6).</summary>
+public sealed record OperationStatus(SequenceOperation Operation,bool InFile,int Count,bool NeedsOperator)
+{
+    public bool IsApproved=>false;
+}
 public sealed record SequenceLink(int FirstRecord,int RecordCount,Pt From,Pt To,double LengthMm,bool AfterStitch);
 public sealed record SequenceReport(int StitchRecords,double StitchLengthMm,int ConventionalJumpRecords,int ModeJumpRecords,
     int ModeToggles,int ColorChanges,int FirstSpecialRecord,Pt? FirstStitch,Pt? LastStitch,
@@ -10,6 +16,25 @@ public sealed record SequenceReport(int StitchRecords,double StitchLengthMm,int 
     public bool IsMachineApproved=>false;
     public int PotentialLinks=>Links.Count(l=>l.AfterStitch&&l.LengthMm>0);
     public double TotalJumpLengthMm=>Links.Sum(l=>l.LengthMm);
+    public bool NeedsOperator=>Operations.Any(o=>o.NeedsOperator);
+    /// <summary>Corte e arremate nunca são gerados: a contagem é de locais a avaliar, não de comandos.</summary>
+    public IReadOnlyList<OperationStatus> Operations
+    {
+        get{
+            int links=PotentialLinks;
+            bool special=FirstSpecialRecord>0;
+            // Só um perfil reconhecido de um único material dispensa conferir a troca entre Tatami e adornos.
+            bool change=ColorChanges>0||Order is SequenceOrder.Inconsistent or SequenceOrder.ConsistentWithMixedProfile;
+            return new OperationStatus[]{
+                new(SequenceOperation.Stitch,StitchRecords>0,StitchRecords,false),
+                new(SequenceOperation.Jump,Links.Count>0,Links.Count,false),
+                new(SequenceOperation.Decoration,special,ModeToggles/2,special),
+                new(SequenceOperation.Trim,false,links,links>0),
+                new(SequenceOperation.TieOff,false,StitchRecords>0?links+1:0,StitchRecords>0),
+                new(SequenceOperation.ThreadChange,ColorChanges>0,ColorChanges,change)
+            };
+        }
+    }
 }
 
 /// <summary>Avalia os registros emitidos; saltos não implicam corte ou mudança de agulha.</summary>

@@ -9,11 +9,13 @@ internal static class Program
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new MainForm(new DxfImporter(), new PltImporter()));
+        var form=new MainForm(new DxfImporter(), new PltImporter());
+        form.Shown+=async (_,_)=>await form.LookForUpdate();
+        Application.Run(form);
     }
 }
 
-internal sealed class MainForm : AppWindow
+internal sealed partial class MainForm : AppWindow
 {
     private readonly IDrawingImporter dxfImporter;
     private readonly IDrawingImporter pltImporter;
@@ -72,7 +74,7 @@ internal sealed class MainForm : AppWindow
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,365));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         var sidebar=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(4,4,10,4)};
-        sidebar.Controls.Add(fileName);sidebar.Controls.Add(metrics);
+        sidebar.Controls.Add(updateNow);sidebar.Controls.Add(fileName);sidebar.Controls.Add(metrics);
         sidebar.Controls.Add(steps[0]);
         sidebar.Controls.Add(Row(open,sample));
         sidebar.Controls.Add(steps[1]);
@@ -99,7 +101,7 @@ internal sealed class MainForm : AppWindow
         sidebar.Controls.Add(export);sidebar.Controls.Add(exportDst);
         sidebar.Controls.Add(exportDecorations);
         sidebar.Controls.Add(Section("Outras ferramentas"));
-        sidebar.Controls.Add(compare);sidebar.Controls.Add(inspectDst);sidebar.Controls.Add(help);
+        sidebar.Controls.Add(compare);sidebar.Controls.Add(inspectDst);sidebar.Controls.Add(help);sidebar.Controls.Add(findUpdate);
         // Fora da rolagem: resultado, erros e aviso de uso ficam sempre à vista.
         var footer=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,
             BackColor=SystemColors.Window,Margin=new Padding(0,6,0,0),Padding=new Padding(6)};
@@ -155,6 +157,8 @@ internal sealed class MainForm : AppWindow
             using var dialog=new OpenFileDialog{Title="Inspecionar DST",Filter="DST (*.dst)|*.dst",CheckFileExists=true};
             if(dialog.ShowDialog(this)==DialogResult.OK)await InspectDst(dialog.FileName);
         };
+        findUpdate.Click+=async (_,_)=>await FindUpdate();
+        updateNow.Click+=async (_,_)=>await InstallUpdate();
         cancelWork.Click+=(_,_)=>CancelWork();
         generate.Click+=async (_,_)=>await Generate();
         reviewCoverage.Click+=(_,_)=>ReviewCoverage(false);
@@ -254,6 +258,7 @@ internal sealed class MainForm : AppWindow
     }
     private void SetBusy(bool value){
         busy=value;progress.Visible=value;cancelWork.Enabled=value&&work is {IsCancellationRequested:false};open.Enabled=!value;sample.Enabled=!value;compare.Enabled=!value;inspectDst.Enabled=!value;
+        findUpdate.Enabled=updateNow.Enabled=!value;if(!value)progress.Style=ProgressBarStyle.Marquee;
         reviewCoverage.Enabled=!value&&coverage!=null;
         export.Enabled=!value&&plan!=null;
         exportDecorations.Enabled=!value&&plan?.CanExportDecorations==true;
@@ -273,7 +278,7 @@ internal sealed class MainForm : AppWindow
     }
     protected override void OnFormClosing(FormClosingEventArgs e){
         base.OnFormClosing(e);
-        if(!busy)return;
+        if(!busy){closing.Cancel();return;}
         // Não descartar controles enquanto um worker ainda pode publicar.
         CancelWork();e.Cancel=true;
         status.Text="Aguarde o término da operação para fechar.";

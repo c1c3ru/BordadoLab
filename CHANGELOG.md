@@ -2,6 +2,16 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.4.0
+
+Do CorelDRAW ao DST em menos passos. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- Abre desenhos CDR do CorelDRAW, além de DXF e PLT. Objetos que o leitor não reconhece são recusados com orientação, nunca ignorados.
+- **Converter para bordadeira…** simula, mostra a cobertura e segue para salvar o DST.
+- A tela inicial ensina os quatro passos. **Como usar** mostra as instruções de novo.
+- As etapas marcam o que já foi feito, e as mensagens distinguem pronto, atenção e erro.
+- Avisa quando há versão nova e a instala com a sua confirmação. Quem usa a 0.3.0 ou anterior precisa baixar esta versão manualmente.
+
 ## 0.3.0
 
 Janela principal reorganizada. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

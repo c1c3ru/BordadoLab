@@ -161,6 +161,24 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   exportações antes da tentativa de abertura. Esse contrato estático foi
   registrado em teste; a navegação e reabertura interativas pertencem a #34.
 
+## BL-028 — atualização do programa
+
+- Ao abrir, consulta em segundo plano as releases públicas deste repositório. Sem
+  internet, o programa funciona igual e não mostra erro. **Procurar atualização**
+  repete a consulta e informa o resultado.
+- Só oferece versão maior que a atual, publicada (inclusive pré-lançamento) e com
+  executável de nome, endereço, tamanho e SHA-256 esperados. Rascunhos são ignorados.
+- Nada é baixado sem confirmação. O diálogo mostra versões, tamanho e novidades.
+- O arquivo só substitui o programa depois de conferidos tamanho e SHA-256. Queda,
+  cancelamento ou diferença descartam o download e mantêm a versão instalada.
+- A troca ocorre no mesmo caminho; a versão anterior fica ao lado, com o nome
+  `BordadoLab-<versão>-anterior.exe`. Falha na troca restaura o arquivo original.
+- A consulta não envia desenho, nome nem identificação do operador.
+- Só o executável único se atualiza; outras montagens recebem o endereço das releases.
+- Mudança na `main` só chega ao operador depois de publicada (docs/RELEASE.md).
+- O executável não tem assinatura digital: o SHA-256 detecta download corrompido, não
+  uma conta do GitHub comprometida.
+
 ## BL-027 — conversão em um botão, instruções e retorno visual
 
 - **Converter para bordadeira…** simula, quando preciso, e segue para o DST de linha

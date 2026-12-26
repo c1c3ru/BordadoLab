@@ -278,6 +278,20 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   O CI cotidiano continua sem anexos e a estação Windows limpa/offline
   e a DAHAO não são homologadas pelo runner.
 
+## BL-011 — versão e executável único
+
+- `Directory.Build.props` é a fonte única da versão (`MAIOR.MENOR.CORREÇÃO`).
+  Ela aparece nos metadados .NET, no título da janela, no nome do executável
+  e na tag. O CHANGELOG.md precisa de uma seção com texto para a versão.
+- `tools/release_package.py` compila um commit em pasta limpa e gera um EXE
+  autocontido para Windows x64, licenças, somas SHA-256 e notas. O EXE deve
+  identificar a versão e o commit.
+- O CI gera o EXE, abre, confere e fecha a janela, sem anexar nem publicar.
+- A release só ocorre por disparo manual na main. Exige testes, conteúdo do
+  pacote de QA e abertura do EXE aprovados, recusa tag existente e sai como
+  pré-lançamento. Não há incremento automático de versão por PR, que segue
+  bloqueado na #23. A release não homologa o uso na DAHAO A15.
+
 ## BL-015 — coerência na grade DST antes de salvar
 
 - Os trajetos são quantizados na grade do DST (0,1 mm, empate afastando de

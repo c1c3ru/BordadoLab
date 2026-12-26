@@ -1,0 +1,4 @@
+<Project>
+  <!-- Fonte única da versão (SemVer). Mude aqui e descreva a mudança no CHANGELOG.md. -->
+  <PropertyGroup><Version>0.2.0</Version></PropertyGroup>
+</Project>

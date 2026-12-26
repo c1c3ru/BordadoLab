@@ -74,3 +74,23 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           powershell -NoProfile -ExecutionPolicy Bypass -File .\verify_windows.ps1 -PackagePath .\app
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  release-exe:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and open the single-file executable (not published)
+        shell: pwsh
+        run: |
+          $commit = git rev-parse HEAD
+          python tools/release_package.py "$env:RUNNER_TEMP/release" --commit $commit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = (Get-ChildItem "$env:RUNNER_TEMP/release/*.exe").FullName
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify_exe.ps1 -ExePath $exe -Commit $commit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

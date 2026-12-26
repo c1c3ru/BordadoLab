@@ -6,7 +6,7 @@ Adaptação do [padrão comum v1.0.0](https://github.com/c1c3ru/radareditais/blo
 
 O [workflow público](.github/workflows/ci.yml) executa a suíte sintética e o build Windows com permissão de leitura do conteúdo. O runner é um console .NET. As duas amostras reais ficam fora do repositório.
 
-O [workflow de governança](.github/workflows/governed-agent.yml) valida os controles em repositórios Git temporários e executa `test-integrity` em PRs e pushes fora de `main`. Usa o script da base quando já existe. Na primeira implantação, usa o da contribuição e requer atenção extra na revisão. Os jobs não publicam releases e não configuram proteção de branch.
+O [workflow de governança](.github/workflows/governed-agent.yml) valida os controles em repositórios Git temporários e executa `test-integrity` em PRs e pushes fora de `main`. Usa o script da base quando já existe. Na primeira implantação, usa o da contribuição e requer atenção extra na revisão. Os jobs não publicam releases e não configuram proteção de branch. A publicação fica em um [workflow manual separado](docs/RELEASE.md), disparado pelo mantenedor.
 
 Os hooks locais são comandos explícitos. O clone por si só não os conecta a editores ou agentes. Use Git, Python 3.10+ e o SDK .NET 10. No Windows, use `python` no lugar de `python3` quando necessário.
 

@@ -22,6 +22,10 @@ Get-FileHash .\BordadoLab-*-win-x64.exe
 
 A versão aparece no título da janela. Para voltar à anterior, abra o executável dela.
 
+### Atualizar
+
+A partir da 0.4.0, o programa consulta as releases deste repositório ao abrir, se houver internet, e mostra **Atualizar para a versão…** quando existe uma mais nova. **Procurar atualização** repete a consulta. Depois da sua confirmação, ele baixa o arquivo, confere o SHA-256, troca o executável no mesmo lugar e reabre. A versão anterior fica na mesma pasta. A consulta não envia desenhos nem dados seus.
+
 ## Executar a partir do código
 
 Para desenvolvimento, use Windows x64 compatível com .NET 10, Git, PowerShell e o SDK .NET 10 LTS com suporte a aplicativos desktop. O arquivo `global.json` seleciona o SDK estável 10.0 mais recente instalado a partir de 10.0.100. Na primeira execução, o SDK pode precisar baixar componentes de compilação. Os comandos abaixo funcionam com os arquivos públicos do repositório.

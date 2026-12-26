@@ -223,6 +223,9 @@ internal static partial class Program
         using(var inspection=Window("DstInspectionForm",DstReader.Read(stream),"sintetico-experimental.dst")){
             inspection.Show(form);await AuditBoth(inspection,"inspecao");inspection.Close();
         }
+        using(var update=Window("UpdateDialog",new UpdateInfo(new(0,10,0),string.Join("\n\n",Enumerable.Repeat("- Uma novidade sintética descrita em uma linha longa o bastante para quebrar.",12)),new("https://exemplo.invalid/"),52_000_000,""),new Version(0,3,0))){
+            update.Show(form);await AuditBoth(update,"atualizacao");update.Close();
+        }
         foreach(var problem in problems.Distinct())Console.WriteLine("PROBLEMA "+problem);
         Check(problems.Count==0,$"{problems.Count} problemas de acesso em {scaleName}.");
         Console.WriteLine($"PASS keyboard-only flow, focus and layout at {scaleName}");

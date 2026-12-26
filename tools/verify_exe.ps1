@@ -32,6 +32,12 @@ try {
     $sample = @(Get-ChildItem -LiteralPath $extract -Recurse -File -Filter 'example.plt')
     if ($sample.Count -ne 1) { throw 'The bundled example was not extracted.' }
     Write-Host "Release startup OK: $($process.MainWindowTitle.Split(' ')[0..1] -join ' '), $($timer.ElapsedMilliseconds) ms"
+    # The updater renames the running executable before putting the new one in its place.
+    Move-Item -LiteralPath $exe -Destination "$exe.anterior"
+    Copy-Item -LiteralPath "$exe.anterior" -Destination $exe
+    $process.Refresh()
+    if ($process.HasExited) { throw 'Replacing the executable stopped the program.' }
+    Write-Host 'Executable replaced while running: OK'
     if (-not $process.CloseMainWindow() -or -not $process.WaitForExit(10000)) {
         throw 'Could not close the main window normally.'
     }
@@ -39,5 +45,6 @@ try {
 } finally {
     if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
     $process.Dispose()
+    if (Test-Path -LiteralPath "$exe.anterior") { Move-Item -LiteralPath "$exe.anterior" -Destination $exe -Force }
     if (Test-Path -LiteralPath $extract) { Remove-Item -LiteralPath $extract -Recurse -Force -ErrorAction SilentlyContinue }
 }

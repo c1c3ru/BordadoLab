@@ -103,6 +103,7 @@ Todos em `BordadoLab.Core`, sem dependência de WinForms. Responsabilidade de ca
 Janela principal e diálogos em `BordadoLab.Desktop` (WinForms). `MainForm` recebe os dois importadores no construtor; todos os trabalhos longos correm em `Task.Run` com o token da operação ativa.
 
 - `Program.cs` — Ponto de entrada (`[STAThread]`, `Application.Run(new MainForm(new DxfImporter(), new PltImporter()))`) e `MainForm`: barra lateral (abrir DXF/PLT, exemplo, comparar, inspecionar DST, materiais e parâmetros, gerar, revisar cobertura, exportar CSV/DST) e prévia. Orquestra importação, simulação, cobertura, exportações e cancelamento; invalida o plano a cada mudança de material ou parâmetro; só habilita cada exportação quando o plano correspondente é válido.
+- `MainForm.Update.cs` e `UpdateDialog.cs` — Aviso e instalação da última release; a consulta, o download e a troca ficam em `Core/AppUpdate.cs` (BL-028).
 - `WelcomePanel.cs` — Instruções na área da prévia enquanto não há desenho aberto (BL-027).
 - `AppWindow.cs` — Base de todas as janelas: escala manual por DPI aplicada uma única vez ao carregar (`AutoScaleMode.None`; fator `DeviceDpi/96`), quebra de textos na largura disponível e garantia de que nenhuma janela abre maior que a área útil do tela.
 - `PreviewCanvas.cs` — Prévia do desenho e do plano: contornos fechados/abertos, trajetos Tatami, centros de adornos, régua em mm, com cores distintas por tipo (vermelho tracejado para abertos excluídos).

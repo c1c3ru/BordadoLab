@@ -33,7 +33,7 @@ internal sealed class ComparisonForm : AppWindow
         mode.AccessibleName="Tipo de preenchimento comparado";
         mode.Items.AddRange(new object[]{"Contornos","Tatami — linha","Lantejoulas"});
         mode.SelectedIndex=1;
-        row.Controls.Add(mode);header.Controls.Add(row);
+        row.Controls.Add(mode);row.Controls.Add(new ZoomBar(dxf,plt));header.Controls.Add(row);
         root.Controls.Add(header,0,0);root.SetColumnSpan(header,2);
         var dxfMetrics=Metrics("DXF",dxfName,comparison.Dxf,dxf);
         var pltMetrics=Metrics("PLT",pltName,comparison.Plt,plt);

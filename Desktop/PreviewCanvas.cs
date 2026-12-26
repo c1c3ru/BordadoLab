@@ -34,9 +34,8 @@ internal sealed class PreviewCanvas : CachedPreview
         double minX=bounds.MinX,maxX=bounds.MaxX;
         double minY=bounds.MinY,maxY=bounds.MaxY;
         double width=Math.Max(0.001,maxX-minX),height=Math.Max(0.001,maxY-minY);
-        double scale=SharedScale??Math.Min((Width-64)/width,(Height-64)/height);
+        var (scale,ox,oy)=Place(width,height,SharedScale);
         if(scale<=0)return;
-        double ox=(Width-width*scale)/2,oy=(Height-height*scale)/2;
         PointF Map(Pt p)=>new((float)(ox+(p.X-minX)*scale),(float)(oy+(maxY-p.Y)*scale));
         using var stitchPen=new Pen(Color.FromArgb(0,124,115),1);
         using var sequinPen=new Pen(Color.FromArgb(0,96,90),1);
@@ -54,6 +53,7 @@ internal sealed class PreviewCanvas : CachedPreview
         if(Runs!=null){
             foreach(var run in Runs){
                 var pts=run.Points.Select(Map).ToArray();
+                if(pts.Length==0||View.Zoom>1&&Outside(pts.Min(p=>p.X),pts.Min(p=>p.Y),pts.Max(p=>p.X),pts.Max(p=>p.Y)))continue;
                 if(pts.Length>=2)g.DrawLines(stitchPen,pts);
                 if(scale>=3)foreach(var p in pts)g.FillEllipse(sequinBrush,p.X-1,p.Y-1,2,2);
             }
@@ -62,6 +62,7 @@ internal sealed class PreviewCanvas : CachedPreview
             float dia=(float)(Sequins.Diameter*scale);
             foreach(var center in Sequins.Centers){
                 var p=Map(center);var rect=new RectangleF(p.X-dia/2,p.Y-dia/2,dia,dia);
+                if(Outside(rect.Left,rect.Top,rect.Right,rect.Bottom))continue;
                 g.FillEllipse(sequinBrush,rect);g.DrawEllipse(sequinPen,rect);
             }
         }
@@ -70,6 +71,7 @@ internal sealed class PreviewCanvas : CachedPreview
             using var beadBrush=new SolidBrush(Color.FromArgb(195,84,49,142));
             foreach(var center in Beads.Centers){
                 var p=Map(center);
+                if(Outside(p.X-r,p.Y-r,p.X+r,p.Y+r))continue;
                 g.FillEllipse(beadBrush,p.X-r,p.Y-r,2*r,2*r);
                 g.DrawEllipse(Pens.Indigo,p.X-r,p.Y-r,2*r,2*r);
                 if(r>=2)g.DrawLine(Pens.White,p.X-r/2,p.Y,p.X+r/2,p.Y);

@@ -287,6 +287,10 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   bloqueado, um texto diz o que falta.
 - Antes da simulação, a prévia pinta as regiões pela regra par-ímpar. A pintura
   não representa cobertura.
+- A prévia tem zoom de 100% (ajuste à tela) a 3.200% e deslocamento por botões,
+  mouse e teclado, também na inspeção de DST e na comparação, que mostra a mesma
+  área nos dois lados. A vista não altera plano, medidas nem exportação. Abrir
+  outra arte volta ao ajuste.
 - Soltar um único DXF ou PLT abre a arte; um DST abre a inspeção. DHE é recusado
   com explicação, sem descartar a arte atual.
 

@@ -11,6 +11,7 @@ Janela principal reorganizada. **Continua experimental: não carregue os arquivo
 - Resultado, erros e aviso de uso ficam sempre à vista. Ao fim da simulação, o painel mostra os botões de salvar.
 - O aplicativo explica por que um arquivo ainda não pode ser salvo.
 - A prévia pinta as áreas que serão preenchidas e deixa as aberturas em branco.
+- A prévia tem zoom e deslocamento por botões, mouse e teclado, também na comparação e na leitura de DST.
 - Dá para arrastar um DXF, PLT ou DST para a janela. Para DHE, uma mensagem indica os formatos aceitos.
 
 ## 0.2.0

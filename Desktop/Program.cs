@@ -17,7 +17,8 @@ internal sealed class MainForm : AppWindow
 {
     private readonly IDrawingImporter dxfImporter;
     private readonly IDrawingImporter pltImporter;
-    private readonly PreviewCanvas preview=new(){Dock=DockStyle.Fill,TabStop=false,AccessibleName="Prévia do desenho"};
+    private readonly PreviewCanvas preview=new(){Dock=DockStyle.Fill,AccessibleName="Prévia do desenho"};
+    private readonly ZoomBar zoom;
     private readonly Button open=new(){Text="Abrir DXF / PLT…",AutoSize=true};
     private readonly Button sample=new(){Text="Abrir exemplo",AutoSize=true};
     private readonly Button inspectDst=new(){Text="Visualizar DST (somente leitura)…",AutoSize=true};
@@ -99,17 +100,19 @@ internal sealed class MainForm : AppWindow
         left.RowStyles.Add(new RowStyle(SizeType.Percent,100));left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         left.Controls.Add(sidebar,0,0);left.Controls.Add(footer,0,1);
         root.Controls.Add(left,0,0);
-        var right=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=2,ColumnCount=1,Padding=new Padding(8,0,0,0)};
+        var right=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=3,ColumnCount=1,Padding=new Padding(8,0,0,0)};
         right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        right.Controls.Add(preview,0,0);
+        zoom=new ZoomBar(preview){Dock=DockStyle.Fill};
+        right.Controls.Add(zoom,0,0);right.Controls.Add(preview,0,1);
         var legend=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Padding=new Padding(8)};
         legend.Controls.Add(outlines);
         legend.Controls.Add(new Label{Text="● Fechado",ForeColor=Color.FromArgb(45,91,151),AutoSize=true});
         legend.Controls.Add(new Label{Text="● Aberto (excluído)",ForeColor=Color.Firebrick,AutoSize=true});
         legend.Controls.Add(new Label{Text="● Linha e lantejoulas",ForeColor=Color.Teal,AutoSize=true});
         legend.Controls.Add(new Label{Text="◆ Miçangas",ForeColor=Color.Indigo,AutoSize=true});
-        right.Controls.Add(legend,0,1);
+        right.Controls.Add(legend,0,2);
         root.Controls.Add(right,1,0);Controls.Add(root);
         generate.EnabledChanged+=(_,_)=>Highlight(generate);Highlight(generate);
         AllowDrop=true;
@@ -200,6 +203,7 @@ internal sealed class MainForm : AppWindow
         diameter.Enabled=ready&&sequin.Checked;
         beadDiameter.Enabled=ready&&bead.Checked;
         reserve.Enabled=gap.Enabled=ready&&(sequin.Checked||bead.Checked);
+        zoom.Enabled=drawing!=null;
         generate.Enabled=ready&&(thread.Checked||sequin.Checked||bead.Checked);
     }
     private void SetBusy(bool value){
@@ -309,7 +313,7 @@ internal sealed class MainForm : AppWindow
     private async Task LoadDrawing(string path){
         if(busy)return;
         thread.Checked=sequin.Checked=bead.Checked=reserve.Checked=false;
-        ClearPlan();drawing=null;preview.Drawing=null;fileName.Text="Carregando…";metrics.Text="—";preview.Invalidate();
+        ClearPlan();drawing=null;preview.Drawing=null;preview.ResetView();fileName.Text="Carregando…";metrics.Text="—";preview.Invalidate();
         CancellationToken token=BeginWork();status.Text="Importando desenho…";
         try{
             var (d,bounds)=await Task.Run(()=>{var art=ReadDrawing(path,token);return (art,DrawingBounds.From(art));});

@@ -10,6 +10,18 @@ O **BordadoLab** é um aplicativo experimental para Windows que transforma conto
 
 [Especificação](SPEC.md) · [Roadmap](ROADMAP.md) · [Issues](https://github.com/c1c3ru/BordadoLab/issues) · [Guia de contribuição e QA](GOVERNED-AGENT.md)
 
+## Baixar o executável
+
+Quando houver uma versão publicada, baixe `BordadoLab-<versão>-win-x64.exe` em [Releases](https://github.com/c1c3ru/BordadoLab/releases) e abra com dois cliques. É um arquivo único, sem instalador, e não exige o .NET. Funciona em Windows x64. Na primeira abertura, ele extrai os componentes para `%TEMP%\.net` e pode demorar alguns segundos.
+
+O executável não tem assinatura digital, por isso o Windows SmartScreen pode exibir um aviso. Compare o resultado do comando abaixo com o `SHA256SUMS.txt` da mesma release antes de abrir.
+
+```powershell
+Get-FileHash .\BordadoLab-*-win-x64.exe
+```
+
+A versão aparece no título da janela. Para voltar à anterior, abra o executável dela.
+
 ## Executar a partir do código
 
 Para desenvolvimento, use Windows x64 compatível com .NET 10, Git, PowerShell e o SDK .NET 10 LTS com suporte a aplicativos desktop. O arquivo `global.json` seleciona o SDK estável 10.0 mais recente instalado a partir de 10.0.100. Na primeira execução, o SDK pode precisar baixar componentes de compilação. Os comandos abaixo funcionam com os arquivos públicos do repositório.
@@ -80,7 +92,7 @@ Os scripts `test.ps1` e `build-windows.ps1` também exigem as duas amostras. Reg
 
 ## CI e entrega para Windows
 
-O [workflow de CI](.github/workflows/ci.yml) executa os testes sintéticos e compila o Desktop em `windows-latest` nos eventos de push e pull request. A execução do workflow pode ser consultada em [Actions](https://github.com/c1c3ru/BordadoLab/actions). O [workflow de governança](.github/workflows/governed-agent.yml) verifica a integridade dos testes em PRs e pushes fora de `main`. Consulte os [comandos locais](GOVERNED-AGENT.md#comandos-locais) para conferir as alterações antes de enviar. Não há publicação automática de releases nesse fluxo.
+O [workflow de CI](.github/workflows/ci.yml) executa os testes sintéticos e compila o Desktop em `windows-latest` nos eventos de push e pull request. A execução do workflow pode ser consultada em [Actions](https://github.com/c1c3ru/BordadoLab/actions). O [workflow de governança](.github/workflows/governed-agent.yml) verifica a integridade dos testes em PRs e pushes fora de `main`. Consulte os [comandos locais](GOVERNED-AGENT.md#comandos-locais) para conferir as alterações antes de enviar. Não há publicação automática de releases nesse fluxo. A publicação é manual, conforme [Versões e releases](docs/RELEASE.md).
 
 Para produzir uma pasta autocontida para Windows x64 após os testes, execute na raiz do projeto, usando uma pasta de saída nova ou vazia.
 

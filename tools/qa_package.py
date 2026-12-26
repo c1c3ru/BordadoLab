@@ -103,6 +103,17 @@ def runtime_packs(source):
             for item in report["Items"]["ResolvedRuntimePack"]}
 
 
+def copy_licenses(source, packs, licenses):
+    licenses.mkdir()
+    shutil.copyfile(source / "LICENSE", licenses / "BordadoLab-LICENSE.txt")
+    for name, pack in packs.items():
+        texts = [p for p in pack.iterdir() if re.match(r"(LICENSE|THIRD-PARTY-NOTICES)", p.name, re.I)]
+        if not any(p.name.upper().startswith("LICENSE") for p in texts):
+            raise ValueError(f"Licença ausente no runtime {name}.")
+        for text in texts:
+            shutil.copyfile(text, licenses / f"{name}-{text.stem}.txt")
+
+
 def test_packaged_core(source, app, work):
     """Executa a suíte sintética com a Core.dll do pacote no lugar da compilada para os testes."""
     sys.path.insert(0, str(source / ".agent/hooks"))
@@ -138,15 +149,7 @@ def build(repo, ref, output):
         tests = test_packaged_core(source, app, work)
         print(f"Core.dll do pacote: {tests}", flush=True)
 
-        licenses = root / "licenses"
-        licenses.mkdir()
-        shutil.copyfile(source / "LICENSE", licenses / "BordadoLab-LICENSE.txt")
-        for name, pack in used.items():
-            texts = [p for p in pack.iterdir() if re.match(r"(LICENSE|THIRD-PARTY-NOTICES)", p.name, re.I)]
-            if not any(p.name.upper().startswith("LICENSE") for p in texts):
-                raise ValueError(f"Licença ausente no runtime {name}.")
-            for text in texts:
-                shutil.copyfile(text, licenses / f"{name}-{text.stem}.txt")
+        copy_licenses(source, used, root / "licenses")
         for script in ("verify_package.ps1", "verify_windows.ps1"):
             shutil.copyfile(source / "tools" / script, root / script)
         shutil.copyfile(source / "tools/LEIA-ME-QA.txt", root / "LEIA-ME.txt")

@@ -52,7 +52,7 @@ internal sealed class MainForm : AppWindow
     {
         this.dxfImporter=dxfImporter;
         this.pltImporter=pltImporter;
-        Text="BordadoLab — Digitalização experimental";
+        Text=$"BordadoLab {Application.ProductVersion.Split('+')[0]} — Digitalização experimental";
         MinimumSize=new Size(850,660);Size=new Size(1200,800);
         StartPosition=FormStartPosition.CenterScreen;
         var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Padding=new Padding(12)};

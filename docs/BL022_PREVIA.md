@@ -39,7 +39,7 @@ dotnet run --project tools/Bl022Paint -c Release
 
 - O primeiro desenho após calcular ou abrir um DST ainda ocupa a janela, por cerca de 0,5 a 1,3 s perto do limite. Levar esse desenho para segundo plano só se o operador sentir a pausa.
 - Durante o redimensionamento de uma arte pesada, a prévia aparece ajustada e menos nítida até o tamanho estabilizar.
-- O aplicativo não tem zoom manual. O zoom ajustado à janela é o medido aqui.
+- O medidor cobre só o ajuste à janela. O zoom manual (BL-021) usa a mesma imagem guardada: durante o gesto, a arte pesada aparece ampliada e menos nítida, e é refeita quando a vista estabiliza.
 - O CI não representa a estação do operador. Falta repetir em Windows cliente, com 125% e 150% de escala.
 
 ## Reversão

@@ -41,6 +41,8 @@ internal static partial class Program
                 }
                 await Exercise(form,root.FullName);
                 await ExerciseCancellation(form, importer, root.FullName);
+                await ExerciseMainWindow(form, root.FullName);
+                await ExerciseZoom(form);
                 Console.WriteLine("Operator QA complete; keyboard, DPI matrix, screenshot and native file dialogs require interactive Windows QA.");
                 result=0;
             }catch(Exception ex){Console.Error.WriteLine("FAIL operator QA: "+ex);}

@@ -2,6 +2,18 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.3.0
+
+Janela principal reorganizada. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- O painel segue a ordem do trabalho: desenho, materiais, simulação e salvar.
+- Só aparecem as medidas dos materiais marcados, ao lado de cada um.
+- Resultado, erros e aviso de uso ficam sempre à vista. Ao fim da simulação, o painel mostra os botões de salvar.
+- O aplicativo explica por que um arquivo ainda não pode ser salvo.
+- A prévia pinta as áreas que serão preenchidas e deixa as aberturas em branco.
+- A prévia tem zoom e deslocamento por botões, mouse e teclado, também na comparação e na leitura de DST.
+- Dá para arrastar um DXF, PLT ou DST para a janela. Para DHE, uma mensagem indica os formatos aceitos.
+
 ## 0.2.0
 
 Primeira versão distribuída como executável único para Windows x64. **Experimental: não carregue os arquivos DST gerados na máquina de bordar.**

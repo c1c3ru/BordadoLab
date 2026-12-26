@@ -39,9 +39,9 @@ O núcleo e os testes também podem ser executados no Linux. A interface usa Win
 
 ## Preparar uma arte do operador
 
-1. Clique em **Abrir DXF / PLT…** e selecione seu desenho. Qualquer arte que respeite os formatos abaixo pode ser usada. O botão **Abrir exemplo** é opcional e carrega uma moldura sintética.
+1. Clique em **Abrir DXF / PLT…** ou arraste o arquivo para a janela. Qualquer arte que respeite os formatos abaixo pode ser usada. O botão **Abrir exemplo** é opcional e carrega uma moldura sintética.
 2. Confira dimensões e contornos. Caminhos abertos aparecem tracejados e ficam fora do cálculo. Se necessário, feche os contornos no editor e importe novamente.
-3. Em **Materiais para toda a arte**, marque **Linha (Tatami)**, **Lantejoulas**, **Miçangas** ou uma combinação. Escolha os diâmetros e a folga conforme as peças reais. Cada arquivo novo começa sem seleção.
+3. Em **2. Materiais**, marque **Linha (Tatami)**, **Lantejoulas**, **Miçangas** ou uma combinação. As medidas de cada material aparecem quando ele é marcado. Escolha os diâmetros e a folga conforme as peças reais. Cada arquivo novo começa sem seleção.
 4. Para analisar um DST com adornos, marque **Reservar 0,2 mm por lado para DST** antes de clicar em **Gerar simulação**. A reserva pode reduzir a quantidade de peças. As miçangas aparecem em violeta, as lantejoulas em verde e a linha em traços. Na combinação de adornos, as posições alternam na mesma malha, calculada com o maior diâmetro. Essa escolha pode deixar áreas estreitas sem peças. Se algum material ficar sem posições no desenho inteiro, o cálculo avisa e bloqueia a exportação.
 5. Use **Salvar CSV de simulação…** para analisar as posições em um arquivo novo com extensão .csv. Os tipos são `tatami`, `lantejoula` e `micanga`. Os trajetos são independentes e a ordem do CSV não determina a sequência da bordadeira.
 6. **Salvar DST experimental (linha)…** só fica disponível para linha isolada. A escolha dos materiais é feita no computador. O painel da máquina, a fixação e os dosadores ainda precisam de validação.

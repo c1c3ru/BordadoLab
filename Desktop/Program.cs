@@ -17,7 +17,8 @@ internal sealed class MainForm : AppWindow
 {
     private readonly IDrawingImporter dxfImporter;
     private readonly IDrawingImporter pltImporter;
-    private readonly PreviewCanvas preview=new(){Dock=DockStyle.Fill,TabStop=false,AccessibleName="Prévia do desenho"};
+    private readonly PreviewCanvas preview=new(){Dock=DockStyle.Fill,AccessibleName="Prévia do desenho"};
+    private readonly ZoomBar zoom;
     private readonly Button open=new(){Text="Abrir DXF / PLT…",AutoSize=true};
     private readonly Button sample=new(){Text="Abrir exemplo",AutoSize=true};
     private readonly Button inspectDst=new(){Text="Visualizar DST (somente leitura)…",AutoSize=true};
@@ -37,11 +38,14 @@ internal sealed class MainForm : AppWindow
     private readonly NumericUpDown stitch=Numeric(3m,0.10m,20m);
     private readonly NumericUpDown diameter=Numeric(3m,0.10m,30m);
     private readonly NumericUpDown gap=Numeric(0.40m,0m,20m);
-    private readonly CheckBox outlines=new(){Text="Mostrar contornos",Checked=true,AutoSize=true};
-    private readonly Label fileName=new(){Text="Nenhum desenho carregado",AutoSize=true,Font=new Font("Segoe UI",11,FontStyle.Bold)};
+    private readonly CheckBox outlines=new(){Text="Mostrar contornos",Checked=true,AutoSize=true,Margin=new Padding(3,0,12,0)};
+    private readonly Label fileName=new(){Text="Nenhum desenho carregado",AutoSize=true,Font=new Font("Segoe UI",13,FontStyle.Bold)};
     private readonly Label metrics=new(){Text="—",AutoSize=true};
+    private readonly TableLayoutPanel threadFields=Measures(),sequinFields=Measures(),beadFields=Measures(),gapFields=Measures();
+    private readonly FlowLayoutPanel decorationFields=new(){AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Margin=new Padding(20,6,0,3)};
+    private readonly Label saveHint=new(){AutoSize=true};
     private readonly Label status=new(){Text="Abra um DXF ou PLT em milímetros para começar.",AutoSize=true,MaximumSize=new Size(350,0)};
-    private readonly Label warning=new(){Text="CSV é simulação. Para DST de adornos, marque a reserva antes de simular. DST apenas para inspeção. Não carregar na máquina. Sem DHE.",AutoSize=true,MaximumSize=new Size(350,0),ForeColor=Color.DarkRed};
+    private readonly Label warning=new(){Text="Experimental: use os arquivos só para análise, não na máquina.",AutoSize=true,MaximumSize=new Size(350,0),ForeColor=Color.DarkRed};
     private Drawing? drawing;
     private MaterialPlan? plan;
     private CoverageReport? coverage;
@@ -60,33 +64,61 @@ internal sealed class MainForm : AppWindow
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,365));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         var sidebar=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(4,4,10,4)};
-        var heading=new Label{Text="BordadoLab",Font=new Font("Segoe UI",22,FontStyle.Bold),AutoSize=true};
-        sidebar.Controls.Add(heading);sidebar.Controls.Add(fileName);
-        sidebar.Controls.Add(Row(open,sample));sidebar.Controls.Add(compare);sidebar.Controls.Add(inspectDst);sidebar.Controls.Add(metrics);
-        sidebar.Controls.Add(new Label{Text="Materiais para toda a arte",AutoSize=true,Margin=new Padding(3,14,3,3)});
-        sidebar.Controls.Add(thread);
-        sidebar.Controls.Add(Row(sequin,bead));
-        sidebar.Controls.Add(Field("Distância entre linhas (mm)",spacing));
-        sidebar.Controls.Add(Field("Comprimento máx. do ponto (mm)",stitch));
-        sidebar.Controls.Add(Field("Diâmetro da lantejoula (mm)",diameter));
-        sidebar.Controls.Add(Field("Diâmetro da miçanga (mm)",beadDiameter));
-        sidebar.Controls.Add(Field("Folga entre peças (mm)",gap));
-        sidebar.Controls.Add(reserve);
-        sidebar.Controls.Add(outlines);sidebar.Controls.Add(generate);sidebar.Controls.Add(cancelWork);sidebar.Controls.Add(reviewCoverage);sidebar.Controls.Add(export);sidebar.Controls.Add(exportDst);
+        sidebar.Controls.Add(fileName);sidebar.Controls.Add(metrics);
+        sidebar.Controls.Add(Section("1. Desenho"));
+        sidebar.Controls.Add(Row(open,sample));
+        sidebar.Controls.Add(Section("2. Materiais (medidas em mm)"));
+        // Linhas fixas: em um painel de fluxo, mostrar um campo oculto pode mudar a ordem.
+        var materials=new TableLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=1,Margin=new Padding(0)};
+        var rows=new Control[]{thread,threadFields,sequin,sequinFields,bead,beadFields,decorationFields};
+        materials.RowCount=rows.Length;
+        for(int i=0;i<rows.Length;i++){
+            materials.RowStyles.Add(new RowStyle(SizeType.AutoSize));materials.Controls.Add(rows[i],0,i);
+        }
+        sidebar.Controls.Add(materials);
+        AddMeasure(threadFields,"Distância entre linhas",spacing,"Distância entre linhas (mm)");
+        AddMeasure(threadFields,"Comprimento máximo",stitch,"Comprimento máx. do ponto (mm)");
+        AddMeasure(sequinFields,"Diâmetro",diameter,"Diâmetro da lantejoula (mm)");
+        AddMeasure(beadFields,"Diâmetro",beadDiameter,"Diâmetro da miçanga (mm)");
+        AddMeasure(gapFields,"Folga entre peças",gap,"Folga entre peças (mm)");
+        gapFields.Margin=new Padding(0);
+        decorationFields.Controls.Add(gapFields);decorationFields.Controls.Add(reserve);
+        sidebar.Controls.Add(Section("3. Simulação"));
+        sidebar.Controls.Add(Row(generate,cancelWork));sidebar.Controls.Add(reviewCoverage);
+        sidebar.Controls.Add(Section("4. Salvar"));
+        sidebar.Controls.Add(saveHint);
+        sidebar.Controls.Add(export);sidebar.Controls.Add(exportDst);
         sidebar.Controls.Add(exportDecorations);
-        sidebar.Controls.Add(status);sidebar.Controls.Add(warning);
-        root.Controls.Add(sidebar,0,0);
-        var right=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=2,ColumnCount=1,Padding=new Padding(8,0,0,0)};
+        sidebar.Controls.Add(Section("Outras ferramentas"));
+        sidebar.Controls.Add(compare);sidebar.Controls.Add(inspectDst);
+        // Fora da rolagem: resultado, erros e aviso de uso ficam sempre à vista.
+        var footer=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,
+            BackColor=SystemColors.Window,Margin=new Padding(0,6,0,0),Padding=new Padding(6)};
+        footer.Controls.Add(status);footer.Controls.Add(warning);
+        var left=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=new Padding(0)};
+        left.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        left.RowStyles.Add(new RowStyle(SizeType.Percent,100));left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        left.Controls.Add(sidebar,0,0);left.Controls.Add(footer,0,1);
+        root.Controls.Add(left,0,0);
+        var right=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=3,ColumnCount=1,Padding=new Padding(8,0,0,0)};
         right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        right.Controls.Add(preview,0,0);
+        zoom=new ZoomBar(preview){Dock=DockStyle.Fill};
+        right.Controls.Add(zoom,0,0);right.Controls.Add(preview,0,1);
         var legend=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Padding=new Padding(8)};
+        legend.Controls.Add(outlines);
         legend.Controls.Add(new Label{Text="● Fechado",ForeColor=Color.FromArgb(45,91,151),AutoSize=true});
         legend.Controls.Add(new Label{Text="● Aberto (excluído)",ForeColor=Color.Firebrick,AutoSize=true});
-        legend.Controls.Add(new Label{Text="Linha e lantejoulas",ForeColor=Color.Teal,AutoSize=true});
+        legend.Controls.Add(new Label{Text="● Linha e lantejoulas",ForeColor=Color.Teal,AutoSize=true});
         legend.Controls.Add(new Label{Text="◆ Miçangas",ForeColor=Color.Indigo,AutoSize=true});
-        right.Controls.Add(legend,0,1);
+        right.Controls.Add(legend,0,2);
         root.Controls.Add(right,1,0);Controls.Add(root);
+        generate.EnabledChanged+=(_,_)=>Highlight(generate);Highlight(generate);
+        AllowDrop=true;
+        DragEnter+=(_,e)=>e.Effect=!busy&&DroppedFile(e)!=null?DragDropEffects.Copy:DragDropEffects.None;
+        // Adiar libera o Explorer antes de abrir janelas ou processar o arquivo.
+        DragDrop+=(_,e)=>{if(DroppedFile(e) is { } path)BeginInvoke(async ()=>await OpenFile(path));};
         foreach(var material in new[]{thread,sequin,bead})
             material.CheckedChanged+=(_,_)=>{RefreshFields();ClearPlan();};
         foreach(var input in new[]{spacing,stitch,diameter,beadDiameter,gap})input.ValueChanged+=(_,_)=>ClearPlan();
@@ -98,15 +130,18 @@ internal sealed class MainForm : AppWindow
         };
         sample.Click+=async (_,_)=>await LoadDrawing(Path.Combine(AppContext.BaseDirectory,"samples","example.plt"));
         compare.Click+=async (_,_)=>await CompareDrawings();
-        inspectDst.Click+=async (_,_)=>await InspectDst();
+        inspectDst.Click+=async (_,_)=>{
+            using var dialog=new OpenFileDialog{Title="Inspecionar DST",Filter="DST (*.dst)|*.dst",CheckFileExists=true};
+            if(dialog.ShowDialog(this)==DialogResult.OK)await InspectDst(dialog.FileName);
+        };
         cancelWork.Click+=(_,_)=>CancelWork();
         generate.Click+=async (_,_)=>await Generate();
         reviewCoverage.Click+=(_,_)=>ReviewCoverage(false);
         export.Click+=(_,_)=>Export();
         exportDst.Click+=async (_,_)=>await ExportDst();
         exportDecorations.Click+=async (_,_)=>await ExportDecorations();
-        WrapText(sidebar,sidebar);
-        RefreshFields();
+        WrapText(sidebar,sidebar);WrapText(footer,footer);
+        RefreshFields();RefreshSaveHint();
     }
 
     private static NumericUpDown Numeric(decimal value,decimal min,decimal max)=>new(){
@@ -121,13 +156,54 @@ internal sealed class MainForm : AppWindow
         n.AccessibleName=label;
         panel.Controls.Add(new Label{Text=label,AutoSize=true});panel.Controls.Add(n);return panel;
     }
+    private static Label Section(string text)=>new(){Text=text,AutoSize=true,Font=new Font("Segoe UI",10,FontStyle.Bold),Margin=new Padding(3,14,3,3)};
+    private static TableLayoutPanel Measures(){
+        var table=new TableLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=2,Margin=new Padding(20,0,0,3)};
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,170));table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        return table;
+    }
+    private static void AddMeasure(TableLayoutPanel table,string text,NumericUpDown input,string accessibleName){
+        input.AccessibleName=accessibleName;
+        int row=table.RowCount++;
+        table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        table.Controls.Add(new Label{Text=text,AutoSize=true,Anchor=AnchorStyles.Left},0,row);table.Controls.Add(input,1,row);
+    }
+    /// <summary>Destaca a ação principal; em alto contraste, mantém as cores do Windows.</summary>
+    private static void Highlight(Button button){
+        if(SystemInformation.HighContrast)return;
+        button.FlatStyle=button.Enabled?FlatStyle.Flat:FlatStyle.Standard;
+        button.BackColor=button.Enabled?Color.FromArgb(45,91,151):Color.Empty;
+        button.ForeColor=button.Enabled?Color.White:Color.Empty;
+        button.UseVisualStyleBackColor=!button.Enabled;
+    }
+    private static string? DroppedFile(DragEventArgs e)=>
+        e.Data?.GetData(DataFormats.FileDrop) is string[]{Length:1} files&&
+        Path.GetExtension(files[0]).ToLowerInvariant() is ".dxf" or ".plt" or ".dst" or ".dhe"?files[0]:null;
+    private async Task OpenFile(string path){
+        if(busy)return;
+        switch(Path.GetExtension(path).ToLowerInvariant()){
+            case ".dst":await InspectDst(path);break;
+            case ".dhe":status.Text="O formato DHE ainda não é suportado. Abra a arte em DXF ou PLT, ou o bordado em DST.";break;
+            default:await LoadDrawing(path);break;
+        }
+    }
+    private void RefreshSaveHint()=>saveHint.Text=
+        plan==null?"Gere a simulação para liberar os arquivos.":
+        plan.CanExportDst?"Disponíveis: CSV e DST de linha.":
+        plan.CanExportDecorations?"Disponíveis: CSV e DST de adornos.":
+        "Disponível: CSV. Para o DST de adornos, marque a reserva de 0,2 mm e simule de novo.";
     private void RefreshFields(){
+        threadFields.Visible=thread.Checked;
+        sequinFields.Visible=sequin.Checked;
+        beadFields.Visible=bead.Checked;
+        decorationFields.Visible=sequin.Checked||bead.Checked;
         bool ready=!busy&&drawing is {ClosedCount:>0};
         thread.Enabled=sequin.Enabled=bead.Enabled=ready;
         spacing.Enabled=stitch.Enabled=ready&&thread.Checked;
         diameter.Enabled=ready&&sequin.Checked;
         beadDiameter.Enabled=ready&&bead.Checked;
         reserve.Enabled=gap.Enabled=ready&&(sequin.Checked||bead.Checked);
+        zoom.Enabled=drawing!=null;
         generate.Enabled=ready&&(thread.Checked||sequin.Checked||bead.Checked);
     }
     private void SetBusy(bool value){
@@ -136,7 +212,7 @@ internal sealed class MainForm : AppWindow
         export.Enabled=!value&&plan!=null;
         exportDecorations.Enabled=!value&&plan?.CanExportDecorations==true;
         exportDst.Enabled=!value&&plan?.CanExportDst==true;
-        RefreshFields();
+        RefreshFields();RefreshSaveHint();
     }
     private CancellationToken BeginWork(){
         if(busy)throw new InvalidOperationException("Já existe uma operação em andamento.");
@@ -158,7 +234,7 @@ internal sealed class MainForm : AppWindow
     }
     private void ClearPlan(){
         plan=null;coverage=null;reviewCoverage.Enabled=false;preview.Runs=null;preview.Sequins=null;preview.Beads=null;
-        preview.Invalidate();export.Enabled=false;exportDst.Enabled=false;exportDecorations.Enabled=false;
+        preview.Invalidate();export.Enabled=false;exportDst.Enabled=false;exportDecorations.Enabled=false;RefreshSaveHint();
         if(drawing!=null)status.Text=generate.Enabled?"Gere uma nova simulação.":"Marque um ou mais materiais.";
     }
     private bool ConfirmComparisonSettings(out double s,out double l,out double d,out double g){
@@ -183,11 +259,9 @@ internal sealed class MainForm : AppWindow
         s=(double)line.Value;l=(double)point.Value;d=(double)disc.Value;g=(double)clearance.Value;
         return accepted;
     }
-    private async Task InspectDst(){
+    private async Task InspectDst(string path){
         if(busy)return;
-        using var dialog=new OpenFileDialog{Title="Inspecionar DST",Filter="DST (*.dst)|*.dst",CheckFileExists=true};
-        if(dialog.ShowDialog(this)!=DialogResult.OK)return;
-        string path=dialog.FileName,oldStatus=status.Text;
+        string oldStatus=status.Text;
         CancellationToken token=BeginWork();status.Text="Lendo registros DST…";
         try{
             var result=await Task.Run(()=>{
@@ -239,7 +313,7 @@ internal sealed class MainForm : AppWindow
     private async Task LoadDrawing(string path){
         if(busy)return;
         thread.Checked=sequin.Checked=bead.Checked=reserve.Checked=false;
-        ClearPlan();drawing=null;preview.Drawing=null;fileName.Text="Carregando…";metrics.Text="—";preview.Invalidate();
+        ClearPlan();drawing=null;preview.Drawing=null;preview.ResetView();fileName.Text="Carregando…";metrics.Text="—";preview.Invalidate();
         CancellationToken token=BeginWork();status.Text="Importando desenho…";
         try{
             var (d,bounds)=await Task.Run(()=>{var art=ReadDrawing(path,token);return (art,DrawingBounds.From(art));});
@@ -247,7 +321,7 @@ internal sealed class MainForm : AppWindow
             drawing=d;preview.Drawing=d;preview.Invalidate();
             fileName.Text=Path.GetFileName(path);
             double w=bounds.Width,h=bounds.Height;
-            metrics.Text=$"{d.ClosedCount} fechados · {d.OpenCount} abertos\n{w:F1} × {h:F1} mm";
+            metrics.Text=$"{w:F1} × {h:F1} mm · {d.ClosedCount} fechados · {d.OpenCount} abertos";
             status.Text=d.ClosedCount==0?"Sem áreas fechadas. Feche os contornos no editor e importe novamente.":
                 "Marque um ou mais materiais."+(d.OpenCount>0?" Contornos abertos serão excluídos.":"");
         }catch(OperationCanceledException){fileName.Text="Nenhum desenho carregado";status.Text="Importação cancelada.";}
@@ -279,6 +353,7 @@ internal sealed class MainForm : AppWindow
         }catch(OperationCanceledException){ClearPlan();status.Text="Simulação cancelada. Gere uma nova quando quiser.";}
         catch(Exception ex){ClearPlan();status.Text="Não foi possível gerar: "+ex.Message;}
         finally{EndWork();}
+        if(plan!=null)(exportDecorations.Parent as ScrollableControl)?.ScrollControlIntoView(exportDecorations);
     }
     private bool ReviewCoverage(bool forSaving){
         if(busy||drawing==null||plan==null||coverage==null)return false;

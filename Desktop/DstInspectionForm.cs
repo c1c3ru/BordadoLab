@@ -30,7 +30,7 @@ internal sealed class DstInspectionForm : AppWindow
         checks.Controls.Add(showMoves);checks.Controls.Add(showSpecial);
         root.Controls.Add(checks,0,1);
         var canvas=new DstPreviewCanvas(document){Dock=DockStyle.Fill,AccessibleName="Prévia DST somente leitura"};
-        root.Controls.Add(canvas,0,2);
+        root.Controls.Add(canvas,0,2);checks.Controls.Add(new ZoomBar(canvas));
         var notes=new List<string>{
             $"Limites do cabeçalho: {Describe(document.BoundsMatch)}; posição final: {Describe(document.EndMatches)}.",
             "Verde: pontos com deslocamento; cinza tracejado: saltos; roxo: saltos em modo especial; círculos: alternâncias. Saltos zero são contados, não desenhados.",
@@ -61,8 +61,7 @@ internal sealed class DstPreviewCanvas : CachedPreview
     protected override object? ContentKey=>(ShowJumps,ShowSpecial);
     protected override void Render(Graphics g){
         double w=Math.Max(1,document.MaxX-document.MinX),h=Math.Max(1,document.MaxY-document.MinY);
-        double scale=Math.Min((Width-64)/w,(Height-64)/h);
-        double ox=(Width-w*scale)/2,oy=(Height-h*scale)/2;
+        var (scale,ox,oy)=Place(w,h);
         PointF Map(int x,int y)=>new((float)(ox+(x-document.MinX)*scale),(float)(oy+(document.MaxY-y)*scale));
         g.SmoothingMode=SmoothingMode.AntiAlias;
         using var stitches=new GraphicsPath();using var jumps=new GraphicsPath();using var special=new GraphicsPath();
@@ -73,7 +72,8 @@ internal sealed class DstPreviewCanvas : CachedPreview
         foreach(var item in document.Events){
             var p=Map(item.X,item.Y);
             if(item.Kind==DstEventKind.ModeToggle){
-                g.DrawEllipse(modePen,p.X-2,p.Y-2,4,4);continue;
+                if(!Outside(p.X,p.Y,p.X,p.Y))g.DrawEllipse(modePen,p.X-2,p.Y-2,4,4);
+                continue;
             }
             if(item.Dx==0&&item.Dy==0)continue;
             GraphicsPath? path=item.Kind switch{
@@ -83,7 +83,9 @@ internal sealed class DstPreviewCanvas : CachedPreview
                 _=>null
             };
             if(path==null)continue;
-            path.StartFigure();path.AddLine(Map(item.X-item.Dx,item.Y-item.Dy),p);
+            var from=Map(item.X-item.Dx,item.Y-item.Dy);
+            if(Outside(Math.Min(from.X,p.X),Math.Min(from.Y,p.Y),Math.Max(from.X,p.X),Math.Max(from.Y,p.Y)))continue;
+            path.StartFigure();path.AddLine(from,p);
         }
         if(jumps.PointCount>0)g.DrawPath(jumpPen,jumps);
         if(stitches.PointCount>0)g.DrawPath(stitchPen,stitches);

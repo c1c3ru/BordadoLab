@@ -23,7 +23,7 @@ internal sealed class PreviewCanvas : CachedPreview
     protected override object? ContentKey=>Drawing==null?null:(Drawing,Runs,Sequins,Beads,ShowContours,SharedBounds);
     protected override object? ScaleKey=>SharedScale;
     protected override void PaintEmpty(Graphics g)=>
-        TextRenderer.DrawText(g,"Abra um DXF/PLT ou o exemplo",Font,ClientRectangle,Color.DimGray,
+        TextRenderer.DrawText(g,"Arraste um DXF ou PLT para cá",Font,ClientRectangle,Color.DimGray,
             TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
     protected override void Render(Graphics g){
         g.SmoothingMode=SmoothingMode.AntiAlias;
@@ -34,18 +34,26 @@ internal sealed class PreviewCanvas : CachedPreview
         double minX=bounds.MinX,maxX=bounds.MaxX;
         double minY=bounds.MinY,maxY=bounds.MaxY;
         double width=Math.Max(0.001,maxX-minX),height=Math.Max(0.001,maxY-minY);
-        double scale=SharedScale??Math.Min((Width-64)/width,(Height-64)/height);
+        var (scale,ox,oy)=Place(width,height,SharedScale);
         if(scale<=0)return;
-        double ox=(Width-width*scale)/2,oy=(Height-height*scale)/2;
         PointF Map(Pt p)=>new((float)(ox+(p.X-minX)*scale),(float)(oy+(maxY-p.Y)*scale));
         using var stitchPen=new Pen(Color.FromArgb(0,124,115),1);
         using var sequinPen=new Pen(Color.FromArgb(0,96,90),1);
         using var sequinBrush=new SolidBrush(Color.FromArgb(105,35,181,157));
         using var closedPen=new Pen(Color.FromArgb(45,91,151),1.5f);
         using var openPen=new Pen(Color.Firebrick,1.7f){DashStyle=DashStyle.Dash};
+        if(Runs==null&&Sequins==null&&Beads==null){
+            // Regra par-ímpar, a mesma do cálculo: aberturas e sobreposições ficam em branco.
+            using var fillable=new GraphicsPath(FillMode.Alternate);
+            foreach(var contour in d.Contours)
+                if(contour.Closed&&contour.Points.Count>=3)fillable.AddPolygon(contour.Points.Select(Map).ToArray());
+            using var fill=new SolidBrush(Color.FromArgb(226,234,245));
+            g.FillPath(fill,fillable);
+        }
         if(Runs!=null){
             foreach(var run in Runs){
                 var pts=run.Points.Select(Map).ToArray();
+                if(pts.Length==0||View.Zoom>1&&Outside(pts.Min(p=>p.X),pts.Min(p=>p.Y),pts.Max(p=>p.X),pts.Max(p=>p.Y)))continue;
                 if(pts.Length>=2)g.DrawLines(stitchPen,pts);
                 if(scale>=3)foreach(var p in pts)g.FillEllipse(sequinBrush,p.X-1,p.Y-1,2,2);
             }
@@ -54,6 +62,7 @@ internal sealed class PreviewCanvas : CachedPreview
             float dia=(float)(Sequins.Diameter*scale);
             foreach(var center in Sequins.Centers){
                 var p=Map(center);var rect=new RectangleF(p.X-dia/2,p.Y-dia/2,dia,dia);
+                if(Outside(rect.Left,rect.Top,rect.Right,rect.Bottom))continue;
                 g.FillEllipse(sequinBrush,rect);g.DrawEllipse(sequinPen,rect);
             }
         }
@@ -62,6 +71,7 @@ internal sealed class PreviewCanvas : CachedPreview
             using var beadBrush=new SolidBrush(Color.FromArgb(195,84,49,142));
             foreach(var center in Beads.Centers){
                 var p=Map(center);
+                if(Outside(p.X-r,p.Y-r,p.X+r,p.Y+r))continue;
                 g.FillEllipse(beadBrush,p.X-r,p.Y-r,2*r,2*r);
                 g.DrawEllipse(Pens.Indigo,p.X-r,p.Y-r,2*r,2*r);
                 if(r>=2)g.DrawLine(Pens.White,p.X-r/2,p.Y,p.X+r/2,p.Y);

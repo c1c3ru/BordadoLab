@@ -15,7 +15,7 @@ A análise usa os contornos e as posições do plano geométrico; não reconstr�
 
 ## Operação e aceite
 
-1. Gere uma simulação e clique em **Revisar cobertura…**. Na lista, selecione um contorno para realçar sua localização. Cada exportação também abre a revisão do plano atual.
+1. Gere uma simulação e clique em **Revisar cobertura…**. Na lista, selecione um ou mais contornos para realçar sua localização. A coluna **Bordar** define quais entram no arquivo (BL-029 no SPEC). Cada exportação também abre a revisão do plano atual.
 2. Compare contagens por material e tipos de contorno. Em vermelho/roxo/cinza ou laranja, revise a arte/parâmetros e gere novamente; buracos pela paridade não geram alerta de omissão.
 3. Se optar por preservar resultado parcial para **inspeção**, confirme ciência dos avisos. Cancelar não abre o destino. Cada exportação (CSV, DST de linha, DST de adornos) repete a revisão; nenhum aceite é persistido. O diálogo de bastidor e preflight DST permanecem independentes.
 4. Em Windows, testar seleção e foco, DPI/redimensionamento/rolagem, retorno após cancelar, troca de arquivo/material/diâmetro/folga/reserva e bloqueio de destino até ciência. Refazer o plano e confirmar a revisão nova. Sem equipamento conectado. Os testes deste PR são do Core e de ligação estrutural, não uma sessão gráfica.

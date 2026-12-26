@@ -409,6 +409,25 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   preserva arquivos; cada exportação exige nova revisão e mudança de arte ou
   parâmetros invalida plano e diagnóstico. BL-014 e BL-015 continuam ativos.
 
+## BL-029 — escolha dos contornos a bordar
+
+- A revisão de cobertura permite marcar um, alguns ou todos os contornos, pela
+  lista, pela barra de espaço ou clicando na prévia. Todos começam marcados, e
+  nesse caso plano, CSV e DST são idênticos aos de uma arte sem escolha.
+- O cálculo usa sempre a arte inteira. Cada trajeto ou adorno pertence ao menor
+  contorno fechado que o contém, e só os contornos marcados entram no plano.
+  Desmarcar uma peça não desloca as outras, não preenche buraco e não avança
+  sobre a vizinha. Isso vale também para peças que encostam ou se cruzam.
+- Buraco pela paridade e caminho aberto não têm marcação: nada é gerado neles.
+  "Não marcado" não é omissão nem incerteza. O contato com um vizinho continua
+  avisado como ambíguo, mesmo que o vizinho não esteja marcado.
+- Mudar a escolha bloqueia o salvamento até aplicar, simular e revisar de novo.
+  Sem nenhum contorno marcado, não é possível aplicar nem salvar.
+- A escolha vale para a arte aberta e se mantém ao mudar medidas ou materiais.
+  Volta para todos ao abrir outra arte ou, com aviso, quando a simulação falha.
+- Os materiais valem para todos os contornos marcados. O contorno importado não é
+  alterado. O DST continua experimental.
+
 ## BL-025 — sequência e ligações do DST experimental
 
 - Revisar os registros reais em memória, no diálogo comum de conferência

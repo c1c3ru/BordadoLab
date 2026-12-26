@@ -52,7 +52,11 @@ O núcleo e os testes também podem ser executados no Linux. A interface usa Win
 7. **Salvar DST experimental (linha)…** só fica disponível para linha isolada. A escolha dos materiais é feita no computador. O painel da máquina, a fixação e os dosadores ainda precisam de validação.
 8. Para trabalhos com adornos, clique em **Salvar DST de adornos (teste)…**. Informe o código do dispositivo e o lado do primeiro ponto para cada material. Se desconhecer o mapeamento, cancele e mantenha o CSV. Abra a saída em **Visualizar DST (somente leitura)…** para inspeção. Consulte o [perfil experimental e os limites](docs/BL010_DST_ADORNOS.md).
 
-A seleção vale para todas as áreas preenchíveis. A ferramenta **Comparar DXF e PLT…** permite ajustar as medidas de Tatami e lantejoulas em uma janela separada, sem alterar a simulação atual.
+### Escolher o que será bordado
+
+Na revisão da cobertura, todos os contornos começam marcados. Para bordar só alguns, clique na coluna **Bordar** da lista ou na peça da prévia, ou selecione linhas e tecle espaço. **Marcar todos** e **Desmarcar todos** ajudam em artes com muitas peças. Depois clique em **Aplicar escolha**: o programa simula de novo só com as peças marcadas e reabre a revisão. Buracos continuam vazios, e as peças não mudam de lugar.
+
+Os materiais valem para todos os contornos marcados. A ferramenta **Comparar DXF e PLT…** permite ajustar as medidas de Tatami e lantejoulas em uma janela separada, sem alterar a simulação atual.
 
 ### Conferir o bastidor antes de salvar o DST
 

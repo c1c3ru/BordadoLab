@@ -20,7 +20,10 @@ internal sealed class PreviewCanvas : CachedPreview
     public DrawingBounds? SharedBounds {get;set;}
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public double? SharedScale {get;set;}
-    protected override object? ContentKey=>Drawing==null?null:(Drawing,Runs,Sequins,Beads,ShowContours,SharedBounds);
+    /// <summary>Contornos a bordar; nulo quando todos entram.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public IReadOnlySet<int>? Chosen {get;set;}
+    protected override object? ContentKey=>Drawing==null?null:(Drawing,Runs,Sequins,Beads,ShowContours,SharedBounds,Chosen);
     protected override object? ScaleKey=>SharedScale;
     protected override void PaintEmpty(Graphics g)=>
         TextRenderer.DrawText(g,"Arraste um CDR, DXF ou PLT para cá",Font,ClientRectangle,Color.DimGray,
@@ -41,8 +44,10 @@ internal sealed class PreviewCanvas : CachedPreview
         using var sequinPen=new Pen(Color.FromArgb(0,96,90),1);
         using var sequinBrush=new SolidBrush(Color.FromArgb(105,35,181,157));
         using var closedPen=new Pen(Color.FromArgb(45,91,151),1.5f);
+        using var skippedPen=new Pen(Color.Silver,1);
         using var openPen=new Pen(Color.Firebrick,1.7f){DashStyle=DashStyle.Dash};
-        if(Runs==null&&Sequins==null&&Beads==null){
+        // Com escolha ativa, pintar a arte toda sugeriria que tudo será preenchido.
+        if(Runs==null&&Sequins==null&&Beads==null&&Chosen==null){
             // Regra par-ímpar, a mesma do cálculo: aberturas e sobreposições ficam em branco.
             using var fillable=new GraphicsPath(FillMode.Alternate);
             foreach(var contour in d.Contours)
@@ -77,11 +82,12 @@ internal sealed class PreviewCanvas : CachedPreview
                 if(r>=2)g.DrawLine(Pens.White,p.X-r/2,p.Y,p.X+r/2,p.Y);
             }
         }
-        foreach(var contour in d.Contours){
+        for(int i=0;i<d.Contours.Count;i++){
+            var contour=d.Contours[i];
             if(!ShowContours&&contour.Closed)continue;
             var pts=contour.Points.Select(Map).ToArray();
             if(pts.Length<2)continue;
-            if(contour.Closed&&pts.Length>=3)g.DrawPolygon(closedPen,pts);
+            if(contour.Closed&&pts.Length>=3)g.DrawPolygon(Chosen?.Contains(i)==false?skippedPen:closedPen,pts);
             else{
                 g.DrawLines(openPen,pts);
                 foreach(var p in new[]{pts[0],pts[^1]})g.FillEllipse(Brushes.Firebrick,p.X-3,p.Y-3,6,6);

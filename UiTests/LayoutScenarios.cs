@@ -9,7 +9,7 @@ namespace BordadoLab.UiTests;
 /// As teclas são mensagens enviadas ao controle com foco desta janela; nada fora do processo é acionado.</summary>
 internal static partial class Program
 {
-    private const int Tab=0x09,Space=0x20,Down=0x28,Escape=0x1B;
+    private const int Tab=0x09,Space=0x20,Home=0x24,Down=0x28,Escape=0x1B;
     [DllImport("user32.dll")] private static extern IntPtr GetFocus();
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window,uint message,IntPtr key,IntPtr data);
 
@@ -225,6 +225,17 @@ internal static partial class Program
         using(var stream=new MemoryStream(DstExport.Encode(plan.Runs!)))
         using(var inspection=Window("DstInspectionForm",DstReader.Read(stream),"sintetico-experimental.dst")){
             inspection.Show(form);await AuditBoth(inspection,"inspecao");inspection.Close();
+        }
+        var pieces=new Drawing(Enumerable.Range(0,6).Select(i=>new Contour("synthetic",
+            new Pt[]{new(i*14,0),new(i*14+10,0),new(i*14+5,12)},true)).ToArray());
+        IReadOnlySet<int> chosen=new HashSet<int>{0,2,3};
+        var partial=MaterialPlan.Create(pieces,new(true,false,false,.4,3,3,3,.4,false,chosen.ToArray()));
+        using(var choice=Window("CoverageDialog",pieces,CoverageAnalyzer.Analyze(pieces,partial),chosen,true)){
+            choice.Show(form);choice.Activate();
+            var list=Descendants(choice).OfType<ListView>().Single();
+            await TabTo(choice,list);await Key(Home);await Key(Down);await Key(Space);
+            Check(list.Items[1].Text.EndsWith("Sim",StringComparison.Ordinal)&&Find<Button>(choice,"Aplicar escolha").Enabled,"Espaço não marcou o contorno: "+list.Items[1].Text);
+            await AuditBoth(choice,"cobertura-escolha");choice.Close();
         }
         using(var update=Window("UpdateDialog",new UpdateInfo(new(0,10,0),string.Join("\n\n",Enumerable.Repeat("- Uma novidade sintética descrita em uma linha longa o bastante para quebrar.",12)),new("https://exemplo.invalid/"),52_000_000,""),new Version(0,3,0))){
             update.Show(form);await AuditBoth(update,"atualizacao");update.Close();

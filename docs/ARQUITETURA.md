@@ -24,7 +24,7 @@ O que o aplicativo **faz**:
 
 O que o aplicativo **não faz**:
 
-- Não exporta DHE. Não há codificador DHE no repositório; a especificação do formato está apenas parcialmente documentada (`docs/DHE_EVIDENCE_BL005.md`, `docs/DHE_MATERIAL_CORRELATION_BL005.md`).
+- Não exporta DHE. Não há codificador DHE no repositório; a especificação do formato está apenas parcialmente documentada (`docs/DHE_EVIDENCE_BL005.md`, `docs/DHE_MATERIAL_CORRELATION_BL005.md`, `docs/DHE_DECODE_BL005.md`).
 - Não controla a máquina de bordar, não envia comandos a ela e não decide cortes, arremates, trocas de agulha/linha, compensação de tração ou sequência industrial. O Tatami é horizontal e os trajetos são independentes; saltos entre trajetos não significam corte.
 - Não fecha contornos abertos automaticamente, não une anéis sobrepostos e não presume intenção do operador a partir da geometria.
 - Não homologa equipamento, perfil ou arquivo para produção. Todo DST gerado é experimental, para inspeção, e o nome do arquivo de destino termina em `-experimental.dst`.
@@ -45,7 +45,7 @@ tools/   (scripts Python/PowerShell e dois projetos de medição)
 - **Desktop** (`Desktop/Desktop.csproj`, `net10.0-windows`, `UseWindowsForms`, `WinExe`, `AssemblyName BordadoLab`): referência a `Core.csproj` e inclui `samples/example.plt` como conteúdo copiado para a saída. Recebe os importadores por injeção no construtor de `MainForm` (`IDrawingImporter`).
 - **Tests** (`Tests/Tests.csproj`, `net10.0`, executável de console): referência a `Core.csproj`; inclui `samples/FRUTAS.dxf` e `samples/FRUTAS.plt` apenas se existirem localmente (`Condition="Exists(...)"`) — as amostras reais ficam fora do repositório.
 - **UiTests** (`UiTests/UiTests.csproj`, `net10.0-windows`, executável): referência a `Desktop.csproj`; carrega `BordadoLab.Desktop.MainForm` por reflexão e exercita os controlos reais na thread STA.
-- **tools/**: `verify_dst.py`, `verify_windows.ps1`, `verify_package.ps1`, `qa_package.py`, `qa_delivery.py`, `inspect_dhe.py`, `LEIA-ME-QA.txt` e os projetos `Bl022Paint` e `Bl022Bench` (medição de prévias; o conteúdo de `Bl022Paint`, `Bl022Bench`, `qa_delivery.py`, `inspect_dhe.py`, `verify_package.ps1` e `LEIA-ME-QA.txt` não foi lido em detalhe — ver "Por confirmar").
+- **tools/**: `verify_dst.py`, `verify_windows.ps1`, `verify_package.ps1`, `qa_package.py`, `qa_delivery.py`, `inspect_dhe.py`, `decode_dhe.py`, `LEIA-ME-QA.txt` e os projetos `Bl022Paint` e `Bl022Bench` (medição de prévias; o conteúdo de `Bl022Paint`, `Bl022Bench`, `qa_delivery.py`, `inspect_dhe.py`, `decode_dhe.py`, `verify_package.ps1` e `LEIA-ME-QA.txt` não foi lido em detalhe — ver "Por confirmar").
 - **Configuração**: `global.json` fixa o SDK `10.0.100` com `rollForward: latestFeature`. Todos os projetos usam `ImplicitUsings`, `Nullable` e `TreatWarningsAsErrors`.
 - **Dependência externa de QA, não do aplicativo**: `pyembroidery==1.5.1`, usada só em `tools/verify_dst.py` para ler o DST sintético de forma independente. O aplicativo não depende dela.
 
@@ -191,7 +191,7 @@ Nota: `ci.yml` usa `actions/checkout@v4`, `actions/setup-dotnet@v4` e `actions/s
 | BL-002 — inspeção DST | `Core/DstReader.cs`, `Desktop/DstInspectionForm.cs`, `docs/BL002_DST_READER.md` |
 | BL-008 — comparação DXF/PLT | `Core/DrawingComparison.cs`, `Desktop/ComparisonForm.cs`, `docs/BL008_COMPARISON.md` |
 | BL-013 — .NET 10 LTS | `Core/Core.csproj`, `Desktop/Desktop.csproj`, `Tests/Tests.csproj`, `global.json`, `docs/BL013_DOTNET10.md` |
-| BL-005/BL-007 — DHE | Sem implementação. Só evidência parcial: `docs/DHE_EVIDENCE_BL005.md`, `docs/DHE_MATERIAL_CORRELATION_BL005.md`, `tools/inspect_dhe.py` |
+| BL-005/BL-007 — DHE | Sem implementação. Só evidência parcial: `docs/DHE_EVIDENCE_BL005.md`, `docs/DHE_MATERIAL_CORRELATION_BL005.md`, `docs/DHE_DECODE_BL005.md`, `tools/inspect_dhe.py`, `tools/decode_dhe.py` |
 | BL-006 — validação DAHAO A15 | Sem implementação. Validação física pelo operador; não há código que a represente além dos avisos na UI e dos campos declarativos de `DecorationProfile` |
 
 ---

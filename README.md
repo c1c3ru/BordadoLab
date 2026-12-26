@@ -3,7 +3,7 @@
 [![Testes e compilação no Windows](https://github.com/c1c3ru/BordadoLab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/c1c3ru/BordadoLab/actions/workflows/ci.yml)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE)
 
-O **BordadoLab** é um aplicativo experimental para Windows que transforma contornos DXF e PLT em uma prévia de bordado. O operador pode combinar linha, lantejoulas e miçangas na arte importada, ajustar medidas em milímetros e conferir a simulação em CSV.
+O **BordadoLab** é um aplicativo experimental para Windows que transforma contornos CDR (CorelDRAW), DXF e PLT em uma prévia de bordado. O operador pode combinar linha, lantejoulas e miçangas na arte importada, ajustar medidas em milímetros e conferir a simulação em CSV.
 
 > [!IMPORTANT]
 > A versão 0.2 em desenvolvimento exporta CSV e dois perfis experimentais de DST para inspeção. Não carregue esses arquivos na máquina. A fixação e o mapeamento dos dosadores da Sun Special DAHAO A15 ainda não foram validados. Não há exportação DHE.
@@ -39,7 +39,7 @@ O núcleo e os testes também podem ser executados no Linux. A interface usa Win
 
 ## Preparar uma arte do operador
 
-1. Clique em **Abrir DXF / PLT…** ou arraste o arquivo para a janela. Qualquer arte que respeite os formatos abaixo pode ser usada. O botão **Abrir exemplo** é opcional e carrega uma moldura sintética.
+1. Clique em **Abrir desenho…** (CDR, DXF ou PLT) ou arraste o arquivo para a janela. Qualquer arte que respeite os formatos abaixo pode ser usada. O botão **Abrir exemplo** é opcional e carrega uma moldura sintética.
 2. Confira dimensões e contornos. Caminhos abertos aparecem tracejados e ficam fora do cálculo. Se necessário, feche os contornos no editor e importe novamente.
 3. Em **2. Materiais**, marque **Linha (Tatami)**, **Lantejoulas**, **Miçangas** ou uma combinação. As medidas de cada material aparecem quando ele é marcado. Escolha os diâmetros e a folga conforme as peças reais. Cada arquivo novo começa sem seleção.
 4. Para analisar um DST com adornos, marque **Reservar 0,2 mm por lado para DST** antes de clicar em **Gerar simulação**. A reserva pode reduzir a quantidade de peças. As miçangas aparecem em violeta, as lantejoulas em verde e a linha em traços. Na combinação de adornos, as posições alternam na mesma malha, calculada com o maior diâmetro. Essa escolha pode deixar áreas estreitas sem peças. Se algum material ficar sem posições no desenho inteiro, o cálculo avisa e bloqueia a exportação.
@@ -65,6 +65,7 @@ Ao salvar, o aplicativo relê o arquivo do disco e compara cada registro e o cab
 
 | Formato | O que o aplicativo interpreta | O que conferir |
 | --- | --- | --- |
+| CDR | Curvas do CorelDRAW salvas em ZIP, com uma página de desenho. Testado só com um arquivo da versão 24. Não precisa do CorelDRAW instalado. | Antes de salvar, desagrupe (Ctrl+U) e converta em curvas (Ctrl+Q) os textos, retângulos e elipses. Use escala 1:1. Se as medidas não conferirem com as gravadas no arquivo, ele é recusado: exporte em DXF. |
 | DXF | ASCII 2D em mm, com `$INSUNITS=4`. Suporta `LINE`, `CIRCLE`, `SPLINE` por pontos de controle e `LWPOLYLINE` reta. | Converta blocos, hachuras e arcos em geometria compatível. Polilinhas com largura ou segmentos curvos não são aceitas. |
 | PLT | Subconjunto HP-GL ASCII a 40 unidades/mm, com coordenadas absolutas ou relativas. | Use a caneta 1 e mantenha a escala original. Arcos e transformações de escala são recusados. |
 | CSV | Saída com tipo, trajeto, índice, X, Y e diâmetro quando aplicável. | Importar com vírgula como separador e ponto decimal. Coordenadas em mm. |

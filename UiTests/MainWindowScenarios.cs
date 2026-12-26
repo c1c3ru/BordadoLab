@@ -59,6 +59,17 @@ internal static partial class Program
         File.WriteAllText(art,"IN;SP1;PU0,0;PD800,0,800,800,0,800,0,0;PU;SP0;");
         await Drop(art);
         Check(Says("dropped.plt")&&!decorations.Enabled,"Dropped drawing not loaded.");
+        // Arte do CorelDRAW: abre direto; a recusa explica o que fazer e não deixa a arte anterior.
+        string corel=Path.Combine(path,"dropped.cdr"),text=Path.Combine(path,"text.cdr");
+        File.WriteAllBytes(corel,new BordadoLab.Tests.SyntheticCdr().Square(0,0,20).Build());
+        await Drop(corel);
+        Check(Says("dropped.cdr")&&Says($"{20.0:F1} × {20.0:F1} mm")&&thread.Enabled,"Dropped CDR not loaded.");
+        thread.Checked=true;generate.PerformClick();
+        await Wait(()=>Find<Button>(form,"Salvar DST experimental (linha)…").Enabled,"simulate a CDR drawing");
+        File.WriteAllBytes(text,new BordadoLab.Tests.SyntheticCdr().Square(0,0,20).Other(4).Build());
+        await Drop(text);
+        Check(Says("Ctrl+Q")&&Says("Nenhum desenho carregado")&&!generate.Enabled,"Refused CDR must explain and clear the art.");
+        await Drop(art);
         Console.WriteLine("PASS main window steps, visible results and dropped files");
     }
 }

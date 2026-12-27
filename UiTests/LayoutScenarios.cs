@@ -135,7 +135,7 @@ internal static partial class Program
     }
 
     private static Form Window(string type,params object[] arguments)=>
-        (Form)Activator.CreateInstance(Assembly.Load("BordadoLab").GetType("BordadoLab.Desktop."+type,throwOnError:true)!,arguments)!;
+        (Form)Activator.CreateInstance(Assembly.Load("BordadoLab").GetType("BordadoLab.Desktop."+type,throwOnError:true)!,Inside,null,arguments,null)!;
 
     private static async Task ExerciseLayout(Form form)
     {
@@ -242,7 +242,7 @@ internal static partial class Program
             chained.Show(form);await Audit(chained,"adornos-contorno");chained.Close();
         }
         {
-            var box=Find<CheckBox>(form,"Miçangas no contorno");box.Checked=true;
+            var box=Find<CheckBox>(form,"Miçangas no contorno");form.Activate();box.Checked=true;
             await PressByKeyboard(form,generate);
             await Wait(()=>decorations.Enabled,"simular o contorno de miçangas");
             await AuditBoth(form,"principal-contorno");box.Checked=false;

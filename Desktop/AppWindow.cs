@@ -4,6 +4,7 @@ namespace BordadoLab.Desktop;
 /// a janela nunca abre maior que a área útil da tela.</summary>
 internal class AppWindow : Form
 {
+    protected static readonly Color Accent=Color.FromArgb(45,91,151);
     private Action? wrap;
 
     internal AppWindow()
@@ -11,6 +12,15 @@ internal class AppWindow : Form
         // A escala é aplicada uma única vez em OnLoad, com todos os controles já criados.
         AutoScaleMode=AutoScaleMode.None;
         Font=new Font("Segoe UI",10);
+    }
+
+    /// <summary>Destaca a ação principal; em alto contraste, mantém as cores do Windows.</summary>
+    protected static void Highlight(Button button){
+        if(SystemInformation.HighContrast)return;
+        button.FlatStyle=button.Enabled?FlatStyle.Flat:FlatStyle.Standard;
+        button.BackColor=button.Enabled?Accent:Color.Empty;
+        button.ForeColor=button.Enabled?Color.White:Color.Empty;
+        button.UseVisualStyleBackColor=!button.Enabled;
     }
 
     /// <summary>Quebra os textos de <paramref name="content"/> na largura de <paramref name="area"/>.</summary>

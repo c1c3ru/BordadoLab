@@ -204,14 +204,6 @@ internal sealed partial class MainForm : AppWindow
         var label=new Label{Text=text,AutoSize=true,Anchor=AnchorStyles.Left};
         table.Controls.Add(label,0,row);table.Controls.Add(input,1,row);return label;
     }
-    /// <summary>Destaca a ação principal; em alto contraste, mantém as cores do Windows.</summary>
-    private static void Highlight(Button button){
-        if(SystemInformation.HighContrast)return;
-        button.FlatStyle=button.Enabled?FlatStyle.Flat:FlatStyle.Standard;
-        button.BackColor=button.Enabled?Color.FromArgb(45,91,151):Color.Empty;
-        button.ForeColor=button.Enabled?Color.White:Color.Empty;
-        button.UseVisualStyleBackColor=!button.Enabled;
-    }
     private enum Tone { None, Done, Warning, Error }
     private void SetTone(Tone value){
         tone.Text=value switch{Tone.Done=>"✓ Pronto",Tone.Warning=>"⚠ Atenção",Tone.Error=>"✕ Não foi possível concluir",_=>""};

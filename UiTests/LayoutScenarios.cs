@@ -182,14 +182,17 @@ internal static partial class Program
 
         var mapping=await Modal(form,"DST de adornos");
         await Audit(mapping,"adornos-vazio");
-        var channels=Descendants(mapping).OfType<ComboBox>().ToArray();
-        int[] choices={1,1,2,3};
-        for(int i=0;i<channels.Length;i++){
-            await TabTo(mapping,channels[i]);
-            for(int n=0;n<choices[i];n++)await Key(Down);
-            Check(channels[i].SelectedIndex==choices[i]-1,"Seta não escolheu "+Describe(channels[i]));
+        foreach(var name in new[]{"Lantejoulas — saída A","Lantejoulas — primeiro ponto ao Norte","Miçangas — saída B","Miçangas — primeiro ponto a Leste"}){
+            var option=Mapping(mapping,name);
+            await PressByKeyboard(mapping,option);
+            Check(option.Checked,"Espaço não marcou "+name);
         }
         await Audit(mapping,"adornos");
+        var identification=Descendants(mapping).OfType<Button>().Single(b=>b.AccessibleName=="Identificação da máquina (opcional)");
+        await PressByKeyboard(mapping,identification);
+        Check(Descendants(mapping).OfType<TextBox>().Count(t=>t.Visible)==3,"Espaço não abriu a identificação.");
+        await Audit(mapping,"adornos-identificacao");
+        await PressByKeyboard(mapping,identification);
         await PressByKeyboard(mapping,Find<Button>(mapping,"Gerar para inspeção…"));
 
         var hoop=await Modal(form,"Conferência do bastidor");

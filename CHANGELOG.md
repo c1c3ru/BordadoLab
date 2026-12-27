@@ -10,6 +10,7 @@ Miçangas no contorno. **Continua experimental: não carregue os arquivos DST ge
 - Peças que encostam recebem uma única fileira na linha comum, e os buracos também são contornados.
 - O programa recusa um passo em que a agulha atingiria uma lantejoula já colocada.
 - No DST deste modo, cada peça é presa pelo furo e coberta pela seguinte.
+- A tela do DST de adornos usa botões para as saídas do dosador (A, B, C e D) e para o lado do primeiro ponto, e diz o que falta marcar.
 
 ## 0.5.0
 

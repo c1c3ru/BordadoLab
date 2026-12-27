@@ -428,6 +428,20 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - Os materiais valem para todos os contornos marcados. O contorno importado não é
   alterado. O DST continua experimental.
 
+## BL-031 — tela de adornos com botões
+
+- O código de cada material é marcado nas saídas A, B, C e D, que somam o valor de
+  1 a 15 mostrado ao lado. As 15 combinações continuam possíveis, e o DST gerado
+  para o mesmo código e lado é idêntico.
+- O lado do primeiro ponto tem quatro botões e uma só escolha por material. No modo
+  em cadeia da BL-030, ele não aparece.
+- Nada vem marcado nem é lembrado. A linha de situação diz o que falta marcar, se os
+  códigos são iguais (recusados) ou se há saída em comum (exige confirmação).
+- Equipamento, firmware e dosador ficam recolhidos, porque não alteram o arquivo nem
+  são salvos. Valem as regras da BL-017.
+- Símbolo e cor de cada material são os da legenda da prévia. A situação usa também
+  símbolo e texto, e o alto contraste mantém as cores do Windows.
+
 ## BL-030 — miçangas no contorno com lantejoulas sobrepostas
 
 - Opção desligada por padrão. Desligada, plano, CSV e DST são idênticos aos anteriores.

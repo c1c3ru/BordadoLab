@@ -45,6 +45,7 @@ internal static partial class Program
                 await ExerciseGuide(form, root.FullName);
                 await ExerciseChoice(form, root.FullName);
                 await ExerciseOutline(form, root.FullName);
+                await ExerciseMapping(form);
                 await ExerciseZoom(form);
                 // Por último: a atualização fecha a janela.
                 await ExerciseUpdate(form, root.FullName);
@@ -137,15 +138,18 @@ internal static partial class Program
                 }
                 if(modal.Text.StartsWith("DST de adornos",StringComparison.Ordinal)&&!sawDecoration){
                     timer.Stop();sawDecoration=true;
-                    var channels=Descendants(modal).OfType<ComboBox>().ToArray();
-                    Check(channels.Length==4&&channels.All(c=>c.SelectedIndex==-1),"Unexpected default dosador settings.");
+                    var channels=Descendants(modal).OfType<CheckBox>().ToArray();
+                    Check(channels.Length==16&&channels.All(c=>!c.Checked),"Unexpected default dosador settings.");
                     foreach(var control in channels)NamedAndTabbable(control);
                     var confirm=Find<Button>(modal,"Gerar para inspeção…");
                     Check(!confirm.Enabled,"Missing mapping must block confirmation.");
                     // Only test the form validation, not any physical meaning of the codes.
-                    foreach(var channel in channels)channel.SelectedIndex=0;
+                    foreach(var material in new[]{"Lantejoulas","Miçangas"}){
+                        Mapping(modal,material+" — saída A").Checked=true;
+                        Mapping(modal,material+" — primeiro ponto ao Norte").Checked=true;
+                    }
                     Check(!confirm.Enabled,"Equal codes must block confirmation.");
-                    channels.Single(c=>c.AccessibleName=="Miçangas — código").SelectedIndex=1;
+                    Mapping(modal,"Miçangas — saída A").Checked=false;Mapping(modal,"Miçangas — saída B").Checked=true;
                     Check(confirm.Enabled,"Two different code/side declarations should permit inspection.");
                     Check(Descendants(modal).OfType<Label>().Any(l=>l.Text.Contains("nenhuma evidência",StringComparison.OrdinalIgnoreCase)),
                         "Missing textual evidence warning.");

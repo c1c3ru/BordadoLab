@@ -46,11 +46,11 @@ internal static partial class Program
             $"Bead counts by contour: {rows.Items[0].SubItems[5].Text} and {rows.Items[1].SubItems[5].Text}");
         Find<Button>(review,"Continuar para salvar (inspeção)").PerformClick();
         var mapping=await Modal(form,"DST de adornos");
-        var codes=Descendants(mapping).OfType<ComboBox>().ToArray();
+        var codes=Descendants(mapping).OfType<CheckBox>().ToArray();
         var confirm=Find<Button>(mapping,"Gerar para inspeção…");
-        Check(codes.Length==2&&!confirm.Enabled,"Only the codes are required for chained pieces.");
-        codes[0].SelectedIndex=0;codes[1].SelectedIndex=1;
-        Check(confirm.Enabled&&!Descendants(mapping).OfType<Label>().Any(l=>l.Text.Contains("lado Norte",StringComparison.Ordinal)),"No side in the summary.");
+        Check(codes.Length==8&&!confirm.Enabled,"Only the codes are required for chained pieces.");
+        Mapping(mapping,"Lantejoulas — saída A").Checked=true;Mapping(mapping,"Miçangas — saída B").Checked=true;
+        Check(confirm.Enabled&&!Descendants(mapping).OfType<Label>().Any(l=>l.Visible&&l.Text.Contains("Primeiro ponto",StringComparison.Ordinal)),"No side in the summary.");
         Find<Button>(mapping,"Cancelar").PerformClick();
         await Wait(()=>decorations.Enabled&&!mapping.Visible,"cancel the mapping");
 

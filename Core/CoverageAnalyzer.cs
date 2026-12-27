@@ -111,7 +111,10 @@ public static class CoverageAnalyzer
                 Assign((a+b)*.5,0,run.Points.Count,row:true);
             }
             if(plan.Sequins is { } s)foreach(var p in s.Centers)Assign(p,1,1);
-            if(plan.Beads is { } bds)foreach(var p in bds.Centers)Assign(p,2,1);
+            // Miçangas sobre a linha já trazem o contorno; a posição na borda não é uma dúvida.
+            var outline=new int[drawing.Contours.Count];
+            if(plan.Beads?.Contours is { } lines)foreach(int line in lines){budget.Step();outline[line]++;}
+            else if(plan.Beads is { } bds)foreach(var p in bds.Centers)Assign(p,2,1);
 
             for(int i=0;i<rings.Length;i++){
                 budget.Step();
@@ -124,6 +127,7 @@ public static class CoverageAnalyzer
                     unassigned+=thread+seq+beads;
                     thread=seq=beads=0;
                 }
+                beads+=outline[ring.Index];
                 FillMaterial missing=FillMaterial.None;
                 if(role==CoverageRole.Fillable){
                     if(selection.HasFlag(FillMaterial.Thread)&&thread==0)missing|=FillMaterial.Thread;

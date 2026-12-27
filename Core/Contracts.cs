@@ -15,4 +15,10 @@ public sealed record Drawing(IReadOnlyList<Contour> Contours)
 }
 public interface IDrawingImporter { Drawing Read(TextReader reader,CancellationToken cancellationToken=default); }
 public sealed record TatamiRun(IReadOnlyList<Pt> Points);
-public sealed record SequinPlan(double Diameter, IReadOnlyList<Pt> Centers);
+public sealed record SequinPlan(double Diameter, IReadOnlyList<Pt> Centers)
+{
+    /// <summary>Início de cada cadeia de peças presas em sequência; nulo quando cada peça é presa sozinha.</summary>
+    public IReadOnlyList<int>? Starts { get; init; }
+    /// <summary>Contorno sobre o qual cada peça foi colocada, pela posição na arte; nulo no recheio.</summary>
+    public IReadOnlyList<int>? Contours { get; init; }
+}

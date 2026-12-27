@@ -56,7 +56,8 @@ internal sealed class CoverageDialog : AppWindow
             (FillMaterial.Thread,"linha"),(FillMaterial.Sequins,"lantejoulas"),(FillMaterial.Beads,"miçangas")
         }.Where(f=>flags.HasFlag(f.Item1)).Select(f=>f.Item2));
         string Number(ContourCoverage c,FillMaterial material,int count)=>
-            c.Role==CoverageRole.Fillable&&report.Selected.HasFlag(material)?count.ToString("N0"):"—";
+            // Um buraco pode ter miçangas na sua linha, mas nada por dentro.
+            (c.Role==CoverageRole.Fillable||count>0)&&report.Selected.HasFlag(material)?count.ToString("N0"):"—";
         list.RetrieveVirtualItem+=(_,e)=>{
             var c=report.Contours[e.ItemIndex];
             bool on=marked.Contains(e.ItemIndex);

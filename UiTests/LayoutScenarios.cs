@@ -237,6 +237,16 @@ internal static partial class Program
             Check(list.Items[1].Text.EndsWith("Sim",StringComparison.Ordinal)&&Find<Button>(choice,"Aplicar escolha").Enabled,"Espaço não marcou o contorno: "+list.Items[1].Text);
             await AuditBoth(choice,"cobertura-escolha");choice.Close();
         }
+        var outlined=MaterialPlan.Create(art,new(false,true,true,.4,3,3,2,.4,true,null,true,2.4));
+        using(var chained=Window("DecorationDialog",outlined)){
+            chained.Show(form);await Audit(chained,"adornos-contorno");chained.Close();
+        }
+        {
+            var box=Find<CheckBox>(form,"Miçangas no contorno");box.Checked=true;
+            await PressByKeyboard(form,generate);
+            await Wait(()=>decorations.Enabled,"simular o contorno de miçangas");
+            await AuditBoth(form,"principal-contorno");box.Checked=false;
+        }
         using(var update=Window("UpdateDialog",new UpdateInfo(new(0,10,0),string.Join("\n\n",Enumerable.Repeat("- Uma novidade sintética descrita em uma linha longa o bastante para quebrar.",12)),new("https://exemplo.invalid/"),52_000_000,""),new Version(0,3,0))){
             update.Show(form);await AuditBoth(update,"atualizacao");update.Close();
         }

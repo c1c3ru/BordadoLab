@@ -14,6 +14,8 @@ public sealed record SequenceReport(int StitchRecords,double StitchLengthMm,int 
     SequenceOrder Order,IReadOnlyList<SequenceLink> Links)
 {
     public bool IsMachineApproved=>false;
+    /// <summary>Peças do plano; em cadeia, uma alternância de modo cobre várias.</summary>
+    public int? Pieces {get;init;}
     public int PotentialLinks=>Links.Count(l=>l.AfterStitch&&l.LengthMm>0);
     public double TotalJumpLengthMm=>Links.Sum(l=>l.LengthMm);
     public bool NeedsOperator=>Operations.Any(o=>o.NeedsOperator);
@@ -28,7 +30,7 @@ public sealed record SequenceReport(int StitchRecords,double StitchLengthMm,int 
             return new OperationStatus[]{
                 new(SequenceOperation.Stitch,StitchRecords>0,StitchRecords,false),
                 new(SequenceOperation.Jump,Links.Count>0,Links.Count,false),
-                new(SequenceOperation.Decoration,special,ModeToggles/2,special),
+                new(SequenceOperation.Decoration,special,Pieces??ModeToggles/2,special),
                 new(SequenceOperation.Trim,false,links,links>0),
                 new(SequenceOperation.TieOff,false,StitchRecords>0?links+1:0,StitchRecords>0),
                 new(SequenceOperation.ThreadChange,ColorChanges>0,ColorChanges,change)
@@ -102,6 +104,9 @@ public static class DstSequenceReview
         }
         int expectedThread=ExpectedThreadPositions(plan,cancellationToken);
         int decorations=(plan.Sequins?.Centers.Count??0)+(plan.Beads?.Centers.Count??0);
+        // Fixação isolada: cada peça é uma cadeia de um elemento.
+        int chains=plan.IsChained?(plan.Sequins?.Starts?.Count??0)+(plan.Beads?.Starts?.Count??0):decorations;
+        int fixing=plan.IsChained?chains+2*decorations:2*decorations;
         var order=SequenceOrder.Inconsistent;
         if(colors==0&&events.Count>0&&events[^1].Kind==DstEventKind.End&&!events[^1].SpecialMode){
             if(decorations==0&&firstSpecial==0&&stitches==expectedThread)
@@ -110,10 +115,11 @@ public static class DstSequenceReview
             // antes da primeira alternância. A contagem não valida todos os
             // bytes, códigos ou materiais: a comparação completa é BL-018.
             else if(decorations>0&&firstSpecial>0&&beforeSpecial==expectedThread+1&&
-                toggles==2*decorations&&modeJumps>=decorations&&stitches==expectedThread+2*decorations)
+                toggles==2*chains&&modeJumps>=decorations&&stitches==expectedThread+fixing)
                 order=expectedThread>0?SequenceOrder.ConsistentWithMixedProfile:SequenceOrder.ConsistentWithDecorationProfile;
         }
         cancellationToken.ThrowIfCancellationRequested();
-        return new(stitches,stitchLength,jumps,modeJumps,toggles,colors,firstSpecial,first,last,order,links.AsReadOnly());
+        return new(stitches,stitchLength,jumps,modeJumps,toggles,colors,firstSpecial,first,last,order,links.AsReadOnly())
+            {Pieces=plan.IsChained&&order!=SequenceOrder.Inconsistent?decorations:null};
     }
 }

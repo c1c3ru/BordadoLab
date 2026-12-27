@@ -2,7 +2,8 @@ namespace BordadoLab.Core;
 
 public sealed record MaterialOptions(bool Thread, bool Sequins, bool Beads,
     double Spacing, double MaxLength, double SequinDiameter, double BeadDiameter, double Gap, bool ReserveFixing = false,
-    IReadOnlyCollection<int>? Contours = null);
+    IReadOnlyCollection<int>? Contours = null,
+    bool BeadOutline = false, double SequinStep = 0);
 
 /// <summary>Simulação geométrica para a arte ou os contornos escolhidos. Não determina acionamentos.</summary>
 public sealed class MaterialPlan
@@ -13,6 +14,9 @@ public sealed class MaterialPlan
     public bool CanExportDst => Runs is { Count: > 0 } && Sequins == null && Beads == null;
 
     public bool CanExportDecorations { get; }
+
+    /// <summary>Peças presas em cadeia pelo furo, no lugar da fixação de lado a lado de cada peça.</summary>
+    public bool IsChained => (Sequins ?? Beads)?.Starts != null;
 
     /// <summary>Contornos escolhidos, pela posição na arte; nulo quando todos entram.</summary>
     public IReadOnlySet<int>? Contours { get; private init; }
@@ -65,6 +69,27 @@ public sealed class MaterialPlan
         }
         double sequin = Diameter(options.Sequins, options.SequinDiameter);
         double bead = Diameter(options.Beads, options.BeadDiameter);
+        if (options.BeadOutline)
+        {
+            if (!options.Beads) throw new ArgumentException("O contorno precisa do material miçangas.");
+            double reserve = options.ReserveFixing ? 0.4 : 0;
+            if (!double.IsFinite(options.Gap) || options.Gap < 0)
+                throw new ArgumentOutOfRangeException(nameof(options), "Folga inválida.");
+            // A agulha entra no centro da peça seguinte: ele precisa ficar fora da peça já colocada.
+            double least = sequin / 2 + 0.4;
+            if (options.Sequins && !(double.IsFinite(options.SequinStep) && options.SequinStep >= least - 1e-9))
+                throw new ArgumentException($"O passo entre lantejoulas precisa ser de pelo menos {least:F2} mm; " +
+                    "com menos, a agulha atingiria a peça já colocada.");
+            var outline = OutlinePlanner.Beads(drawing, chosen, bead, bead + reserve + options.Gap, bead + reserve, cancellationToken);
+            if (outline.Centers.Count == 0)
+                throw new InvalidOperationException($"As miçangas não cabem {place}. Revise diâmetro e folga.");
+            var rows = options.Sequins ? OutlinePlanner.Rows(drawing, chosen, sequin, options.SequinStep,
+                sequin / 2 + bead / 2 + Math.Max(reserve, options.Gap), cancellationToken) : null;
+            if (rows is { Centers.Count: 0 })
+                throw new InvalidOperationException($"As lantejoulas não cabem {place} dentro do contorno de miçangas. Revise medidas e folga.");
+            cancellationToken.ThrowIfCancellationRequested();
+            return new(runs, rows, outline, options.ReserveFixing) { Contours = chosen };
+        }
         // Uma única malha evita a sobreposição de peças de materiais diferentes.
         double envelope = Math.Max(sequin, bead) + (options.ReserveFixing ? 0.4 : 0);
         var centers = FillPlanner.Sequins(drawing, envelope, options.Gap,cancellationToken).Centers;

@@ -26,7 +26,8 @@ internal sealed class DecorationDialog : AppWindow
         var panel = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown,
             Padding = new Padding(14), AutoSize = true, WrapContents = false };
         Controls.Add(panel);
-        panel.Controls.Add(new Label { Text = "Informe os códigos do dispositivo e o lado do primeiro ponto. " +
+        panel.Controls.Add(new Label { Text = (plan.IsChained ? "Informe os códigos do dispositivo. Cada peça é presa em direção à próxima, sem lado a escolher. "
+                : "Informe os códigos do dispositivo e o lado do primeiro ponto. ") +
             "Uma combinação de letras pode acionar várias saídas. O código não é o número da agulha.",
             MaximumSize = new Size(445,0), AutoSize = true });
 
@@ -56,9 +57,11 @@ internal sealed class DecorationDialog : AppWindow
                 Width = 165, AccessibleName = name + " — primeiro ponto" };
             side.Items.AddRange(new object[]{"Norte (+Y)", "Sul (−Y)", "Leste (+X)", "Oeste (−X)"});
             row.Controls.Add(code);
-            row.Controls.Add(side);
+            if (!plan.IsChained) row.Controls.Add(side);
             panel.Controls.Add(row);
             code.SelectedIndex = side.SelectedIndex = -1;
+            // Em cadeia a direção vem da peça seguinte; o lado não chega ao arquivo.
+            if (plan.IsChained) side.SelectedIndex = 0;
             return new(code,side);
         }
         if (plan.Sequins != null) sequins = Add("Lantejoulas",plan.Sequins);
@@ -78,13 +81,13 @@ internal sealed class DecorationDialog : AppWindow
         {
             confirm.Enabled=false;
             if((sequins!=null&&Sequins==null)||(beads!=null&&Beads==null)){
-                summary.Text="Escolha o código e o lado de cada material. Nenhum perfil validado.";
+                summary.Text=(plan.IsChained?"Escolha o código de cada material.":"Escolha o código e o lado de cada material.")+" Nenhum perfil validado.";
                 return;
             }
             try {
                 var profile=CurrentProfile();
-                static string Material(string name,DecorationMaterialProfile? material)=>
-                    material==null?"":$"{name}: Ø {material.Diameter:F2} mm · código {material.Setting.Code} ({DecorationProfile.Letters(material.Setting.Code)}) · lado {material.Setting.Side switch {AnchorSide.North=>"Norte",AnchorSide.South=>"Sul",AnchorSide.East=>"Leste",_=>"Oeste"}}.\n";
+                string Material(string name,DecorationMaterialProfile? material)=>
+                    material==null?"":$"{name}: Ø {material.Diameter:F2} mm · código {material.Setting.Code} ({DecorationProfile.Letters(material.Setting.Code)}){(plan.IsChained?"":" · lado "+material.Setting.Side switch {AnchorSide.North=>"Norte",AnchorSide.South=>"Sul",AnchorSide.East=>"Leste",_=>"Oeste"})}.\n";
                 summary.Text=Material("Lantejoulas",profile.Sequins)+Material("Miçangas",profile.Beads);
                 if(profile.SharedLetters.Length>0)
                     summary.Text+=$"Atenção: saídas em comum ({profile.SharedLetters}).\n";

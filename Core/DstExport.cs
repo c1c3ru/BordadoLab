@@ -137,7 +137,46 @@ public static class DstExport
             if(!hasMovement)throw new ArgumentException($"Trajeto {runNumber} sem deslocamento na resolução DST de 0,1 mm. Revise as medidas da arte ou mantenha a simulação CSV.");
         }
         RejectOverlaps(segments,token);
-        if (plan != null)
+        // Peças em sequência: cada uma é presa por um ponto logo além da borda, em direção à
+        // próxima, e pela volta ao furo. A peça seguinte cobre esse ponto. Entre cadeias, salto convencional.
+        void Chain(SequinPlan pieces, DecorationSetting setting)
+        {
+            double reach = Math.Floor(pieces.Diameter * 5) + 2;
+            if (!double.IsFinite(reach) || reach > MaxDelta)
+                throw new ArgumentException($"Fixação para peça de {pieces.Diameter:F2} mm excede o deslocamento DST de 12,1 mm por eixo. Reduza o diâmetro ou mantenha a simulação CSV.");
+            var starts = pieces.Starts!;
+            for (int c = 0; c < starts.Count; c++)
+            {
+                int first = starts[c], end = c + 1 < starts.Count ? starts[c + 1] : pieces.Centers.Count;
+                for (int i = first; i < end; i++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var way = end - first == 1 ? new Pt(1, 0)
+                        : i + 1 < end ? pieces.Centers[i + 1] - pieces.Centers[i] : pieces.Centers[i] - pieces.Centers[i - 1];
+                    double length = Math.Sqrt(way.X * way.X + way.Y * way.Y);
+                    int dx = (int)Math.Round(reach * way.X / length, MidpointRounding.AwayFromZero);
+                    int dy = (int)Math.Round(reach * way.Y / length, MidpointRounding.AwayFromZero);
+                    var center = Quantize(pieces.Centers[i]);
+                    if (Math.Abs(center.X) + Math.Abs(dx) > MaxCoordinate || Math.Abs(center.Y) + Math.Abs(dy) > MaxCoordinate)
+                        throw new ArgumentException("Fixação fora dos limites DST.");
+                    if (i == first)
+                    {
+                        var entry = new GridPoint(center.X - dx, center.Y - dy);
+                        Travel(entry); Move(entry, false); Toggle();
+                    }
+                    for (int n = 0; n < setting.Code; n++) Move(center, true);
+                    Move(new(center.X + dx, center.Y + dy), false);
+                    Move(center, false);
+                }
+                Toggle();
+            }
+        }
+        if (plan is { IsChained: true })
+        {
+            if (plan.Sequins != null) Chain(plan.Sequins, sequins!);
+            if (plan.Beads != null) Chain(plan.Beads, beads!);
+        }
+        else if (plan != null)
         {
             // Desfazer a divisão par/ímpar da malha mista, mantendo sua ordem.
             int ns=plan.Sequins?.Centers.Count ?? 0, nb=plan.Beads?.Centers.Count ?? 0;

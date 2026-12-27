@@ -24,6 +24,10 @@ public sealed class ContourOwners
         return null;
     }
 
+    /// <summary>Regra par-ímpar usada no recheio: dentro de um número ímpar de contornos.</summary>
+    public bool Fills(Pt p)=>rings.Count(ring=>p.X>=ring.MinX&&p.X<=ring.MaxX&&p.Y>=ring.MinY&&p.Y<=ring.MaxY&&
+        Contains(ring.Points,p))%2==1;
+
     private static double Area(IReadOnlyList<Pt> p)
     {
         double sum=0;

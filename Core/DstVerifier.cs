@@ -91,7 +91,43 @@ public static class DstVerifier
                 if (point != needle) Add(DstEventKind.Stitch, point);
             }
         }
-        for (int i = 0; i < (plan.Sequins?.Centers.Count ?? 0) || i < (plan.Beads?.Centers.Count ?? 0); i++)
+        void Row(IReadOnlyList<Pt> row, double diameter, int code)
+        {
+            // Um décimo a mais que a fixação isolada absorve o arredondamento em direções inclinadas.
+            int reach = 1;
+            while (reach - 1 <= diameter * 5) { token.ThrowIfCancellationRequested(); reach++; }
+            for (int i = 0; i < row.Count; i++)
+            {
+                double x = 1, y = 0;
+                if (row.Count > 1)
+                {
+                    var (a, b) = i == row.Count - 1 ? (row[i - 1], row[i]) : (row[i], row[i + 1]);
+                    x = b.X - a.X; y = b.Y - a.Y;
+                }
+                double size = Math.Sqrt(x * x + y * y);
+                var ahead = new Position(Whole(reach * x / size), Whole(reach * y / size));
+                var hole = Grid(row[i]);
+                if (i == 0)
+                {
+                    JumpTo(new(hole.X - ahead.X, hole.Y - ahead.Y));
+                    Add(DstEventKind.Stitch, needle);
+                    Add(DstEventKind.ModeToggle, needle);
+                }
+                for (int n = 0; n < code; n++) Add(DstEventKind.ModeJump, hole);
+                Add(DstEventKind.Stitch, new(hole.X + ahead.X, hole.Y + ahead.Y));
+                Add(DstEventKind.Stitch, hole);
+            }
+            Add(DstEventKind.ModeToggle, needle);
+        }
+        void Rows(SequinPlan? pieces, DecorationSetting? setting)
+        {
+            if (pieces == null) return;
+            var limits = pieces.Starts!.Append(pieces.Centers.Count).ToArray();
+            for (int i = 1; i < limits.Length; i++)
+                Row(pieces.Centers.Skip(limits[i - 1]).Take(limits[i] - limits[i - 1]).ToArray(), pieces.Diameter, setting!.Code);
+        }
+        if (plan.IsChained) { Rows(plan.Sequins, sequins); Rows(plan.Beads, beads); }
+        else for (int i = 0; i < (plan.Sequins?.Centers.Count ?? 0) || i < (plan.Beads?.Centers.Count ?? 0); i++)
         {
             if (i < plan.Sequins?.Centers.Count) Piece(plan.Sequins, sequins!, i);
             if (i < plan.Beads?.Centers.Count) Piece(plan.Beads, beads!, i);
@@ -104,12 +140,12 @@ public static class DstVerifier
     // no contrato BL-004: a conversão para decimal arredonda antes e poderia mudar o décimo.
     private static Position Grid(Pt point)
     {
-        static int Tenths(double millimetres)
-        {
-            double scaled = millimetres * 10, whole = Math.Truncate(scaled);
-            return (int)(Math.Abs(scaled - whole) >= 0.5 ? whole + Math.Sign(scaled) : whole);
-        }
-        return new(Tenths(point.X), Tenths(point.Y));
+        return new(Whole(point.X * 10), Whole(point.Y * 10));
+    }
+    private static int Whole(double tenths)
+    {
+        double whole = Math.Truncate(tenths);
+        return (int)(Math.Abs(tenths - whole) >= 0.5 ? whole + Math.Sign(tenths) : whole);
     }
 
     private static string ExpectedHeader(List<Expected> events, bool decorated)

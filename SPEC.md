@@ -428,6 +428,31 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - Os materiais valem para todos os contornos marcados. O contorno importado não é
   alterado. O DST continua experimental.
 
+## BL-030 — miçangas no contorno com lantejoulas sobrepostas
+
+- Opção desligada por padrão. Desligada, plano, CSV e DST são idênticos aos anteriores.
+- As miçangas ficam centradas nas linhas que limitam a área bordada, inclusive a
+  de um buraco. Há uma peça em cada canto (curva acima de 30° entre segmentos), e
+  o passo entre dois cantos é regular: diâmetro + folga + 0,4 mm quando há reserva,
+  ou um pouco mais para fechar o trecho.
+- Duas miçangas nunca ficam a menos de um diâmetro (mais a reserva). Uma linha
+  comum a duas peças recebe uma só fileira. Em pontas muito agudas, uma peça que
+  não caberia é omitida.
+- As lantejoulas formam fileiras horizontais em vaivém, centralizadas em cada peça,
+  com o passo informado. Escolher ou mover uma peça não altera o recheio de outra. O
+  centro fica a pelo menos a soma dos raios mais a maior entre folga e reserva
+  (0,4 mm) de todas as linhas da arte.
+- Passo mínimo: raio da lantejoula + 0,4 mm. Com menos, a agulha atingiria a peça
+  já colocada, e o cálculo é recusado.
+- No DST, cada peça é presa pelo furo: ponto logo além da borda, em direção à
+  próxima, volta ao furo e nova peça por cima. Uma fileira ou um trecho de contorno
+  é uma cadeia dentro de um só modo especial; entre cadeias há salto convencional.
+  O lado do primeiro ponto não se aplica. Nenhum ponto atinge peça já colocada.
+- A cobertura conta cada miçanga no contorno em que foi colocada; estar sobre a
+  linha não é incerteza. A escolha da BL-029 vale também neste modo.
+- Não há fileiras circulares ou inclinadas, corte ou arremate. Códigos, fixação e
+  dosadores continuam sem evidência física (#6).
+
 ## BL-025 — sequência e ligações do DST experimental
 
 - Revisar os registros reais em memória, no diálogo comum de conferência

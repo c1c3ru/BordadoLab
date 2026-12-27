@@ -54,6 +54,8 @@ O núcleo e os testes também podem ser executados no Linux. A interface usa Win
 
 ### Escolher o que será bordado
 
+Para o acabamento de aplicação, marque **Miçangas no contorno**. As miçangas seguem as linhas do desenho e as lantejoulas, se marcadas, preenchem o interior em fileiras sobrepostas. O campo **Passo (sobrepostas)** define a distância entre os centros. O mínimo é o raio da lantejoula mais 0,4 mm, para a agulha não atingir a peça anterior.
+
 Na revisão da cobertura, todos os contornos começam marcados. Para bordar só alguns, clique na coluna **Bordar** da lista ou na peça da prévia, ou selecione linhas e tecle espaço. **Marcar todos** e **Desmarcar todos** ajudam em artes com muitas peças. Depois clique em **Aplicar escolha**: o programa simula de novo só com as peças marcadas e reabre a revisão. Buracos continuam vazios, e as peças não mudam de lugar.
 
 Os materiais valem para todos os contornos marcados. A ferramenta **Comparar DXF e PLT…** permite ajustar as medidas de Tatami e lantejoulas em uma janela separada, sem alterar a simulação atual.

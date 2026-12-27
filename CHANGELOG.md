@@ -2,6 +2,15 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.6.0
+
+Miçangas no contorno. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- **Miçangas no contorno** coloca as miçangas sobre as linhas do desenho, com uma peça em cada canto. As lantejoulas preenchem o interior em fileiras sobrepostas, com o passo que você informar.
+- Peças que encostam recebem uma única fileira na linha comum, e os buracos também são contornados.
+- O programa recusa um passo em que a agulha atingiria uma lantejoula já colocada.
+- No DST deste modo, cada peça é presa pelo furo e coberta pela seguinte.
+
 ## 0.5.0
 
 Escolha do que será bordado. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

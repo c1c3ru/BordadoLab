@@ -27,7 +27,7 @@ public sealed record DecorationProfile(string Equipment,string Firmware,string D
         if(s!=null&&b!=null&&s.Setting.Code==b.Setting.Code)
             throw new ArgumentException("Escolha códigos diferentes para os dois materiais.");
         return new(equipment.Trim(),firmware.Trim(),dispenser.Trim(),plan.Runs!=null,
-            "circular-symmetric-reserve-v1",s,b);
+            plan.IsChained?"chained-hole-v1":"circular-symmetric-reserve-v1",s,b);
     }
 
     public static string Letters(int code)

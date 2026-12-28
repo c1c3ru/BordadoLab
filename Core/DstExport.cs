@@ -141,7 +141,7 @@ public static class DstExport
         // próxima, e pela volta ao furo. A peça seguinte cobre esse ponto. Entre cadeias, salto convencional.
         void Chain(SequinPlan pieces, DecorationSetting setting)
         {
-            double reach = Math.Floor(pieces.Diameter * 5) + 2;
+            double reach = Math.Round(SequinPlan.Reach(pieces.Diameter) * 10);
             if (!double.IsFinite(reach) || reach > MaxDelta)
                 throw new ArgumentException($"Fixação para peça de {pieces.Diameter:F2} mm excede o deslocamento DST de 12,1 mm por eixo. Reduza o diâmetro ou mantenha a simulação CSV.");
             var starts = pieces.Starts!;
@@ -151,11 +151,9 @@ public static class DstExport
                 for (int i = first; i < end; i++)
                 {
                     token.ThrowIfCancellationRequested();
-                    var way = end - first == 1 ? new Pt(1, 0)
-                        : i + 1 < end ? pieces.Centers[i + 1] - pieces.Centers[i] : pieces.Centers[i] - pieces.Centers[i - 1];
-                    double length = Math.Sqrt(way.X * way.X + way.Y * way.Y);
-                    int dx = (int)Math.Round(reach * way.X / length, MidpointRounding.AwayFromZero);
-                    int dy = (int)Math.Round(reach * way.Y / length, MidpointRounding.AwayFromZero);
+                    var way = pieces.Way(i, first, end);
+                    int dx = (int)Math.Round(reach * way.X, MidpointRounding.AwayFromZero);
+                    int dy = (int)Math.Round(reach * way.Y, MidpointRounding.AwayFromZero);
                     var center = Quantize(pieces.Centers[i]);
                     if (Math.Abs(center.X) + Math.Abs(dx) > MaxCoordinate || Math.Abs(center.Y) + Math.Abs(dy) > MaxCoordinate)
                         throw new ArgumentException("Fixação fora dos limites DST.");

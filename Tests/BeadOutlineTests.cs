@@ -8,7 +8,7 @@ internal static class BeadOutlineTests
         ("Contorno de miçangas: linha comum recebe uma única fileira", Shared),
         ("Contorno de miçangas: buraco contornado e ilha não escolhida ignorada", Holes),
         ("Contorno de miçangas: lantejoulas sobrepostas não alcançam as miçangas", Fill),
-        ("Contorno de miçangas: recheio centralizado em cada peça", Centered),
+        ("Contorno de miçangas: recheio não depende das peças vizinhas", Independent),
         ("Contorno de miçangas: passo que atingiria a peça anterior é recusado", Step),
         ("Contorno de miçangas: DST em cadeia, conferido pelo verificador", Dst),
         ("Contorno de miçangas: nenhum ponto atinge peça já colocada", Needle),
@@ -53,8 +53,8 @@ internal static class BeadOutlineTests
         var p=Plan(d,sequins:false);var c=p.Beads!.Centers;
         foreach(var corner in d.Contours[0].Points)Check(c.Any(q=>q.Distance(corner)<1e-9),"canto sem miçanga");
         Check(c.All(q=>ToEdge(q,d)<1e-6),"miçanga fora da linha");
-        // 28 mm por lado e 2,8 mm de passo: 10 intervalos por lado.
-        Check(c.Count==40&&Math.Abs(Closest(c)-2.8)<1e-6,$"{c.Count} miçangas, menor distância {Closest(c):F3}");
+        // 28 mm por lado e 2,4 mm de passo: 11 intervalos por lado, um pouco maiores.
+        Check(c.Count==44&&Math.Abs(Closest(c)-28/11d)<1e-3,$"{c.Count} miçangas, menor distância {Closest(c):F3}");
         Check(p.Sequins==null&&p.CanExportDecorations,"somente contorno deve ser exportável");
     }
     private static void Curve(){
@@ -62,7 +62,7 @@ internal static class BeadOutlineTests
             var c=Plan(Art(Circle(0,0,radius)),sequins:false).Beads!.Centers;
             Check(Closest(c)>=2.4-1e-9,$"raio {radius}: sobreposição");
             var steps=c.Select((q,i)=>q.Distance(c[(i+1)%c.Count])).ToArray();
-            Check(steps.Max()<2*2.8&&steps.Max()-steps.Min()<.1,$"raio {radius}: falha ou passo irregular {steps.Min():F2}–{steps.Max():F2}");
+            Check(steps.Max()<2*2.4&&steps.Max()-steps.Min()<.1,$"raio {radius}: falha ou passo irregular {steps.Min():F2}–{steps.Max():F2}");
         }
         var tips=Plan(Art(Petal(0,0)),sequins:false).Beads!.Centers;
         Check(Closest(tips)>=2.4-1e-9,"pontas agudas com sobreposição");
@@ -72,19 +72,19 @@ internal static class BeadOutlineTests
         var d=Art(Rect(0,0,28,28),Rect(28,0,28,28));
         var c=Plan(d,sequins:false).Beads!.Centers;
         Check(Closest(c)>=2.4-1e-9,"fileira dupla na linha comum");
-        Check(c.Count(q=>Math.Abs(q.X-28)<1e-9)==11,"linha comum incompleta");
-        Check(c.Count==40+29,$"{c.Count} miçangas");
+        Check(c.Count(q=>Math.Abs(q.X-28)<1e-9)==12,"linha comum incompleta");
+        Check(c.Count==44+32,$"{c.Count} miçangas");
         var right=Plan(d,sequins:false,chosen:new[]{1}).Beads!.Centers;
-        Check(right.Count==40&&right.All(q=>q.X>=28-1e-9),"só o contorno escolhido");
+        Check(right.Count==44&&right.All(q=>q.X>=28-1e-9),"só o contorno escolhido");
     }
     private static void Holes(){
         // Moldura 0, buraco 1, ilha 2.
         var d=Art(Rect(0,0,56,56),Rect(14,14,28,28),Rect(25.2,25.2,5.6,5.6));
         int Near(IReadOnlyList<Pt> c,int ring)=>c.Count(q=>ToEdge(q,Art(d.Contours[ring]))<1e-6);
         var all=Plan(d,sequins:false).Beads!.Centers;
-        Check(Near(all,0)==80&&Near(all,1)==40&&Near(all,2)==8,"moldura, buraco e ilha");
+        Check(Near(all,0)==92&&Near(all,1)==44&&Near(all,2)==8,"moldura, buraco e ilha");
         var frame=Plan(d,sequins:false,chosen:new[]{0}).Beads!.Centers;
-        Check(Near(frame,0)==80&&Near(frame,1)==40&&Near(frame,2)==0,"o buraco limita a moldura; a ilha não foi escolhida");
+        Check(Near(frame,0)==92&&Near(frame,1)==44&&Near(frame,2)==0,"o buraco limita a moldura; a ilha não foi escolhida");
         var island=Plan(d,sequins:false,chosen:new[]{2}).Beads!.Centers;
         Check(island.Count==8&&Near(island,2)==8,"somente a ilha");
     }
@@ -92,21 +92,20 @@ internal static class BeadOutlineTests
         foreach(var d in new[]{Art(Rect(0,0,28,28)),Art(Circle(0,0,20),Petal(20,0)),Art(Rect(0,0,40,40),Circle(20,20,8))}){
             var p=Plan(d);
             Check(p.Sequins!.Centers.Count>5,"recheio vazio");
-            Check(p.Sequins.Centers.All(q=>ToEdge(q,d)>=1.5+1+.4-1e-9),"lantejoula alcança o contorno");
-            Check(p.Sequins.Centers.All(s=>p.Beads!.Centers.All(b=>s.Distance(b)>=1.5+1+.4-1e-9)),"lantejoula sobre miçanga");
-            Check(Math.Abs(Closest(p.Sequins.Centers)-2.4)<1e-6,"passo diferente do informado");
+            Check(p.Sequins.Centers.All(q=>ToEdge(q,d)>=1.5+.5-1e-6),"lantejoula alcança o contorno");
+            Check(p.Sequins.Centers.All(s=>p.Beads!.Centers.All(b=>s.Distance(b)>=1.5+.5-1e-6)),"furo da miçanga sobre lantejoula");
+            Check(Closest(p.Sequins.Centers)>=1.9-1e-9,"a agulha atinge a peça já colocada");
         }
     }
-    private static void Centered(){
-        // Peças simétricas em posições quaisquer: o recheio repete a simetria e não depende da vizinha.
+    private static void Independent(){
         var d=Art(Petal(3.3,1.7),Circle(61.1,4.9,11),Rect(-41.7,-7.3,21,17));
         var all=Plan(d).Sequins!.Centers;
-        foreach(var (x,y) in new[]{(18.3,1.7),(61.1,4.9),(-31.2,1.2)}){
+        foreach(var (index,x) in new[]{(0,18.3),(1,61.1),(2,-31.2)}){
             var piece=all.Where(p=>Math.Abs(p.X-x)<16).ToArray();
-            Check(piece.Length>5&&piece.All(p=>piece.Any(q=>q.Distance(new(2*x-p.X,2*y-p.Y))<1e-6)),$"recheio fora do centro da peça em {x}");
+            Check(piece.Length>5&&Plan(d,chosen:new[]{index}).Sequins!.Centers.SequenceEqual(piece),"a escolha moveu as lantejoulas em "+x);
+            // O recheio vai de borda a borda: a distância às linhas é a menor possível em cada peça.
+            Check(piece.Min(p=>ToEdge(p,d))<2.05,"recheio longe da borda em "+x);
         }
-        var alone=Plan(d,chosen:new[]{0}).Sequins!.Centers;
-        Check(alone.SequenceEqual(all.Where(p=>Math.Abs(p.X-18.3)<16)),"a escolha moveu as lantejoulas");
     }
     private static void Step(){
         var d=Art(Rect(0,0,28,28));
@@ -137,7 +136,7 @@ internal static class BeadOutlineTests
         catch(ArgumentException){}
     }
     private static void Needle(){
-        foreach(double step in new[]{1.9,2.4,3.5})foreach(double sequin in new[]{3d,5}){
+        foreach(double step in new[]{1.1,1.9,2.4,3.5})foreach(double sequin in new[]{1.4,3d,5}){
             if(step<sequin/2+.4)continue;
             var p=Plan(Art(Circle(0,0,22),Petal(22,0),Rect(-60,-10,25,18),Comb(-60,20)),sequin:sequin,step:step);
             var laid=new List<(double X,double Y,double R)>();
@@ -182,12 +181,12 @@ internal static class BeadOutlineTests
     private static void Coverage(){
         var d=Art(Rect(0,0,56,56),Rect(14,14,28,28));
         var p=Plan(d);var r=CoverageAnalyzer.Analyze(d,p);
-        Check(r.Contours[0] is { Role:CoverageRole.Fillable, BeadPositions:80, Missing:FillMaterial.None },"moldura: "+r.Contours[0]);
-        Check(r.Contours[1] is { Role:CoverageRole.Hole, BeadPositions:40, SequinPositions:0 },"buraco: "+r.Contours[1]);
+        Check(r.Contours[0] is { Role:CoverageRole.Fillable, BeadPositions:92, Missing:FillMaterial.None },"moldura: "+r.Contours[0]);
+        Check(r.Contours[1] is { Role:CoverageRole.Hole, BeadPositions:44, SequinPositions:0 },"buraco: "+r.Contours[1]);
         Check(!r.HasWarnings&&r.Contours.Sum(c=>c.BeadPositions)==p.Beads!.Centers.Count,"miçanga sobre a linha não é incerteza");
         var touching=Art(Rect(0,0,28,28),Rect(28,0,28,28));
         var t=CoverageAnalyzer.Analyze(touching,Plan(touching));
-        Check(t.Contours.Sum(c=>c.BeadPositions)==69&&t.HasWarnings,"contato segue ambíguo, com miçangas contadas");
+        Check(t.Contours.Sum(c=>c.BeadPositions)==76&&t.HasWarnings,"contato segue ambíguo, com miçangas contadas");
     }
     private static void Off(){
         var d=Art(Rect(0,0,28,28),Circle(60,0,12));

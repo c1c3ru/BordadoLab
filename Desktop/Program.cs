@@ -46,7 +46,7 @@ internal sealed partial class MainForm : AppWindow
     private readonly Switch sequin=new(Mark.Sequin){Text="Lantejoulas"};
     private readonly Switch bead=new(Mark.Bead){Text="Miçangas"};
     private readonly Switch beadOutline=new(){Text="Miçangas no contorno"};
-    private readonly NumericUpDown sequinStep=Numeric(2.40m,0.10m,30m);
+    private readonly NumericUpDown sequinStep=Numeric(2.25m,0.10m,30m);
     private readonly NumericUpDown beadDiameter=Numeric(2m,0.10m,30m);
     private readonly NumericUpDown spacing=Numeric(0.40m,0.05m,20m);
     private readonly NumericUpDown stitch=Numeric(3m,0.10m,20m);
@@ -108,6 +108,8 @@ internal sealed partial class MainForm : AppWindow
         foreach(var material in new[]{thread,sequin,bead})
             material.CheckedChanged+=(_,_)=>{RefreshFields();ClearPlan();};
         foreach(var input in new[]{spacing,stitch,diameter,sequinStep,beadDiameter,gap})input.ValueChanged+=(_,_)=>ClearPlan();
+        // Um passo escolhido para outra lantejoula deixaria vazios ou seria recusado.
+        diameter.ValueChanged+=(_,_)=>sequinStep.Value=SuggestedStep;
         reserve.CheckedChanged+=(_,_)=>ClearPlan();
         beadOutline.CheckedChanged+=(_,_)=>{RefreshFields();ClearPlan();};
         outlines.CheckedChanged+=(_,_)=>{preview.ShowContours=outlines.Checked;preview.Invalidate();};
@@ -336,6 +338,7 @@ internal sealed partial class MainForm : AppWindow
         plan.CanExportDst?"Disponíveis: CSV e DST de linha.":
         plan.CanExportDecorations?"Disponíveis: CSV e DST de adornos.":
         "Disponível: CSV. Para o DST de adornos, marque a reserva de 0,2 mm e simule de novo.";
+    private decimal SuggestedStep=>Math.Clamp((decimal)OutlinePlanner.SuggestedStep((double)diameter.Value),sequinStep.Minimum,sequinStep.Maximum);
     private void RefreshFields(){
         threadFields.Visible=thread.Checked;
         sequinFields.Visible=sequin.Checked;
@@ -497,12 +500,15 @@ internal sealed partial class MainForm : AppWindow
             preview.Runs=result.Runs;preview.Sequins=result.Sequins;preview.Beads=result.Beads;
             var items=new List<string>();
             if(chosen!=null)items.Add(chosen.Count==1?"Só 1 contorno escolhido.":$"Só {chosen.Count} contornos escolhidos.");
-            if(options.BeadOutline)items.Add("Miçangas no contorno."+(options.Sequins?$" Lantejoulas em fileiras a cada {options.SequinStep:F2} mm.":""));
+            if(options.BeadOutline)items.Add("Miçangas no contorno."+(options.Sequins?$" Lantejoulas em fileiras a cada {options.SequinStep:F2} mm, no máximo.":""));
             else if(options.Sequins&&options.Beads)items.Add("Adornos alternados na malha do maior diâmetro.");
+            // Passo maior que a peça: sobra fundo à vista entre as lantejoulas.
+            bool loose=options.BeadOutline&&options.Sequins&&options.SequinStep>Math.Max(options.SequinDiameter,(double)SuggestedStep);
+            if(loose)items.Add($"Atenção: o passo é maior que a lantejoula e deixa vazios. Para cobrir o fundo, use {SuggestedStep:F2} mm.");
             if(d.OpenCount>0)items.Add(d.OpenCount+" contornos abertos excluídos.");
             items.Add(diagnostic.HasWarnings?"Atenção: revise a cobertura por região.":"Revise a cobertura antes de salvar.");
             status.Text=string.Join(Environment.NewLine,items);
-            SetTone(diagnostic.HasWarnings||d.OpenCount>0?Tone.Warning:Tone.Done);
+            SetTone(diagnostic.HasWarnings||d.OpenCount>0||loose?Tone.Warning:Tone.Done);
             preview.Invalidate();
         }catch(OperationCanceledException){ClearPlan();status.Text="Simulação cancelada. Gere uma nova quando quiser.";}
         catch(Exception ex){

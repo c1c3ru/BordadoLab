@@ -2,6 +2,15 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.9.0
+
+Desenho mais coberto com miçangas no contorno. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- As lantejoulas vão de borda a borda. O programa escolhe, em cada peça do desenho, a direção das fileiras que mais cobre, inclusive em círculos que acompanham o contorno.
+- As miçangas ficam mais próximas. Hastes e pontas estreitas recebem uma fileira no meio, que cobre os dois lados da linha.
+- **Passo (sobrepostas)** muda junto com o diâmetro da lantejoula. Você ainda pode ajustá-lo, e o programa avisa se o passo deixar vazios.
+- Com **Miçangas no contorno**, a mesma arte gera mais peças e um DST diferente do da 0.8.0. Sem essa opção, os arquivos são os mesmos.
+
 ## 0.8.0
 
 Visão realista na prévia. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

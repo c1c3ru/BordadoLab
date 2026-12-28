@@ -3,7 +3,7 @@
 Uso: python tools/release_package.py PASTA_NOVA [--commit REF]
 
 A versão vem de Directory.Build.props e as notas, da seção igual no CHANGELOG.md.
-Não cria tag nem publica: isso é feito pelo workflow manual release.yml.
+Não cria tag nem publica: isso é feito pelo workflow release.yml.
 """
 import argparse
 from pathlib import Path

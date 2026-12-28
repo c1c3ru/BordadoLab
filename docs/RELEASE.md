@@ -8,7 +8,11 @@
 
 ## Publicar
 
-Depois do merge, o mantenedor abre **Actions → Publicar release do executável Windows → Run workflow** na branch `main`. O workflow repete os testes, cria a tag `v<versão>` e publica como pré-lançamento:
+**O merge na `main` de um PR com versão nova publica sozinho.** Por isso, o merge vale como autorização de publicação, e o PR deve avisar qual versão vai sair.
+
+1. O merge executa o CI da `main`. Se ele falhar, nada é publicado.
+2. Com o CI aprovado, o workflow **Publicar release do executável Windows** confere se a versão já tem tag. Se tiver, termina sem publicar. Assim, mudanças só de documentação não geram versão.
+3. Se a versão for nova, o workflow repete os testes, cria a tag `v<versão>` no commit aprovado e publica como pré-lançamento:
 
 | Arquivo | Conteúdo |
 | --- | --- |
@@ -20,12 +24,14 @@ A release é experimental e não substitui a homologação da #25 nem o [candida
 
 ## Atualização de quem já usa
 
-A partir da 0.4.0, o programa consulta estas releases ao abrir e oferece a de maior número. Integrar na `main` não basta: o aviso só aparece depois de aumentar a versão e publicar. Não mude o nome do executável, porque o programa procura exatamente `BordadoLab-<versão>-win-x64.exe`.
+A partir da 0.4.0, o programa consulta estas releases ao abrir e oferece a de maior número. O merge sem aumentar a versão não chega a quem usa: o aviso só aparece quando uma versão nova é publicada. Não mude o nome do executável, porque o programa procura exatamente `BordadoLab-<versão>-win-x64.exe`.
 
 ## Se algo falhar
 
-- **Antes da publicação:** nada é publicado. Corrija e execute o workflow de novo.
-- **Tag já existe:** aumente a versão. Não mova nem recrie tags publicadas.
+- **Falha passageira antes da publicação:** nada é publicado. Em **Actions**, use **Re-run failed jobs** na execução que falhou ou abra **Publicar release do executável Windows → Run workflow** na branch `main`.
+- **Falha no código:** corrija em outro PR, com a mesma versão. O merge publica a correção.
+- **Nada foi publicado depois do merge:** veja se `<Version>` mudou no PR. A execução informa quando a versão já existia.
+- **Tag já existe no disparo manual:** aumente a versão. Não mova nem recrie tags publicadas.
 - **Defeito em versão publicada:** avise na descrição da release e publique uma correção com PATCH maior. Quem usa pode voltar ao executável anterior.
 
 ## Gerar no computador

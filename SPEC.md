@@ -359,10 +359,15 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   autocontido para Windows x64, licenças, somas SHA-256 e notas. O EXE deve
   identificar a versão e o commit.
 - O CI gera o EXE, abre, confere e fecha a janela, sem anexar nem publicar.
-- A release só ocorre por disparo manual na main. Exige testes, conteúdo do
-  pacote de QA e abertura do EXE aprovados, recusa tag existente e sai como
-  pré-lançamento. Não há incremento automático de versão por PR, que segue
-  bloqueado na #23. A release não homologa o uso na DAHAO A15.
+- A release sai sozinha depois do merge (BL-011, #23): começa quando o CI do push
+  na main passa e publica o mesmo commit, se a versão ainda não tem tag. Versão já
+  publicada termina sem erro e sem publicar. PR, fork, outra branch ou CI com
+  falha não publicam.
+- Antes de publicar, exige testes, conteúdo do pacote de QA e abertura do EXE
+  aprovados. Sai como pré-lançamento. O disparo manual na main serve para
+  recuperar uma falha e recusa tag existente.
+- O número da versão é escolhido e revisado no PR; não há incremento automático.
+  A release não homologa o uso na DAHAO A15.
 
 ## BL-015 — coerência na grade DST antes de salvar
 

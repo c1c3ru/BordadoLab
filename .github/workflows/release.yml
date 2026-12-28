@@ -1,26 +1,48 @@
 name: Publicar release do executável Windows
+# Depois do merge: começa quando o CI da main passa e publica se a versão ainda não tem tag.
+# O disparo manual serve para recuperar uma falha (docs/RELEASE.md).
 on:
+  workflow_run:
+    workflows: ['Build and synthetic regression tests']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  # O commit que o CI aprovou. Num workflow_run, a outra opção seria a ponta atual da main.
+  COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+
 concurrency:
-  group: release
+  # Execuções que não publicam ficam fora da fila, para não cancelar uma release em espera.
+  group: >-
+    release-${{ (github.event_name == 'workflow_dispatch' ||
+    (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'))
+    && 'main' || github.run_id }}
   cancel-in-progress: false
 
 jobs:
   version:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       version: ${{ steps.read.outputs.version }}
+      unpublished: ${{ steps.read.outputs.unpublished }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Read the version and refuse an existing tag
+          ref: ${{ env.COMMIT }}
+      - name: Read the version and check whether it was already published
         id: read
         env:
           GH_TOKEN: ${{ github.token }}
@@ -29,19 +51,27 @@ jobs:
           version=$(python3 tools/release_package.py --check)
           refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq '.[].ref')
           if grep -Fxq "refs/tags/v$version" <<< "$refs"; then
-            echo "::error::A tag v$version já existe. Aumente a versão em Directory.Build.props."
-            exit 1
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+              echo "::error::A tag v$version já existe. Aumente a versão em Directory.Build.props."
+              exit 1
+            fi
+            echo "::notice::A versão $version já foi publicada. Nada a publicar neste merge."
+            echo "unpublished=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "unpublished=true" >> "$GITHUB_OUTPUT"
 
   test:
     needs: version
+    if: needs.version.outputs.unpublished == 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ env.COMMIT }}
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
@@ -61,16 +91,18 @@ jobs:
         timeout-minutes: 3
         run: dotnet run --project UiTests -c Release
       - name: Check package contents and packaged Core
-        run: python tools/qa_package.py "$env:RUNNER_TEMP/qa-package" --commit $env:GITHUB_SHA
+        run: python tools/qa_package.py "$env:RUNNER_TEMP/qa-package" --commit $env:COMMIT
 
   build:
     needs: version
+    if: needs.version.outputs.unpublished == 'true'
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ env.COMMIT }}
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
@@ -80,10 +112,10 @@ jobs:
       - name: Build and open the executable
         shell: pwsh
         run: |
-          python tools/release_package.py "$env:RUNNER_TEMP/release" --commit $env:GITHUB_SHA
+          python tools/release_package.py "$env:RUNNER_TEMP/release" --commit $env:COMMIT
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $exe = (Get-ChildItem "$env:RUNNER_TEMP/release/*.exe").FullName
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify_exe.ps1 -ExePath $exe -Commit $env:GITHUB_SHA
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify_exe.ps1 -ExePath $exe -Commit $env:COMMIT
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
@@ -112,5 +144,5 @@ jobs:
           set -euo pipefail
           sha256sum --check --strict SHA256SUMS.txt
           gh release create "v$VERSION" "BordadoLab-$VERSION-win-x64.exe" LICENCAS.txt SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --repo "$GITHUB_REPOSITORY" --target "$COMMIT" \
             --title "BordadoLab $VERSION (experimental)" --notes-file NOTAS.md --prerelease

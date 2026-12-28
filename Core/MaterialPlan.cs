@@ -75,16 +75,16 @@ public sealed class MaterialPlan
             double reserve = options.ReserveFixing ? 0.4 : 0;
             if (!double.IsFinite(options.Gap) || options.Gap < 0)
                 throw new ArgumentOutOfRangeException(nameof(options), "Folga inválida.");
-            // A agulha entra no centro da peça seguinte: ele precisa ficar fora da peça já colocada.
-            double least = sequin / 2 + 0.4;
+            double least = OutlinePlanner.LeastStep(sequin);
             if (options.Sequins && !(double.IsFinite(options.SequinStep) && options.SequinStep >= least - 1e-9))
                 throw new ArgumentException($"O passo entre lantejoulas precisa ser de pelo menos {least:F2} mm; " +
                     "com menos, a agulha atingiria a peça já colocada.");
-            var outline = OutlinePlanner.Beads(drawing, chosen, bead, bead + reserve + options.Gap, bead + reserve, cancellationToken);
+            var outline = OutlinePlanner.Beads(drawing, chosen, bead, bead + Math.Max(reserve, options.Gap), bead + reserve, cancellationToken);
             if (outline.Centers.Count == 0)
                 throw new InvalidOperationException($"As miçangas não cabem {place}. Revise diâmetro e folga.");
-            var rows = options.Sequins ? OutlinePlanner.Rows(drawing, chosen, sequin, options.SequinStep,
-                sequin / 2 + bead / 2 + Math.Max(reserve, options.Gap), cancellationToken) : null;
+            var rows = options.Sequins ? OutlinePlanner.Rows(drawing, chosen, outline, sequin, options.SequinStep,
+                // A borda da lantejoula entra um pouco sob a miçanga; a agulha da miçanga cai fora dela.
+                sequin / 2 + Math.Max(0.4, bead / 4), cancellationToken) : null;
             if (rows is { Centers.Count: 0 })
                 throw new InvalidOperationException($"As lantejoulas não cabem {place} dentro do contorno de miçangas. Revise medidas e folga.");
             cancellationToken.ThrowIfCancellationRequested();

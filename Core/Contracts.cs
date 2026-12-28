@@ -21,4 +21,30 @@ public sealed record SequinPlan(double Diameter, IReadOnlyList<Pt> Centers)
     public IReadOnlyList<int>? Starts { get; init; }
     /// <summary>Contorno sobre o qual cada peça foi colocada, pela posição na arte; nulo no recheio.</summary>
     public IReadOnlyList<int>? Contours { get; init; }
+
+    /// <summary>Distância, em mm, do furo ao ponto que prende a peça logo além da borda.</summary>
+    public static double Reach(double diameter) => (Math.Floor(diameter * 5) + 2) / 10;
+
+    /// <summary>Direção da fixação da peça: para a próxima da cadeia, ou a mesma da anterior na última.</summary>
+    public Pt Way(int index, int first, int end)
+    {
+        var way = end - first == 1 ? new Pt(1, 0)
+            : index + 1 < end ? Centers[index + 1] - Centers[index] : Centers[index] - Centers[index - 1];
+        return way * (1 / way.Distance(default));
+    }
+
+    /// <summary>Entrada de cada cadeia e ponto de fixação de cada peça, em mm.</summary>
+    public IEnumerable<Pt> FixingPoints()
+    {
+        for (int c = 0; c < (Starts?.Count ?? 0); c++)
+        {
+            int first = Starts![c], end = c + 1 < Starts.Count ? Starts[c + 1] : Centers.Count;
+            for (int i = first; i < end; i++)
+            {
+                var ahead = Way(i, first, end) * Reach(Diameter);
+                if (i == first) yield return Centers[i] - ahead;
+                yield return Centers[i] + ahead;
+            }
+        }
+    }
 }

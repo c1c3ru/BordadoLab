@@ -30,19 +30,31 @@ internal static partial class Program
         sequin.Checked=true;reserve.Checked=true;
         Check(step.Visible&&step.Enabled&&Says("Passo (sobrepostas)"),"The step must be visible for overlapped sequins.");
 
+        // O passo acompanha o diâmetro; mudar só o passo continua possível.
+        var diameter=Descendants(form).OfType<NumericUpDown>().Single(n=>n.AccessibleName=="Diâmetro da lantejoula (mm)");
+        Check(step.Value==2.25m,"The initial step must fit the initial sequin: "+step.Value);
+        diameter.Value=1.4m;Check(step.Value==1.1m,"The step must follow the diameter: "+step.Value);
+        step.Value=2.4m;generate.PerformClick();
+        await Wait(()=>decorations.Enabled,"simulate a step larger than the sequin");
+        Check(Says("deixa vazios")&&Says($"use {1.1m:F2} mm"),"A step that leaves gaps must be reported.");
+        step.Value=1.1m;generate.PerformClick();
+        await Wait(()=>decorations.Enabled,"simulate the suggested step");
+        Check(!Says("deixa vazios"),"The suggested step leaves no gaps.");
+        diameter.Value=3m;Check(step.Value==2.25m,"The step must follow the diameter back.");
+
         step.Value=1.8m;generate.PerformClick();
         await Wait(()=>generate.Enabled&&Says("passo entre lantejoulas"),"refuse a step that reaches the previous sequin");
         Check(!csv.Enabled&&!decorations.Enabled,"A refused step must not leave a plan.");
         step.Value=2.4m;generate.PerformClick();
         await Wait(()=>decorations.Enabled,"simulate the bead outline");
         Check(Says("Miçangas no contorno.")&&!Says("Adornos alternados"),"The result must describe the outline.");
-        Check(Plan().IsChained&&Plan().Beads!.Centers.Count==120,"80 beads outside and 40 around the hole.");
+        Check(Plan().IsChained&&Plan().Beads!.Centers.Count==136,"92 beads outside and 44 around the hole.");
 
         // A revisão conta as miçangas do buraco; o mapeamento não pede lado.
         form.BeginInvoke(decorations.PerformClick);
         var review=await Modal(form,"Cobertura da arte");
         var rows=Descendants(review).OfType<ListView>().Single();
-        Check(rows.Items[0].SubItems[5].Text=="80"&&rows.Items[1].SubItems[5].Text=="40"&&rows.Items[1].SubItems[4].Text=="—",
+        Check(rows.Items[0].SubItems[5].Text=="92"&&rows.Items[1].SubItems[5].Text=="44"&&rows.Items[1].SubItems[4].Text=="—",
             $"Bead counts by contour: {rows.Items[0].SubItems[5].Text} and {rows.Items[1].SubItems[5].Text}");
         Find<Button>(review,"Continuar para salvar (inspeção)").PerformClick();
         var mapping=await Modal(form,"DST de adornos");

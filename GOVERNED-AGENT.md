@@ -31,7 +31,7 @@ A pré-edição protege arquivos já versionados em `Tests/`, `.agent/tests/`, o
 2. **Branch isolada.** Abra uma branch a partir da base atual. Preserve o escopo da issue e evite misturar refatoração com alteração de comportamento.
 3. **Teste de regressão.** Demonstre a falha pelo motivo esperado, implemente a menor alteração necessária, execute toda a suíte aplicável e refatore com os testes passando. Se a mesma hipótese falhar três vezes, registre as evidências e reavalie a causa.
 4. **Arquitetura.** Mantenha geometria, conversão de unidades e validação em Core. Use o contrato de importação vetorial apenas para entradas que de fato representam contornos. Um leitor de comandos de máquina precisa preservar os eventos e sua ordem. Deixe seleção de arquivos, apresentação e interação no Desktop.
-5. **Revisão independente.** Informe a issue, o risco, os resultados antes e depois, os testes omitidos e como reverter. Para UI, inclua evidência visual sintética. Peça revisão de outra pessoa ou agente e registre os achados. Aguarde o CI e a aprovação do mantenedor antes do merge. Não publique uma release sem autorização.
+5. **Revisão independente.** Informe a issue, o risco, os resultados antes e depois, os testes omitidos e como reverter. Para UI, inclua evidência visual sintética. Peça revisão de outra pessoa ou agente e registre os achados. Aguarde o CI e a aprovação do mantenedor antes do merge. Não publique uma release sem autorização. O merge, feito pelo mantenedor, de um PR com versão nova vale como autorização e publica sozinho depois do CI ([RELEASE.md](docs/RELEASE.md)); informe no PR qual versão será publicada.
 
 ## Integridade de testes
 

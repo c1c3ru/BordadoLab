@@ -28,7 +28,7 @@ O que o aplicativo **não faz**:
 - Não controla a máquina de bordar, não envia comandos a ela e não decide cortes, arremates, trocas de agulha/linha, compensação de tração ou sequência industrial. O Tatami é horizontal e os trajetos são independentes; saltos entre trajetos não significam corte.
 - Não fecha contornos abertos automaticamente, não une anéis sobrepostos e não presume intenção do operador a partir da geometria.
 - Não homologa equipamento, perfil ou arquivo para produção. Todo DST gerado é experimental, para inspeção, e o nome do arquivo de destino termina em `-experimental.dst`.
-- Não publica releases automaticamente. O CI gera e verifica um pacote de QA descartável sem anexá-lo (`tools/qa_package.py`); só o workflow manual `qa-candidate.yml` anexa o ZIP como artefato temporário (14 dias).
+- O CI não publica: a release sai de `release.yml`, depois que o CI da `main` passa e só para versão ainda sem tag ([RELEASE.md](RELEASE.md)). O CI gera e verifica um pacote de QA descartável sem anexá-lo (`tools/qa_package.py`); só o workflow manual `qa-candidate.yml` anexa o ZIP como artefato temporário (14 dias).
 
 ## 2. Camadas e dependências
 
@@ -154,6 +154,7 @@ Validações em camadas, do arquivo de entrada ao arquivo de saída:
 
 - `ci.yml` (push e pull request, `windows-latest`, permissão só de leitura): job `layout` (build do `UiTests` e fluxos de teclado/layout a 100%, 125% e 150%) e job `test` (suíte sintética com fixture DST, leitura independente com pyembroidery, build do Desktop, fluxos do operador, medição de prévias com `tools/Bl022Paint`, publicação autocontida e verificação de arranque com `tools/verify_windows.ps1`, e construção/extracção/verificação do pacote de QA sem o publicar).
 - `governed-agent.yml` (pull request e push fora de `main`, `ubuntu-latest`): `test-integrity` (conferência de `guard.py` contra a base comum) e `guard-tests` (testes unitários do guard em repositórios Git temporários).
+- `release.yml` (depois do CI da `main` aprovado, ou `workflow_dispatch` na `main`): se a versão ainda não tem tag, repete os testes, gera e abre o executável e publica o pré-lançamento do commit aprovado. Só o job `publish` tem permissão de escrita.
 - `qa-candidate.yml` (só `workflow_dispatch`, só `main`): repete regressões sintéticas, leitura independente, fluxos do operador e medição de prévias; gera e verifica o candidato com `tools/qa_package.py` e `tools/qa_delivery.py` e anexa o ZIP e a soma como artefato temporário (14 dias).
 
 Nota: `ci.yml` usa `actions/checkout@v4`, `actions/setup-dotnet@v4` e `actions/setup-python@v5`; `governed-agent.yml` usa `actions/checkout@v4`; `qa-candidate.yml` fixa por SHA as versões v4/v4/v5. Todas miram o Node.js 20 (depreciado no runner, que as força para o Node.js 24 com aviso). A correção em curso (branch `chore/node24-actions`) cobre `ci.yml` e `governed-agent.yml`; `qa-candidate.yml` não está incluído nesse patch — não confirmado se será atualizado em separado.

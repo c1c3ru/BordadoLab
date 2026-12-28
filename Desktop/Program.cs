@@ -52,7 +52,8 @@ internal sealed partial class MainForm : AppWindow
     private readonly NumericUpDown stitch=Numeric(3m,0.10m,20m);
     private readonly NumericUpDown diameter=Numeric(3m,0.10m,30m);
     private readonly NumericUpDown gap=Numeric(0.40m,0m,20m);
-    private readonly CheckBox outlines=new(){Text="Mostrar contornos",Checked=true,AutoSize=true,Margin=new Padding(6,7,3,0)};
+    private readonly CheckBox outlines=new(){Text="Contornos",AccessibleName="Mostrar contornos",Checked=true,AutoSize=true,Margin=new Padding(6,7,3,0)};
+    private readonly CheckBox realistic=new(){Text="Realista",AccessibleName="Visão realista",Enabled=false,AutoSize=true,Margin=new Padding(6,7,3,0)};
     // Altura fixa: um nome longo termina em reticências, com o texto inteiro ao passar o mouse.
     private readonly Label fileName=new(){Text="Nenhum desenho carregado",AutoEllipsis=true,Height=26,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,Font=new Font("Segoe UI",11,FontStyle.Bold)};
     private readonly Label metrics=new(){Text=NoArt,AutoSize=true,ForeColor=Theme.Muted};
@@ -88,7 +89,7 @@ internal sealed partial class MainForm : AppWindow
         StartPosition=FormStartPosition.CenterScreen;
         BackColor=Theme.Back;ForeColor=Theme.Text;
         zoom=new ZoomBar(preview){Dock=DockStyle.Fill};
-        zoom.Controls.Add(outlines);zoom.Controls.SetChildIndex(outlines,zoom.Controls.Count-2);
+        foreach(var option in new[]{outlines,realistic}){zoom.Controls.Add(option);zoom.Controls.SetChildIndex(option,zoom.Controls.Count-2);}
         zoom.SizeChanged+=(_,_)=>zoom.FitHint();
         var root=Stack(SizeType.AutoSize,SizeType.Absolute,SizeType.Percent);
         root.RowStyles[1].Height=1;
@@ -110,6 +111,7 @@ internal sealed partial class MainForm : AppWindow
         reserve.CheckedChanged+=(_,_)=>ClearPlan();
         beadOutline.CheckedChanged+=(_,_)=>{RefreshFields();ClearPlan();};
         outlines.CheckedChanged+=(_,_)=>{preview.ShowContours=outlines.Checked;preview.Invalidate();};
+        realistic.CheckedChanged+=(_,_)=>{preview.Realistic=realistic.Checked;preview.Invalidate();RefreshLook();};
         status.TextChanged+=(_,_)=>SetTone(Tone.None);
         async Task ChooseDrawing(){
             using var dialog=new OpenFileDialog{Filter="Desenhos CDR, DXF e PLT (*.cdr;*.dxf;*.plt)|*.cdr;*.dxf;*.plt|CorelDRAW (*.cdr)|*.cdr|DXF (*.dxf)|*.dxf|PLT (*.plt)|*.plt",CheckFileExists=true};
@@ -308,6 +310,7 @@ internal sealed partial class MainForm : AppWindow
         var done=new[]{art,materials,plan!=null&&reviewed,plan!=null&&saved};
         int current=Array.IndexOf(done,false);
         for(int i=0;i<steps.Length;i++)steps[i].Mark(done[i]?StepState.Done:i==current?StepState.Current:StepState.Pending);
+        realistic.Enabled=plan!=null;RefreshLook();
         generate.Visible=plan==null;reviewCoverage.Visible=plan!=null;
         open.Text=drawing==null?"Abrir…":"Trocar…";open.AccessibleName=drawing==null?"Abrir desenho":"Trocar desenho";
         bool guide=!busy&&(drawing==null||showHelp);
@@ -316,6 +319,7 @@ internal sealed partial class MainForm : AppWindow
         help.Enabled=!busy&&drawing!=null;
         ShowResults();
     }
+    private void RefreshLook(){foreach(var key in new[]{sequinKey,beadKey})key.Realistic(realistic.Checked&&plan!=null);}
     private static string? DroppedFile(DragEventArgs e)=>
         e.Data?.GetData(DataFormats.FileDrop) is string[]{Length:1} files&&
         Path.GetExtension(files[0]).ToLowerInvariant() is ".cdr" or ".dxf" or ".plt" or ".dst" or ".dhe"?files[0]:null;

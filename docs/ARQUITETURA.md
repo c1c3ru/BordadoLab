@@ -110,6 +110,7 @@ Janela principal e diálogos em `BordadoLab.Desktop` (WinForms). `MainForm` rece
 - `WelcomePanel.cs` — Instruções na área da prévia enquanto não há desenho aberto (BL-027).
 - `AppWindow.cs` — Base de todas as janelas: escala manual por DPI aplicada uma única vez ao carregar (`AutoScaleMode.None`; fator `DeviceDpi/96`), quebra de textos na largura disponível e garantia de que nenhuma janela abre maior que a área útil do tela.
 - `PreviewCanvas.cs` — Prévia do desenho e do plano: contornos fechados/abertos, trajetos Tatami, centros de adornos, régua em mm, com cores distintas por tipo (vermelho tracejado para abertos excluídos).
+- `RealisticPieces.cs` — Peças ilustradas da visão realista; usadas pela prévia e pela legenda (BL-033).
 - `CachedPreview.cs` — Base das prévias com cache de imagem: repintar sem mudança copia a imagem; quando só o tamanho muda e o desenho demora mais de 30 ms, mostra a imagem ajustada e redesenha uma vez, 150 ms após o último redimensionamento.
 - `DecorationDialog.cs` — Diálogo de DST de adornos: saídas A–D em botões, que somam o código 1–15, e lado do primeiro ponto por material (BL-031); campos declarativos de equipamento, firmware e dosador, recolhidos; aviso de letras partilhadas (saídas em comum) com confirmação explícita; sem códigos predefinidos e sem memorização entre trabalhos.
 - `CoverageDialog.cs` — Revisão de cobertura por região: lista virtualizada por contorno (diagnóstico e posições por material), escolha dos contornos a bordar (BL-029) e prévia com realce e clique; se houver avisos, o avanço para salvar exige ciência explícita.
@@ -184,6 +185,7 @@ Nota: `ci.yml` usa `actions/checkout@v4`, `actions/setup-dotnet@v4` e `actions/s
 | BL-010 — DST de adornos | `Core/DstExport.cs` (`EncodeDecorations`), `Desktop/DecorationDialog.cs`, `docs/BL010_DST_ADORNOS.md` |
 | BL-024 — fixtures de controle | `Tests/FixturePair.cs` (par de fixtures via `--dst-fixture`) |
 | BL-023 — estrutura da importação | `Core/DxfImporter.cs` (`ValidateSections`), `Core/PltImporter.cs` |
+| BL-033 — visão realista | `Desktop/RealisticPieces.cs`, `Desktop/PreviewCanvas.cs` |
 | BL-032 — tela principal | `Desktop/Program.cs`, `Desktop/Theme.cs`, `Desktop/ThemedControls.cs`, `Desktop/WelcomePanel.cs` |
 | BL-026 — abertura de CDR | `Core/CdrImporter.cs`, `Desktop/Program.cs` |
 | BL-020 — precisão das curvas DXF | `Core/DxfImporter.cs` (`CurveTolerance = 0.01`, `Spline`, `Circle`) |

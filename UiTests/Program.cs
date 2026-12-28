@@ -46,6 +46,7 @@ internal static partial class Program
                 await ExerciseChoice(form, root.FullName);
                 await ExerciseOutline(form, root.FullName);
                 await ExerciseMapping(form);
+                await ExerciseRealistic(form, root.FullName);
                 await ExerciseZoom(form);
                 // Por último: a atualização fecha a janela.
                 await ExerciseUpdate(form, root.FullName);

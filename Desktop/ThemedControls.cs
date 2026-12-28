@@ -161,12 +161,19 @@ internal sealed class MarkLabel : Label
     {
         this.mark=mark;Text=text;AutoSize=true;Margin=new Padding(3,2,10,2);
     }
+    /// <summary>Mostra o símbolo como a peça aparece na visão realista da prévia.</summary>
+    internal void Realistic(bool value){if(real==value)return;real=value;Invalidate();}
+    private bool real;
     private int Space=>LogicalToDeviceUnits(18);
     public override Size GetPreferredSize(Size proposed){var text=TextRenderer.MeasureText(Text,Font);return new(text.Width+Space,text.Height+LogicalToDeviceUnits(2));}
     protected override void OnPaint(PaintEventArgs e)
     {
         int size=LogicalToDeviceUnits(12);
-        Theme.Draw(e.Graphics,mark,new(1,(Height-size)/2f,size,size));
+        if(real&&mark is (Mark.Sequin or Mark.Bead)){
+            e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            RealisticPieces.Piece(e.Graphics,mark==Mark.Bead,new(1+size/2f,Height/2f),new(1,0),size/2f);
+        }
+        else Theme.Draw(e.Graphics,mark,new(1,(Height-size)/2f,size,size));
         TextRenderer.DrawText(e.Graphics,Text,Font,new Rectangle(Space,0,Width-Space,Height),Theme.Muted,TextFormatFlags.VerticalCenter);
     }
 }

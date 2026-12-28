@@ -273,7 +273,13 @@ internal static partial class Program
             var box=Find<CheckBox>(form,"Miçangas no contorno");form.Activate();box.Checked=true;
             await PressByKeyboard(form,generate);
             await Wait(()=>decorations.Enabled,"simular o contorno de miçangas");
-            await AuditBoth(form,"principal-contorno");box.Checked=false;
+            await AuditBoth(form,"principal-contorno");
+            var real=Find<CheckBox>(form,"Realista");await PressByKeyboard(form,real);
+            Check(real.Checked,"A visão realista não ligou pelo teclado.");
+            // Uma segunda linha na barra tiraria altura da prévia.
+            var outlines=Find<CheckBox>(form,"Contornos");var size=form.Size;form.Size=form.MinimumSize;await Task.Delay(60);
+            Check(real.Top==outlines.Top,$"A barra da prévia quebrou em duas linhas na janela mínima: {string.Join(" ",real.Parent!.Controls.Cast<Control>().Select(c=>$"{c.Width}+{c.Margin.Horizontal}"))} em {real.Parent.ClientSize.Width}.");form.Size=size;
+            await AuditBoth(form,"principal-realista");real.Checked=false;box.Checked=false;
         }
         using(var update=Window("UpdateDialog",new UpdateInfo(new(0,10,0),string.Join("\n\n",Enumerable.Repeat("- Uma novidade sintética descrita em uma linha longa o bastante para quebrar.",12)),new("https://exemplo.invalid/"),52_000_000,""),new Version(0,3,0))){
             update.Show(form);await AuditBoth(update,"atualizacao");update.Close();

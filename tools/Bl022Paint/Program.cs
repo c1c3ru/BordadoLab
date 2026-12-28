@@ -103,6 +103,7 @@ internal static class Program
             return canvas;
         }
         await Time(form,Plan,canvas=>Set(canvas,"Beads",null),$"plano {name}",$"{plan.Runs!.Sum(r=>r.Points.Count)} posições, {plan.Sequins!.Centers.Count+plan.Beads!.Centers.Count} adornos");
+        await Time(form,()=>{var canvas=Plan();Set(canvas,"Realistic",true);return canvas;},canvas=>Set(canvas,"Beads",null),$"realista {name}","mesmo plano");
 
         var line=MaterialPlan.Create(art,new(true,false,false,.5,.7,1,1,.1));
         using var bytes=new MemoryStream(DstExport.Encode(line.Runs!));

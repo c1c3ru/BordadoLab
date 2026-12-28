@@ -2,6 +2,14 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.8.0
+
+Visão realista na prévia. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- **Realista**, acima da prévia e ao lado de **Contornos**, mostra o resultado com lantejoulas metálicas com furo, miçangas em barril viradas na direção da linha, linha de costura e fundo escuro. Pode ser ligada depois de converter ou simular.
+- As cores e o brilho são uma ilustração. Para conferir medidas e sobreposições, use a visão comum, que continua sendo a inicial.
+- Só a imagem na tela muda. Os cálculos e os arquivos gerados são os mesmos da 0.7.0.
+
 ## 0.7.0
 
 Tela principal nova. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

@@ -428,6 +428,20 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - Os materiais valem para todos os contornos marcados. O contorno importado não é
   alterado. O DST continua experimental.
 
+## BL-033 — visão realista na prévia
+
+- **Realista** é uma caixa de seleção na barra da prévia da tela principal, que cabe em
+  uma linha na janela mínima. Começa desligada e só fica disponível com resultado. Sem
+  ele, vale a visão técnica. A escolha se mantém até fechar o programa.
+- As peças têm o diâmetro e a posição do plano. Cor, brilho, furo, forma de barril e
+  espessura da linha são ilustrativos: não vêm da arte nem do material.
+- Em cadeia, cada lantejoula cobre a anterior e a linha liga os furos. Na malha comum,
+  a linha de fixação não aparece, porque o lado só é escolhido ao salvar.
+- Os contornos fechados ficam sob as peças. O caminho aberto continua tracejado, por
+  cima de tudo. A legenda mostra as peças como na prévia.
+- Desligar a opção devolve a visão técnica idêntica. Cálculo, CSV, DST, quantidades e
+  conferências não mudam. Valem as metas de resposta da BL-022.
+
 ## BL-032 — tela principal com etapas, cartões e menus
 
 - As etapas Desenho, Materiais, Conferir e Salvar ficam no alto, fora da rolagem.

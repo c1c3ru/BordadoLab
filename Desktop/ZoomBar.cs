@@ -3,11 +3,11 @@ namespace BordadoLab.Desktop;
 /// <summary>Botões de zoom. Com mais de uma prévia, todas mostram sempre a mesma parte do desenho.</summary>
 internal sealed class ZoomBar : FlowLayoutPanel
 {
-    private readonly Label hint=new(){Text="Roda do mouse: zoom. Arraste para mover.",AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(6,8,3,3)};
+    private readonly Label hint=new(){Text="Roda: zoom. Arraste: mover.",AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(6,8,3,3)};
     /// <summary>Em uma barra com largura definida pela janela, esconde a dica em vez de tomar outra linha da prévia.</summary>
     internal void FitHint()
     {
-        int needed=Controls.Cast<Control>().Where(c=>c==hint||c.Visible).Sum(c=>c.PreferredSize.Width+c.Margin.Horizontal);
+        int needed=Controls.Cast<Control>().Sum(c=>c.PreferredSize.Width+c.Margin.Horizontal);
         hint.Visible=needed<=ClientSize.Width;
     }
     internal ZoomBar(params CachedPreview[] previews)
@@ -18,7 +18,7 @@ internal sealed class ZoomBar : FlowLayoutPanel
         Controls.Add(Command("−","Diminuir zoom",()=>previews[0].ZoomBy(1/CachedPreview.ZoomStep)));
         Controls.Add(percent);
         Controls.Add(Command("+","Aumentar zoom",()=>previews[0].ZoomBy(CachedPreview.ZoomStep)));
-        Controls.Add(Command("Ajustar à tela","Ajustar o desenho à tela",()=>previews[0].ResetView()));
+        Controls.Add(Command("Ajustar","Ajustar o desenho à tela",()=>previews[0].ResetView()));
         Controls.Add(hint);
         foreach(var source in previews)source.ViewChanged+=(_,_)=>{
             foreach(var other in previews)if(other!=source)other.SetView(source.View);

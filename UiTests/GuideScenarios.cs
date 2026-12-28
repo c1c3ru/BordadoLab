@@ -5,12 +5,12 @@ internal static partial class Program
     /// <summary>Boas-vindas, etapas, retorno das mensagens e conversão em um clique.</summary>
     private static async Task ExerciseGuide(Form form,string path)
     {
-        var sample=Find<Button>(form,"Abrir exemplo");
+        var sample=Item(form,"Abrir exemplo");
         var convert=Find<Button>(form,"Converter para bordadeira…");
-        var help=Find<Button>(form,"Como usar");
+        var help=Item(form,"Como usar");
         var start=Find<Button>(form,"Testar com o exemplo");
-        var line=Find<Button>(form,"Salvar DST experimental (linha)…");
-        var decorations=Find<Button>(form,"Salvar DST de adornos (teste)…");
+        var line=Item(form,"Salvar DST experimental (linha)…");
+        var decorations=Item(form,"Salvar DST de adornos (teste)…");
         var thread=Find<CheckBox>(form,"Linha (Tatami)");
         var sequin=Find<CheckBox>(form,"Lantejoulas");
         var bead=Find<CheckBox>(form,"Miçangas");
@@ -38,12 +38,20 @@ internal static partial class Program
         Check(start.Visible&&!preview.Visible&&help.Text=="Voltar ao desenho","Instructions must be available later.");
         help.PerformClick();
         Check(!start.Visible&&preview.Visible&&thread.Enabled,"Returning must keep the art.");
+        help.PerformClick();
+        var back=Find<Button>(form,"Voltar ao desenho");NamedAndTabbable(back);back.PerformClick();
+        Check(!start.Visible&&preview.Visible,"The instructions need their own way back.");
 
         // Linha: um clique simula e chega à revisão de cobertura; cancelar mantém o resultado.
         thread.Checked=true;
         Steps("concluída|concluída|etapa atual|pendente");
         await ConvertAndCancel(form,convert);
         await Wait(()=>sample.Enabled&&line.Enabled,"line conversion");
+        Steps("concluída|concluída|etapa atual|pendente");
+        // Conferir só termina quando o operador fecha a revisão de cobertura, não ao simular.
+        form.BeginInvoke(Find<Button>(form,"Revisar cobertura…").PerformClick);
+        Find<Button>(await Modal(form,"Cobertura da arte"),"Fechar").PerformClick();
+        await Wait(()=>form.CanFocus,"close the coverage review");
         Steps("concluída|concluída|concluída|etapa atual");
 
         // Adornos: a reserva obrigatória é marcada à vista, e o mapeamento continua exigido.
@@ -52,7 +60,7 @@ internal static partial class Program
         await ConvertAndCancel(form,convert);
         await Wait(()=>sample.Enabled&&decorations.Enabled,"decoration conversion");
         Check(reserve.Checked,"Conversion must show the required reserve.");
-        CancelDecoration(form,convert);
+        CancelDecoration(form,convert.PerformClick);
         Check(decorations.Enabled,"Canceling the mapping must preserve the plan.");
         Console.WriteLine("PASS welcome area, step states, message headings and one-click conversion");
     }

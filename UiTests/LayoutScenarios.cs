@@ -9,7 +9,7 @@ namespace BordadoLab.UiTests;
 /// As teclas são mensagens enviadas ao controle com foco desta janela; nada fora do processo é acionado.</summary>
 internal static partial class Program
 {
-    private const int Tab=0x09,Space=0x20,Home=0x24,Down=0x28,Escape=0x1B;
+    private const int Tab=0x09,Enter=0x0D,Space=0x20,Home=0x24,Down=0x28,Escape=0x1B;
     [DllImport("user32.dll")] private static extern IntPtr GetFocus();
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window,uint message,IntPtr key,IntPtr data);
 
@@ -43,6 +43,23 @@ internal static partial class Program
         throw new InvalidOperationException($"Tab não alcança {Describe(wanted)}. Caminho: {string.Join(" > ",path.Distinct())}");
     }
     private static async Task PressByKeyboard(Form form,Control wanted){await TabTo(form,wanted);await Key(Space);}
+
+    /// <summary>Abre o menu do botão e escolhe o comando só com o teclado.</summary>
+    private static async Task ChooseByKeyboard(Form form,string button,string command)
+    {
+        var opener=Find<Button>(form,button);var item=Item(form,command);var menu=opener.ContextMenuStrip!;
+        await PressByKeyboard(form,opener);
+        await Wait(()=>menu.Visible,"abrir o menu "+button);
+        for(int i=0;i<menu.Items.Count&&!item.Selected;i++)await Key(Down);
+        Check(item.Selected,$"As setas não alcançam {command}.");
+        if(captures!=null){
+            using var image=new Bitmap(menu.Width,menu.Height,PixelFormat.Format32bppArgb);
+            menu.DrawToBitmap(image,new(Point.Empty,image.Size));
+            image.Save(Path.Combine(captures,$"{scaleName.TrimEnd('%')}-menu-{button.Replace(' ','-')}.png"),ImageFormat.Png);
+        }
+        await Key(Enter);
+        await Wait(()=>!menu.Visible,"fechar o menu "+button);
+    }
 
     private static async Task<Form> Modal(Form owner,string title)
     {
@@ -118,7 +135,12 @@ internal static partial class Program
             if(empty>60*form.DeviceDpi/96)problems.Add($"{scaleName} · {name}: {empty} px vazios no fim da janela");
         }
         foreach(var canvas in Descendants(form).Where(c=>c.Visible&&c.GetType().Name.Contains("Preview")))
-            if(canvas.Height<60*form.DeviceDpi/96)problems.Add($"{scaleName} · {name}: prévia com {canvas.Height} px de altura");
+            // Na janela principal, a prévia é o centro do trabalho: não pode ceder a altura aos cartões.
+            if(canvas.Height<(name.StartsWith("principal",StringComparison.Ordinal)?110:60)*form.DeviceDpi/96)problems.Add($"{scaleName} · {name}: prévia com {canvas.Height} px de altura");
+        foreach(var card in Descendants(form).Where(c=>c.Visible&&c.AutoSize&&c.GetType().Name=="Card")){
+            int empty=card.Height-card.Controls.Cast<Control>().Where(c=>c.Visible).Max(c=>c.Bottom);
+            if(empty>60*form.DeviceDpi/96)problems.Add($"{scaleName} · {name}: cartão com {empty} px vazios");
+        }
         if(captures==null)return;
         using var image=new Bitmap(form.Width,form.Height,PixelFormat.Format32bppArgb);
         form.DrawToBitmap(image,new(Point.Empty,image.Size));
@@ -145,10 +167,10 @@ internal static partial class Program
         await Audit(form,"principal-vazia");
 
         // Fluxo completo na janela mínima, sem mouse.
-        var sample=Find<Button>(form,"Abrir exemplo");
+        var sample=Item(form,"Abrir exemplo");
         var generate=Find<Button>(form,"Gerar simulação");
-        var decorations=Find<Button>(form,"Salvar DST de adornos (teste)…");
-        await PressByKeyboard(form,sample);
+        var decorations=Item(form,"Salvar DST de adornos (teste)…");
+        await ChooseByKeyboard(form,"Ferramentas","Abrir exemplo");
         await Wait(()=>sample.Enabled&&Find<CheckBox>(form,"Linha (Tatami)").Enabled,"abrir o exemplo pelo teclado");
         int deactivated=0;
         form.Deactivate+=(_,_)=>deactivated++;
@@ -173,7 +195,7 @@ internal static partial class Program
         foreach(var control in Descendants(form).Where(c=>c.Visible&&c.Enabled&&c.TabStop&&c is ButtonBase or NumericUpDown or ComboBox))
             if(control.Visible&&control.Enabled&&!reached.Contains(control))problems.Add($"{scaleName} · principal: Tab não alcança {Describe(control)}");
 
-        await PressByKeyboard(form,decorations);
+        await ChooseByKeyboard(form,"Mais opções","Salvar DST de adornos (teste)…");
         var coverage=await Modal(form,"Cobertura da arte");
         await AuditBoth(coverage,"cobertura");
         var proceed=Find<Button>(coverage,"Continuar para salvar (inspeção)");
@@ -211,13 +233,16 @@ internal static partial class Program
         await Wait(()=>!hoop.Visible&&sample.Enabled,"Esc fecha o bastidor");
         Check(Descendants(form).OfType<Label>().Any(l=>l.Text=="Exportação cancelada."),"Cancelamento sem aviso em texto.");
 
-        var help=Find<Button>(form,"Como usar");
-        await PressByKeyboard(form,help);
+        await ChooseByKeyboard(form,"Ferramentas","Como usar");
         await Wait(()=>Find<Button>(form,"Testar com o exemplo").Visible,"abrir as instruções pelo teclado");
         await AuditBoth(form,"principal-instrucoes");
-        await PressByKeyboard(form,help);
+        await PressByKeyboard(form,Find<Button>(form,"Voltar ao desenho"));
         await Wait(()=>!Find<Button>(form,"Testar com o exemplo").Visible,"voltar ao desenho pelo teclado");
         await AuditBoth(form,"principal-desenho");
+        // De estreita para larga: a mensagem muda de lugar e não pode guardar a altura anterior.
+        var screen=Screen.FromControl(form).WorkingArea;var narrow=form.Bounds;
+        form.Bounds=new(screen.Location,new(Math.Min(screen.Width,1200*form.DeviceDpi/96),Math.Min(screen.Height,800*form.DeviceDpi/96)));
+        await Audit(form,"principal-larga");form.Bounds=narrow;
 
         // Janelas abertas depois de seletores nativos, com os mesmos dados sintéticos.
         var art=new Drawing(new[]{new Contour("synthetic",new Pt[]{new(0,0),new(60,0),new(60,40),new(0,40)},true)});

@@ -22,44 +22,55 @@ internal sealed partial class MainForm : AppWindow
     private readonly IDrawingImporter pltImporter;
     private readonly PreviewCanvas preview=new(){Dock=DockStyle.Fill,AccessibleName="Prévia do desenho"};
     private readonly ZoomBar zoom;
-    private readonly Button open=new(){Text="Abrir desenho…",AutoSize=true};
-    private readonly Button sample=new(){Text="Abrir exemplo",AutoSize=true};
-    private readonly Button inspectDst=new(){Text="Visualizar DST (somente leitura)…",AutoSize=true};
-    private readonly Button compare=new(){Text="Comparar DXF e PLT…",AutoSize=true};
-    private readonly Button cancelWork=new(){Text="Cancelar operação",AutoSize=true,Enabled=false};
-    private readonly Button convert=new(){Text="Converter para bordadeira…",AutoSize=true,Enabled=false};
-    private readonly Button help=new(){Text="Como usar",AutoSize=true};
+    private readonly ActionButton open=new(){Text="Abrir…",AccessibleName="Abrir desenho"};
+    private readonly ActionButton tools=new(){Text="Ferramentas",ContextMenuStrip=new()};
+    private readonly ActionButton more=new(){Text="Mais opções",ContextMenuStrip=new(),Dock=DockStyle.Fill};
+    private readonly ToolStripMenuItem sample=new("Abrir exemplo");
+    private readonly ToolStripMenuItem inspectDst=new("Visualizar DST (somente leitura)…");
+    private readonly ToolStripMenuItem compare=new("Comparar DXF e PLT…");
+    private readonly ToolStripMenuItem help=new("Como usar");
+    private readonly ActionButton cancelWork=new(){Text="Cancelar operação",Enabled=false,Visible=false,Anchor=AnchorStyles.Right};
+    private readonly ActionButton convert=new(primary:true){Text="Converter para bordadeira…",Enabled=false,Dock=DockStyle.Fill,MinimumSize=new Size(0,46)};
     private readonly WelcomePanel welcome=new(){Dock=DockStyle.Fill};
-    private readonly Label[] steps=Enumerable.Range(0,StepNames.Length).Select(_=>Section("")).ToArray();
+    private readonly StepLabel[] steps=StepNames.Select((name,i)=>new StepLabel(i+1,name,i==StepNames.Length-1)).ToArray();
     private readonly Label tone=new(){AutoSize=true,Visible=false,Font=new Font("Segoe UI",10,FontStyle.Bold)};
     private readonly ProgressBar progress=new(){Dock=DockStyle.Fill,Style=ProgressBarStyle.Marquee,Visible=false,AccessibleName="Operação em andamento"};
-    private readonly Button generate=new(){Text="Gerar simulação",AutoSize=true,Enabled=false};
-    private readonly Button reviewCoverage=new(){Text="Revisar cobertura…",AutoSize=true,Enabled=false};
-    private readonly Button export=new(){Text="Salvar CSV de simulação…",AutoSize=true,Enabled=false};
-    private readonly Button exportDst=new(){Text="Salvar DST experimental (linha)…",AutoSize=true,Enabled=false};
-    private readonly Button exportDecorations=new(){Text="Salvar DST de adornos (teste)…",AutoSize=true,Enabled=false};
-    private readonly CheckBox reserve=new(){Text="Reservar 0,2 mm por lado para DST",AutoSize=true};
-    private readonly CheckBox thread=new(){Text="Linha (Tatami)",AutoSize=true};
-    private readonly CheckBox sequin=new(){Text="Lantejoulas",AutoSize=true};
-    private readonly CheckBox bead=new(){Text="Miçangas",AutoSize=true};
-    private readonly CheckBox beadOutline=new(){Text="Miçangas no contorno",AutoSize=true};
+    // Dividem o mesmo lugar: sem resultado, simular; com resultado, revisar.
+    private readonly ActionButton generate=new(){Text="Gerar simulação",Enabled=false,Dock=DockStyle.Fill};
+    private readonly ActionButton reviewCoverage=new(){Text="Revisar cobertura…",Enabled=false,Visible=false,Dock=DockStyle.Fill};
+    private readonly ToolStripMenuItem export=new("Salvar CSV de simulação…"){Enabled=false};
+    private readonly ToolStripMenuItem exportDst=new("Salvar DST experimental (linha)…"){Enabled=false};
+    private readonly ToolStripMenuItem exportDecorations=new("Salvar DST de adornos (teste)…"){Enabled=false};
+    private readonly Switch reserve=new(){Text="Reservar 0,2 mm por lado para DST"};
+    private readonly Switch thread=new(Mark.Line){Text="Linha (Tatami)"};
+    private readonly Switch sequin=new(Mark.Sequin){Text="Lantejoulas"};
+    private readonly Switch bead=new(Mark.Bead){Text="Miçangas"};
+    private readonly Switch beadOutline=new(){Text="Miçangas no contorno"};
     private readonly NumericUpDown sequinStep=Numeric(2.40m,0.10m,30m);
     private readonly NumericUpDown beadDiameter=Numeric(2m,0.10m,30m);
     private readonly NumericUpDown spacing=Numeric(0.40m,0.05m,20m);
     private readonly NumericUpDown stitch=Numeric(3m,0.10m,20m);
     private readonly NumericUpDown diameter=Numeric(3m,0.10m,30m);
     private readonly NumericUpDown gap=Numeric(0.40m,0m,20m);
-    private readonly CheckBox outlines=new(){Text="Mostrar contornos",Checked=true,AutoSize=true,Margin=new Padding(3,0,12,0)};
-    private readonly Label fileName=new(){Text="Nenhum desenho carregado",AutoSize=true,Font=new Font("Segoe UI",13,FontStyle.Bold)};
-    private readonly Label metrics=new(){Text="—",AutoSize=true};
-    private readonly TableLayoutPanel threadFields=Measures(),sequinFields=Measures(),beadFields=Measures(),gapFields=Measures();
-    private readonly FlowLayoutPanel decorationFields=new(){AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Margin=new Padding(20,6,0,3)};
-    private readonly Label stepLabel;
-    private readonly Label saveHint=new(){AutoSize=true};
-    private readonly Label status=new(){Text="Abra um desenho CDR, DXF ou PLT para começar.",AutoSize=true,MaximumSize=new Size(350,0)};
-    private readonly Label warning=new(){Text="Experimental: use os arquivos só para análise, não na máquina.",AutoSize=true,MaximumSize=new Size(350,0),ForeColor=Color.DarkRed};
-    private static readonly string[] StepNames={"1. Desenho","2. Materiais (medidas em mm)","3. Converter","4. Salvar"};
-    private bool showHelp,saved;
+    private readonly CheckBox outlines=new(){Text="Mostrar contornos",Checked=true,AutoSize=true,Margin=new Padding(6,7,3,0)};
+    // Altura fixa: um nome longo termina em reticências, com o texto inteiro ao passar o mouse.
+    private readonly Label fileName=new(){Text="Nenhum desenho carregado",AutoEllipsis=true,Height=26,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,Font=new Font("Segoe UI",11,FontStyle.Bold)};
+    private readonly Label metrics=new(){Text=NoArt,AutoSize=true,ForeColor=Theme.Muted};
+    private readonly TableLayoutPanel threadFields=Measures(),sequinFields=Measures(),beadFields=Measures();
+    private readonly Card decorationFields=new(),feedback=new(){MinimumSize=new Size(0,66)};
+    private readonly Control stepField;
+    private readonly (Card Card,Label Count,Label Text) threadTile=Tile(),sequinTile=Tile(),beadTile=Tile();
+    private readonly FlowLayoutPanel tiles=new(){AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Margin=new Padding(0)};
+    private readonly TableLayoutPanel results=new(){Dock=DockStyle.Fill,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=2,RowCount=2,Margin=new Padding(0,8,0,0)};
+    private readonly FlowLayoutPanel legend=new(){Dock=DockStyle.Fill,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Margin=new Padding(0,6,0,0)};
+    private readonly MarkLabel closedKey=new(Mark.Closed,"Fechado"),openKey=new(Mark.Open,"Aberto (excluído)"),
+        threadKey=new(Mark.Line,"Linha"),sequinKey=new(Mark.Sequin,"Lantejoulas"),beadKey=new(Mark.Bead,"Miçangas");
+    private readonly ToolStripMenuItem saveHint=new(){Enabled=false};
+    private readonly Label status=new(){Text="Abra um desenho CDR, DXF ou PLT para começar.",AutoSize=true};
+    private readonly Label warning=new(){Text="Experimental: use os arquivos só para análise, não na máquina.",AutoSize=true,ForeColor=Theme.Caution,Font=new Font("Segoe UI",10,FontStyle.Bold)};
+    private const string NoArt="Abra um arquivo para começar";
+    private static readonly string[] StepNames={"Desenho","Materiais","Conferir","Salvar"};
+    private bool showHelp,reviewed,saved;
     private Drawing? drawing;
     private MaterialPlan? plan;
     private CoverageReport? coverage;
@@ -75,70 +86,20 @@ internal sealed partial class MainForm : AppWindow
         Text=$"BordadoLab {Application.ProductVersion.Split('+')[0]} — Digitalização experimental";
         MinimumSize=new Size(850,660);Size=new Size(1200,800);
         StartPosition=FormStartPosition.CenterScreen;
-        var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Padding=new Padding(12)};
-        root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,365));
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        var sidebar=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(4,4,10,4)};
-        sidebar.Controls.Add(updateNow);sidebar.Controls.Add(fileName);sidebar.Controls.Add(metrics);
-        sidebar.Controls.Add(steps[0]);
-        sidebar.Controls.Add(Row(open,sample));
-        sidebar.Controls.Add(steps[1]);
-        // Linhas fixas: em um painel de fluxo, mostrar um campo oculto pode mudar a ordem.
-        var materials=new TableLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=1,Margin=new Padding(0)};
-        var rows=new Control[]{thread,threadFields,sequin,sequinFields,bead,beadFields,decorationFields};
-        materials.RowCount=rows.Length;
-        for(int i=0;i<rows.Length;i++){
-            materials.RowStyles.Add(new RowStyle(SizeType.AutoSize));materials.Controls.Add(rows[i],0,i);
-        }
-        sidebar.Controls.Add(materials);
-        AddMeasure(threadFields,"Distância entre linhas",spacing,"Distância entre linhas (mm)");
-        AddMeasure(threadFields,"Comprimento máximo",stitch,"Comprimento máx. do ponto (mm)");
-        AddMeasure(sequinFields,"Diâmetro",diameter,"Diâmetro da lantejoula (mm)");
-        stepLabel=AddMeasure(sequinFields,"Passo (sobrepostas)",sequinStep,"Passo entre lantejoulas (mm)");
-        AddMeasure(beadFields,"Diâmetro",beadDiameter,"Diâmetro da miçanga (mm)");
-        beadFields.RowCount++;beadFields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        beadFields.Controls.Add(beadOutline,0,beadFields.RowCount-1);beadFields.SetColumnSpan(beadOutline,2);
-        AddMeasure(gapFields,"Folga entre peças",gap,"Folga entre peças (mm)");
-        gapFields.Margin=new Padding(0);
-        decorationFields.Controls.Add(gapFields);decorationFields.Controls.Add(reserve);
-        sidebar.Controls.Add(steps[2]);
-        sidebar.Controls.Add(Row(convert));
-        sidebar.Controls.Add(Row(generate,cancelWork));sidebar.Controls.Add(reviewCoverage);
-        sidebar.Controls.Add(steps[3]);
-        sidebar.Controls.Add(saveHint);
-        sidebar.Controls.Add(export);sidebar.Controls.Add(exportDst);
-        sidebar.Controls.Add(exportDecorations);
-        sidebar.Controls.Add(Section("Outras ferramentas"));
-        sidebar.Controls.Add(compare);sidebar.Controls.Add(inspectDst);sidebar.Controls.Add(help);sidebar.Controls.Add(findUpdate);
-        // Fora da rolagem: resultado, erros e aviso de uso ficam sempre à vista.
-        var footer=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,
-            BackColor=SystemColors.Window,Margin=new Padding(0,6,0,0),Padding=new Padding(6)};
-        // O espaço da barra é fixo para a janela não se mexer a cada operação.
-        var progressSpace=new Panel{Size=new Size(320,8)};progressSpace.Controls.Add(progress);
-        footer.Controls.Add(progressSpace);footer.Controls.Add(tone);
-        footer.Controls.Add(status);footer.Controls.Add(warning);
-        var left=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=new Padding(0)};
-        left.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        left.RowStyles.Add(new RowStyle(SizeType.Percent,100));left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        left.Controls.Add(sidebar,0,0);left.Controls.Add(footer,0,1);
-        root.Controls.Add(left,0,0);
-        var right=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=3,ColumnCount=1,Padding=new Padding(8,0,0,0)};
-        right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        BackColor=Theme.Back;ForeColor=Theme.Text;
         zoom=new ZoomBar(preview){Dock=DockStyle.Fill};
-        var art=new Panel{Dock=DockStyle.Fill,Margin=new Padding(0)};art.Controls.Add(preview);art.Controls.Add(welcome);
-        right.Controls.Add(zoom,0,0);right.Controls.Add(art,0,1);
-        var legend=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Padding=new Padding(8)};
-        legend.Controls.Add(outlines);
-        legend.Controls.Add(new Label{Text="● Fechado",ForeColor=Color.FromArgb(45,91,151),AutoSize=true});
-        legend.Controls.Add(new Label{Text="● Aberto (excluído)",ForeColor=Color.Firebrick,AutoSize=true});
-        legend.Controls.Add(new Label{Text="● Linha e lantejoulas",ForeColor=Color.Teal,AutoSize=true});
-        legend.Controls.Add(new Label{Text="◆ Miçangas",ForeColor=Color.Indigo,AutoSize=true});
-        right.Controls.Add(legend,0,2);
-        root.Controls.Add(right,1,0);Controls.Add(root);
-        convert.EnabledChanged+=(_,_)=>Highlight(convert);Highlight(convert);
+        zoom.Controls.Add(outlines);zoom.Controls.SetChildIndex(outlines,zoom.Controls.Count-2);
+        zoom.SizeChanged+=(_,_)=>zoom.FitHint();
+        var root=Stack(SizeType.AutoSize,SizeType.Absolute,SizeType.Percent);
+        root.RowStyles[1].Height=1;
+        root.Controls.Add(Header(),0,0);
+        root.Controls.Add(new Panel{Dock=DockStyle.Fill,BackColor=Theme.Border,Margin=new Padding(0)},0,1);
+        var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Padding=new Padding(14,12,14,12),Margin=new Padding(0)};
+        body.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,352));
+        body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        body.Controls.Add(Sidebar(out stepField,out var materials),0,0);body.Controls.Add(Workspace(),1,0);
+        root.Controls.Add(body,0,2);Controls.Add(root);
         AllowDrop=true;
         DragEnter+=(_,e)=>e.Effect=!busy&&DroppedFile(e)!=null?DragDropEffects.Copy:DragDropEffects.None;
         // Adiar libera o Explorer antes de abrir janelas ou processar o arquivo.
@@ -160,6 +121,7 @@ internal sealed partial class MainForm : AppWindow
         // O painel some ao abrir a arte: levar o foco à próxima etapa.
         welcome.OpenArt.Click+=async (_,_)=>{await ChooseDrawing();if(thread.Enabled)thread.Select();};
         welcome.OpenSample.Click+=async (_,_)=>{await OpenSample();if(thread.Enabled)thread.Select();};
+        welcome.Back.Click+=(_,_)=>{showHelp=false;RefreshGuide();preview.Select();};
         help.Click+=(_,_)=>{showHelp=!showHelp;RefreshGuide();};
         convert.Click+=async (_,_)=>await ConvertDrawing();
         compare.Click+=async (_,_)=>await CompareDrawings();
@@ -170,13 +132,20 @@ internal sealed partial class MainForm : AppWindow
         findUpdate.Click+=async (_,_)=>await FindUpdate();
         updateNow.Click+=async (_,_)=>await InstallUpdate();
         cancelWork.Click+=(_,_)=>CancelWork();
-        generate.Click+=async (_,_)=>await Generate();
+        generate.Click+=async (_,_)=>{
+            // Ao terminar, a revisão ocupa o lugar deste botão e recebe o foco dele.
+            bool focused=generate.Focused;await Generate();
+            if(focused&&plan!=null)reviewCoverage.Select();
+        };
         reviewCoverage.Click+=(_,_)=>ReviewCoverage(false);
         export.Click+=(_,_)=>Export();
         exportDst.Click+=async (_,_)=>await ExportDst();
         exportDecorations.Click+=async (_,_)=>await ExportDecorations();
-        WrapText(sidebar,sidebar);WrapText(footer,footer);WrapText(welcome,welcome);
+        WrapText(materials,materials);WrapText(feedback,feedback);WrapText(welcome,welcome);WrapText(legend,legend);
+        // Fora do cálculo de layout em curso, que ignoraria a mudança de lugar.
+        results.SizeChanged+=(_,_)=>{if(IsHandleCreated)BeginInvoke(ArrangeResults);};
         RefreshFields();RefreshSaveHint();
+        ActiveControl=welcome.OpenArt;
     }
 
     private static NumericUpDown Numeric(decimal value,decimal min,decimal max)=>new(){
@@ -191,42 +160,161 @@ internal sealed partial class MainForm : AppWindow
         n.AccessibleName=label;
         panel.Controls.Add(new Label{Text=label,AutoSize=true});panel.Controls.Add(n);return panel;
     }
-    private static Label Section(string text)=>new(){Text=text,AutoSize=true,Font=new Font("Segoe UI",10,FontStyle.Bold),Margin=new Padding(3,14,3,3)};
+    private static TableLayoutPanel Stack(params SizeType[] rows){
+        var stack=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=rows.Length,Margin=new Padding(0)};
+        stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        foreach(var type in rows)stack.RowStyles.Add(new RowStyle(type,100));
+        return stack;
+    }
     private static TableLayoutPanel Measures(){
-        var table=new TableLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=2,Margin=new Padding(20,0,0,3)};
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,170));table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var table=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=2,Margin=new Padding(0,4,0,0)};
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
         return table;
     }
-    private static Label AddMeasure(TableLayoutPanel table,string text,NumericUpDown input,string accessibleName){
-        input.AccessibleName=accessibleName;
-        int row=table.RowCount++;
-        table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var label=new Label{Text=text,AutoSize=true,Anchor=AnchorStyles.Left};
-        table.Controls.Add(label,0,row);table.Controls.Add(input,1,row);return label;
+    private static Control Measure(string text,NumericUpDown input,string accessibleName){
+        input.AccessibleName=accessibleName;input.Anchor=AnchorStyles.Left|AnchorStyles.Right;
+        var field=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=2,Margin=new Padding(0)};
+        field.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));field.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var label=new Label{Text=text,AutoSize=true,ForeColor=Theme.Muted,Margin=new Padding(0,0,0,2)};
+        field.Controls.Add(label,0,0);field.SetColumnSpan(label,2);
+        field.Controls.Add(input,0,1);
+        field.Controls.Add(new Label{Text="mm",AutoSize=true,ForeColor=Theme.Muted,Anchor=AnchorStyles.Left,Margin=new Padding(0,0,8,0)},1,1);
+        return field;
+    }
+    private static Card MaterialCard(params Control[] rows){
+        var card=new Card();card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        for(int i=0;i<rows.Length;i++){card.RowStyles.Add(new RowStyle(SizeType.AutoSize));card.Controls.Add(rows[i],0,i);}
+        return card;
+    }
+    private static (Card,Label,Label) Tile(){
+        var count=new Label{AutoSize=true,Font=new Font("Segoe UI",14,FontStyle.Bold),Margin=new Padding(0)};
+        var text=new Label{AutoSize=true,ForeColor=Theme.Muted,Margin=new Padding(0)};
+        var card=new Card{Dock=DockStyle.None,Visible=false,Margin=new Padding(0,0,8,8),Padding=new Padding(12,6,12,8)};
+        card.Controls.Add(count);card.Controls.Add(text);return (card,count,text);
+    }
+    private Control Header(){
+        var bar=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=3,RowCount=1,
+            BackColor=Theme.Surface,Padding=new Padding(16,8,12,8),Margin=new Padding(0)};
+        bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var path=new TableLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=steps.Length,RowCount=1,Anchor=AnchorStyles.None,Margin=new Padding(0),AccessibleName="Etapas"};
+        for(int i=0;i<steps.Length;i++){path.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));path.Controls.Add(steps[i],i,0);}
+        tools.ContextMenuStrip!.Items.AddRange([sample,help,new ToolStripSeparator(),compare]);
+        tools.ContextMenuStrip.Items.Add(inspectDst);
+        tools.ContextMenuStrip.Items.AddRange([new ToolStripSeparator(),findUpdate]);
+        tools.Anchor=AnchorStyles.Right;
+        bar.Controls.Add(new Label{Text="BordadoLab",AutoSize=true,Anchor=AnchorStyles.Left,Font=new Font("Segoe UI",13,FontStyle.Bold)},0,0);
+        bar.Controls.Add(path,1,0);bar.Controls.Add(tools,2,0);
+        return bar;
+    }
+    private Control Sidebar(out Control step,out Panel scroller){
+        var art=new Card{ColumnCount=2};
+        art.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));art.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        art.Controls.Add(fileName,0,0);art.Controls.Add(open,1,0);art.Controls.Add(metrics,0,1);art.SetColumnSpan(metrics,2);
+        threadFields.Controls.Add(Measure("Distância entre linhas",spacing,"Distância entre linhas (mm)"),0,0);
+        threadFields.Controls.Add(Measure("Ponto máximo",stitch,"Comprimento máx. do ponto (mm)"),1,0);
+        sequinFields.Controls.Add(Measure("Diâmetro",diameter,"Diâmetro da lantejoula (mm)"),0,0);
+        step=Measure("Passo (sobrepostas)",sequinStep,"Passo entre lantejoulas (mm)");sequinFields.Controls.Add(step,1,0);
+        beadFields.Controls.Add(Measure("Diâmetro",beadDiameter,"Diâmetro da miçanga (mm)"),0,0);
+        beadFields.Controls.Add(beadOutline,0,1);beadFields.SetColumnSpan(beadOutline,2);
+        var gaps=Measures();gaps.Margin=new Padding(0);gaps.Controls.Add(Measure("Folga entre peças",gap,"Folga entre peças (mm)"),0,0);
+        decorationFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        decorationFields.Controls.Add(gaps,0,0);decorationFields.Controls.Add(reserve,0,1);
+        // Linhas fixas: em um painel de fluxo, mostrar um campo oculto pode mudar a ordem.
+        var cards=Stack(SizeType.AutoSize,SizeType.AutoSize,SizeType.AutoSize,SizeType.AutoSize);
+        cards.Dock=DockStyle.Top;cards.AutoSize=true;cards.AutoSizeMode=AutoSizeMode.GrowAndShrink;
+        cards.Controls.Add(MaterialCard(thread,threadFields),0,0);cards.Controls.Add(MaterialCard(sequin,sequinFields),0,1);
+        cards.Controls.Add(MaterialCard(bead,beadFields),0,2);cards.Controls.Add(decorationFields,0,3);
+        scroller=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Margin=new Padding(0)};scroller.Controls.Add(cards);
+        more.ContextMenuStrip!.Items.AddRange([saveHint,new ToolStripSeparator(),export,exportDst]);
+        more.ContextMenuStrip.Items.Add(exportDecorations);
+        // Fora da rolagem: converter, simular ou revisar e salvar ficam sempre à vista.
+        var actions=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Height=42,Margin=new Padding(0)};
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,55));actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,45));
+        actions.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        var turn=new Panel{Dock=DockStyle.Fill,Margin=new Padding(0,3,4,3)};turn.Controls.Add(generate);turn.Controls.Add(reviewCoverage);
+        convert.Margin=new Padding(0,8,0,2);more.Margin=new Padding(4,3,0,3);
+        actions.Controls.Add(turn,0,0);actions.Controls.Add(more,1,0);
+        var side=Stack(SizeType.AutoSize,SizeType.AutoSize,SizeType.AutoSize,SizeType.Percent,SizeType.AutoSize,SizeType.AutoSize);
+        side.Controls.Add(updateNow,0,0);side.Controls.Add(art,0,1);
+        side.Controls.Add(new Label{Text="Materiais",AutoSize=true,ForeColor=Theme.Muted,Font=new Font("Segoe UI",10,FontStyle.Bold),Margin=new Padding(0,4,0,6)},0,2);
+        side.Controls.Add(scroller,0,3);side.Controls.Add(convert,0,4);side.Controls.Add(actions,0,5);
+        return side;
+    }
+    private Control Workspace(){
+        var canvas=new Panel{Dock=DockStyle.Fill,Margin=new Padding(0)};canvas.Controls.Add(preview);canvas.Controls.Add(welcome);
+        legend.Controls.AddRange([closedKey,openKey,threadKey,sequinKey,beadKey]);
+        var art=new Card{AutoSize=false,RowCount=3,Padding=new Padding(10),Margin=new Padding(0)};
+        art.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        art.RowStyles.Add(new RowStyle(SizeType.AutoSize));art.RowStyles.Add(new RowStyle(SizeType.Percent,100));art.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        art.Controls.Add(zoom,0,0);art.Controls.Add(canvas,0,1);art.Controls.Add(legend,0,2);
+        // O espaço da barra é fixo para a janela não se mexer a cada operação.
+        var bar=new Panel{Dock=DockStyle.Fill,Height=6,Margin=new Padding(3,4,3,0)};bar.Controls.Add(progress);
+        feedback.ColumnCount=2;feedback.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));feedback.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        feedback.Controls.Add(tone,0,0);feedback.Controls.Add(status,0,1);feedback.Controls.Add(bar,0,2);
+        feedback.Controls.Add(cancelWork,1,0);feedback.SetRowSpan(cancelWork,3);
+        tiles.Controls.AddRange([threadTile.Card,sequinTile.Card,beadTile.Card]);
+        results.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));results.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        results.RowStyles.Add(new RowStyle(SizeType.AutoSize));results.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        results.Controls.Add(tiles,0,0);results.Controls.Add(feedback,1,0);
+        var notice=new Card{ColumnCount=2,Margin=new Padding(0),Padding=new Padding(12,6,12,6)};notice.Recolor(Theme.CautionBack,Theme.Caution);
+        notice.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));notice.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        notice.Controls.Add(new Label{Text="⚠",AutoSize=true,ForeColor=Theme.Caution,Font=new Font("Segoe UI",10,FontStyle.Bold),AccessibleName="Atenção"},0,0);
+        notice.Controls.Add(warning,1,0);
+        var space=Stack(SizeType.Percent,SizeType.AutoSize,SizeType.AutoSize);space.Padding=new Padding(14,0,0,0);
+        space.Controls.Add(art,0,0);space.Controls.Add(results,0,1);space.Controls.Add(notice,0,2);
+        return space;
+    }
+    /// <summary>Mensagem ao lado dos números quando há largura; abaixo deles, na janela estreita.</summary>
+    private void ArrangeResults(){
+        var shown=tiles.Controls.Cast<Control>().Where(c=>c.Visible).ToArray();
+        int Numbers()=>shown.Sum(c=>c.PreferredSize.Width+c.Margin.Horizontal);
+        void Detail(bool whole){foreach(var tile in new[]{threadTile,sequinTile,beadTile})if(tile.Text.Tag is string text)tile.Text.Text=whole?text:text.Split(" · ")[0];}
+        results.SuspendLayout();
+        // Sem largura para uma só linha, ficam o número e o nome; as medidas continuam nos materiais.
+        Detail(true);if(Numbers()>results.Width)Detail(false);
+        bool beside=shown.Length==0||results.Width-Numbers()>=LogicalToDeviceUnits(300);
+        tiles.WrapContents=!beside;tiles.MaximumSize=beside?Size.Empty:new Size(Math.Max(1,results.Width),0);
+        var place=beside?new TableLayoutPanelCellPosition(1,0):new TableLayoutPanelCellPosition(0,1);
+        if(results.GetCellPosition(feedback)!=place){
+            results.SetCellPosition(feedback,place);
+            results.SetColumnSpan(feedback,beside?1:2);results.SetColumnSpan(tiles,beside?1:2);
+        }
+        results.ResumeLayout();
+    }
+    private void ShowResults(){
+        void Fill((Card Card,Label Count,Label Text) tile,int? count,string text){
+            tile.Card.Visible=count!=null;tile.Count.Text=$"{count:N0}";tile.Text.Tag=text;
+        }
+        Fill(threadTile,plan?.Runs?.Count,$"trajetos · {plan?.Runs?.Sum(r=>r.Points.Count):N0} posições");
+        Fill(sequinTile,plan?.Sequins?.Centers.Count,$"lantejoulas · Ø {plan?.Sequins?.Diameter:F2} mm");
+        Fill(beadTile,plan?.Beads?.Centers.Count,$"miçangas · Ø {plan?.Beads?.Diameter:F2} mm");
+        closedKey.Visible=drawing is {ClosedCount:>0};openKey.Visible=drawing is {OpenCount:>0};
+        threadKey.Visible=plan?.Runs!=null;sequinKey.Visible=plan?.Sequins!=null;beadKey.Visible=plan?.Beads!=null;
+        tiles.Visible=plan!=null;ArrangeResults();
     }
     private enum Tone { None, Done, Warning, Error }
     private void SetTone(Tone value){
         tone.Text=value switch{Tone.Done=>"✓ Pronto",Tone.Warning=>"⚠ Atenção",Tone.Error=>"✕ Não foi possível concluir",_=>""};
-        if(!SystemInformation.HighContrast)
-            tone.ForeColor=value switch{Tone.Done=>Color.DarkGreen,Tone.Warning=>Color.FromArgb(140,80,0),_=>Color.Firebrick};
+        var (ink,back)=value switch{Tone.Done=>(Theme.Good,Theme.GoodBack),Tone.Warning=>(Theme.Caution,Theme.CautionBack),
+            Tone.Error=>(Theme.Bad,Theme.BadBack),_=>(Theme.Border,Theme.Surface)};
+        tone.ForeColor=ink;feedback.Recolor(back,ink);
         tone.Visible=value!=Tone.None;
     }
     private void Say(Tone value,string text){status.Text=text;SetTone(value);}
     /// <summary>Marca as etapas prontas e a atual e mostra as instruções enquanto não há desenho.</summary>
     private void RefreshGuide(){
         bool art=drawing is {ClosedCount:>0},materials=art&&(thread.Checked||sequin.Checked||bead.Checked);
-        var done=new[]{art,materials,plan!=null,plan!=null&&saved};
+        // Simular não é conferir: a etapa só termina depois da revisão de cobertura.
+        var done=new[]{art,materials,plan!=null&&reviewed,plan!=null&&saved};
         int current=Array.IndexOf(done,false);
-        for(int i=0;i<steps.Length;i++){
-            steps[i].Text=(done[i]?"✓ ":i==current?"▶ ":"")+StepNames[i];
-            steps[i].AccessibleName=StepNames[i]+(done[i]?": concluída":i==current?": etapa atual":": pendente");
-            if(!SystemInformation.HighContrast)
-                steps[i].ForeColor=done[i]?Color.DarkGreen:i==current?Color.FromArgb(45,91,151):SystemColors.ControlText;
-        }
+        for(int i=0;i<steps.Length;i++)steps[i].Mark(done[i]?StepState.Done:i==current?StepState.Current:StepState.Pending);
+        generate.Visible=plan==null;reviewCoverage.Visible=plan!=null;
+        open.Text=drawing==null?"Abrir…":"Trocar…";open.AccessibleName=drawing==null?"Abrir desenho":"Trocar desenho";
         bool guide=!busy&&(drawing==null||showHelp);
-        welcome.Visible=guide;preview.Visible=!guide;
+        welcome.Visible=guide;preview.Visible=zoom.Visible=legend.Visible=!guide;welcome.Back.Visible=drawing!=null;
         help.Text=showHelp&&drawing!=null?"Voltar ao desenho":"Como usar";
         help.Enabled=!busy&&drawing!=null;
+        ShowResults();
     }
     private static string? DroppedFile(DragEventArgs e)=>
         e.Data?.GetData(DataFormats.FileDrop) is string[]{Length:1} files&&
@@ -251,7 +339,7 @@ internal sealed partial class MainForm : AppWindow
         decorationFields.Visible=sequin.Checked||bead.Checked;
         // O passo só vale com as miçangas no contorno; na malha comum, a folga define a distância.
         bool overlapped=sequin.Checked&&bead.Checked&&beadOutline.Checked;
-        sequinStep.Visible=stepLabel.Visible=overlapped;
+        stepField.Visible=overlapped;
         bool ready=!busy&&drawing is {ClosedCount:>0};
         thread.Enabled=sequin.Enabled=bead.Enabled=ready;
         spacing.Enabled=stitch.Enabled=ready&&thread.Checked;
@@ -264,7 +352,7 @@ internal sealed partial class MainForm : AppWindow
         RefreshGuide();
     }
     private void SetBusy(bool value){
-        busy=value;progress.Visible=value;cancelWork.Enabled=value&&work is {IsCancellationRequested:false};open.Enabled=!value;sample.Enabled=!value;compare.Enabled=!value;inspectDst.Enabled=!value;
+        busy=value;progress.Visible=cancelWork.Visible=value;cancelWork.Enabled=value&&work is {IsCancellationRequested:false};open.Enabled=!value;sample.Enabled=!value;compare.Enabled=!value;inspectDst.Enabled=!value;
         findUpdate.Enabled=updateNow.Enabled=!value;if(!value)progress.Style=ProgressBarStyle.Marquee;
         reviewCoverage.Enabled=!value&&coverage!=null;
         export.Enabled=!value&&plan!=null;
@@ -291,9 +379,9 @@ internal sealed partial class MainForm : AppWindow
         status.Text="Aguarde o término da operação para fechar.";
     }
     private void ClearPlan(){
-        plan=null;coverage=null;saved=false;reviewCoverage.Enabled=false;preview.Runs=null;preview.Sequins=null;preview.Beads=null;
+        plan=null;coverage=null;reviewed=saved=false;reviewCoverage.Enabled=false;preview.Runs=null;preview.Sequins=null;preview.Beads=null;
         preview.Invalidate();export.Enabled=false;exportDst.Enabled=false;exportDecorations.Enabled=false;RefreshSaveHint();RefreshGuide();
-        if(drawing!=null)status.Text=generate.Enabled?"Gere uma nova simulação.":"Marque um ou mais materiais.";
+        if(drawing!=null)status.Text=generate.Enabled?"Materiais escolhidos. Converta para a bordadeira ou gere a simulação para ver a prévia.":"Marque um ou mais materiais.";
     }
     private bool ConfirmComparisonSettings(out double s,out double l,out double d,out double g){
         using var settings=new AppWindow{Text="Medidas da comparação",StartPosition=FormStartPosition.CenterParent,
@@ -385,8 +473,8 @@ internal sealed partial class MainForm : AppWindow
             metrics.Text=$"{w:F1} × {h:F1} mm · {d.ClosedCount} fechados · {d.OpenCount} abertos";
             Say(d.OpenCount>0?Tone.Warning:Tone.Done,d.ClosedCount==0?"Sem áreas fechadas. Feche os contornos no editor e importe novamente.":
                 "Desenho aberto. Marque um ou mais materiais."+(d.OpenCount>0?" Contornos abertos serão excluídos.":""));
-        }catch(OperationCanceledException){fileName.Text="Nenhum desenho carregado";status.Text="Importação cancelada.";}
-        catch(Exception ex){fileName.Text="Nenhum desenho carregado";Say(Tone.Error,"Importação recusada: "+ex.Message);}
+        }catch(OperationCanceledException){fileName.Text="Nenhum desenho carregado";metrics.Text=NoArt;status.Text="Importação cancelada.";}
+        catch(Exception ex){fileName.Text="Nenhum desenho carregado";metrics.Text=NoArt;Say(Tone.Error,"Importação recusada: "+ex.Message);}
         finally{EndWork();}
     }
     private async Task Generate(){
@@ -405,14 +493,11 @@ internal sealed partial class MainForm : AppWindow
             preview.Runs=result.Runs;preview.Sequins=result.Sequins;preview.Beads=result.Beads;
             var items=new List<string>();
             if(chosen!=null)items.Add(chosen.Count==1?"Só 1 contorno escolhido.":$"Só {chosen.Count} contornos escolhidos.");
-            if(result.Runs is { } runs)items.Add($"{runs.Count:N0} trajetos · {runs.Sum(r=>r.Points.Count):N0} posições");
-            if(result.Sequins is { } s)items.Add($"{s.Centers.Count:N0} lantejoulas · Ø {s.Diameter:F2} mm");
-            if(result.Beads is { } b)items.Add($"{b.Centers.Count:N0} miçangas · Ø {b.Diameter:F2} mm");
             if(options.BeadOutline)items.Add("Miçangas no contorno."+(options.Sequins?$" Lantejoulas em fileiras a cada {options.SequinStep:F2} mm.":""));
             else if(options.Sequins&&options.Beads)items.Add("Adornos alternados na malha do maior diâmetro.");
+            if(d.OpenCount>0)items.Add(d.OpenCount+" contornos abertos excluídos.");
+            items.Add(diagnostic.HasWarnings?"Atenção: revise a cobertura por região.":"Revise a cobertura antes de salvar.");
             status.Text=string.Join(Environment.NewLine,items);
-            if(d.OpenCount>0)status.Text+="\n"+d.OpenCount+" contornos abertos excluídos.";
-            status.Text+=diagnostic.HasWarnings?"\nAtenção: revise a cobertura por região.":"\nRevise a cobertura antes de salvar.";
             SetTone(diagnostic.HasWarnings||d.OpenCount>0?Tone.Warning:Tone.Done);
             preview.Invalidate();
         }catch(OperationCanceledException){ClearPlan();status.Text="Simulação cancelada. Gere uma nova quando quiser.";}
@@ -424,7 +509,6 @@ internal sealed partial class MainForm : AppWindow
             Say(Tone.Error,"Não foi possível gerar: "+ex.Message+reset);
         }
         finally{EndWork();}
-        if(plan!=null)(exportDecorations.Parent as ScrollableControl)?.ScrollControlIntoView(exportDecorations);
     }
     /// <summary>Do desenho ao DST em um clique; as conferências antes de salvar continuam as mesmas.</summary>
     private async Task ConvertDrawing(){
@@ -443,6 +527,7 @@ internal sealed partial class MainForm : AppWindow
         if(answer==DialogResult.Retry){_=ApplyChoice(dialog.Chosen,forSaving?route:"");return false;}
         bool accepted=answer==DialogResult.OK;
         if(forSaving&&!accepted)status.Text="Salvamento cancelado; revise a cobertura.";
+        else{reviewed=true;RefreshGuide();}
         return accepted;
     }
     /// <summary>Simula só os contornos escolhidos e retoma o caminho de onde a revisão foi aberta.</summary>

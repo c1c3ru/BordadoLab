@@ -100,6 +100,6 @@ internal sealed class PreviewCanvas : CachedPreview
         g.DrawLine(Pens.Gray,16,Height-18,16+len,Height-18);
         g.DrawLine(Pens.Gray,16,Height-22,16,Height-14);
         g.DrawLine(Pens.Gray,16+len,Height-22,16+len,Height-14);
-        g.DrawString($"{ruler:g} mm",Font,Brushes.DimGray,16,Height-38);
+        g.DrawString($"{ruler:g} mm",Font,Brushes.DimGray,16,Height-22-Font.Height);
     }
 }

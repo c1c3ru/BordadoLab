@@ -2,6 +2,18 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.7.0
+
+Tela principal nova. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- As quatro etapas ficam sempre visíveis no alto: Desenho, Materiais, Conferir e Salvar. **Conferir** só é concluída depois da revisão da cobertura.
+- Cada material tem um cartão com chave de ligar e desligar e as medidas em mm.
+- **Converter para bordadeira…** fica fixo embaixo, sem depender da rolagem.
+- A quantidade de lantejoulas, miçangas e trajetos aparece em destaque abaixo da prévia.
+- A tela inicial tem uma área para arrastar o desenho.
+- **Ferramentas** reúne exemplo, instruções, comparação, visualização de DST e atualização. **Mais opções** reúne os salvamentos avulsos. Nenhuma função foi removida.
+- Os cálculos e os arquivos gerados são os mesmos da 0.6.0.
+
 ## 0.6.0
 
 Miçangas no contorno. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

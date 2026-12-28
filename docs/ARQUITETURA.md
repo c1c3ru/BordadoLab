@@ -104,8 +104,9 @@ Todos em `BordadoLab.Core`, sem dependência de WinForms. Responsabilidade de ca
 
 Janela principal e diálogos em `BordadoLab.Desktop` (WinForms). `MainForm` recebe os dois importadores no construtor; todos os trabalhos longos correm em `Task.Run` com o token da operação ativa.
 
-- `Program.cs` — Ponto de entrada (`[STAThread]`, `Application.Run(new MainForm(new DxfImporter(), new PltImporter()))`) e `MainForm`: barra lateral (abrir DXF/PLT, exemplo, comparar, inspecionar DST, materiais e parâmetros, gerar, revisar cobertura, exportar CSV/DST) e prévia. Orquestra importação, simulação, cobertura, exportações e cancelamento; invalida o plano a cada mudança de material ou parâmetro; só habilita cada exportação quando o plano correspondente é válido.
+- `Program.cs` — Ponto de entrada (`[STAThread]`, `Application.Run(new MainForm(new DxfImporter(), new PltImporter()))`) e `MainForm`: etapas no alto, cartões de materiais e parâmetros, conversão, prévia com resultados e os menus Ferramentas (exemplo, instruções, comparar, inspecionar DST, atualizar) e Mais opções (exportar CSV/DST) (BL-032). Orquestra importação, simulação, cobertura, exportações e cancelamento; invalida o plano a cada mudança de material ou parâmetro; só habilita cada exportação quando o plano correspondente é válido.
 - `MainForm.Update.cs` e `UpdateDialog.cs` — Aviso e instalação da última release; a consulta, o download e a troca ficam em `Core/AppUpdate.cs` (BL-028).
+- `Theme.cs` e `ThemedControls.cs` — Cores, com as do Windows em alto contraste, e controles da janela principal: cartão, botão com menu, chave, etapa e legenda (BL-032).
 - `WelcomePanel.cs` — Instruções na área da prévia enquanto não há desenho aberto (BL-027).
 - `AppWindow.cs` — Base de todas as janelas: escala manual por DPI aplicada uma única vez ao carregar (`AutoScaleMode.None`; fator `DeviceDpi/96`), quebra de textos na largura disponível e garantia de que nenhuma janela abre maior que a área útil do tela.
 - `PreviewCanvas.cs` — Prévia do desenho e do plano: contornos fechados/abertos, trajetos Tatami, centros de adornos, régua em mm, com cores distintas por tipo (vermelho tracejado para abertos excluídos).
@@ -183,6 +184,7 @@ Nota: `ci.yml` usa `actions/checkout@v4`, `actions/setup-dotnet@v4` e `actions/s
 | BL-010 — DST de adornos | `Core/DstExport.cs` (`EncodeDecorations`), `Desktop/DecorationDialog.cs`, `docs/BL010_DST_ADORNOS.md` |
 | BL-024 — fixtures de controle | `Tests/FixturePair.cs` (par de fixtures via `--dst-fixture`) |
 | BL-023 — estrutura da importação | `Core/DxfImporter.cs` (`ValidateSections`), `Core/PltImporter.cs` |
+| BL-032 — tela principal | `Desktop/Program.cs`, `Desktop/Theme.cs`, `Desktop/ThemedControls.cs`, `Desktop/WelcomePanel.cs` |
 | BL-026 — abertura de CDR | `Core/CdrImporter.cs`, `Desktop/Program.cs` |
 | BL-020 — precisão das curvas DXF | `Core/DxfImporter.cs` (`CurveTolerance = 0.01`, `Spline`, `Circle`) |
 | BL-014 — bastidor | `Core/HoopCheck.cs`, `Desktop/HoopDialog.cs` |

@@ -47,14 +47,14 @@ internal static partial class Program
 
     private static async Task ExerciseCancellation(Form form,ControlledPltImporter importer,string path)
     {
-        var sample=Find<Button>(form,"Abrir exemplo");
+        var sample=Item(form,"Abrir exemplo");
         var cancel=Find<Button>(form,"Cancelar operação");
         var generate=Find<Button>(form,"Gerar simulação");
-        var csv=Find<Button>(form,"Salvar CSV de simulação…");
-        var line=Find<Button>(form,"Salvar DST experimental (linha)…");
-        var decorations=Find<Button>(form,"Salvar DST de adornos (teste)…");
-        var compare=Find<Button>(form,"Comparar DXF e PLT…");
-        var inspect=Find<Button>(form,"Visualizar DST (somente leitura)…");
+        var csv=Item(form,"Salvar CSV de simulação…");
+        var line=Item(form,"Salvar DST experimental (linha)…");
+        var decorations=Item(form,"Salvar DST de adornos (teste)…");
+        var compare=Item(form,"Comparar DXF e PLT…");
+        var inspect=Item(form,"Visualizar DST (somente leitura)…");
         var thread=Find<CheckBox>(form,"Linha (Tatami)");
         string synthetic=Path.Combine(path,"cancel-synthetic.plt");
         File.WriteAllText(synthetic,"IN;SP1;PU0,0;PD1200,0,1200,1200,0,1200,0,0;PU;SP0;");

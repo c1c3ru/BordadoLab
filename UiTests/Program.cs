@@ -68,6 +68,9 @@ internal static partial class Program
     }
     private static T Find<T>(Control root,string text) where T:Control =>
         Descendants(root).OfType<T>().Single(c=>c.Text==text);
+    /// <summary>Comando dos menus da janela principal, aberto ou não.</summary>
+    private static ToolStripItem Item(Form form,string text)=>Descendants(form).Select(c=>c.ContextMenuStrip).OfType<ContextMenuStrip>()
+        .SelectMany(m=>m.Items.Cast<ToolStripItem>()).Single(i=>i.Text==text);
 
     private static void Check(bool condition,string message)
     {
@@ -97,7 +100,7 @@ internal static partial class Program
 
     // Click the production coverage dialog's own Cancel button while its modal
     // message loop is active. Never open a native destination picker or write DST.
-    private static void CancelCoverage(Form owner,Button export)
+    private static void CancelCoverage(Form owner,Action export)
     {
         bool sawDialog=false;Exception? error=null;
         using var timer=new System.Windows.Forms.Timer{Interval=30};
@@ -111,7 +114,7 @@ internal static partial class Program
             }catch(Exception ex){error=ex;modal.DialogResult=DialogResult.Cancel;modal.Close();}
         };
         timer.Start();
-        export.PerformClick();
+        export();
         timer.Stop();
         if(error!=null)throw error;
         Check(sawDialog,"Export did not present the coverage confirmation.");
@@ -119,7 +122,7 @@ internal static partial class Program
 
     // Open the real material dialog through the production export click. The
     // first dialog must permit continuation only after the existing coverage review.
-    private static void CancelDecoration(Form owner,Button export)
+    private static void CancelDecoration(Form owner,Action export)
     {
         bool sawCoverage=false,sawDecoration=false;Exception? error=null;
         using var timer=new System.Windows.Forms.Timer{Interval=30};
@@ -158,7 +161,7 @@ internal static partial class Program
             }catch(Exception ex){timer.Stop();error=ex;modal.DialogResult=DialogResult.Cancel;modal.Close();}
         };
         timer.Start();
-        export.PerformClick();
+        export();
         timer.Stop();
         if(error!=null)throw error;
         Check(sawCoverage&&sawDecoration,"Decoration review route was not exercised.");
@@ -166,13 +169,13 @@ internal static partial class Program
 
     private static async Task Exercise(Form form,string path)
     {
-        var sample=Find<Button>(form,"Abrir exemplo");
+        var sample=Item(form,"Abrir exemplo");
         var generate=Find<Button>(form,"Gerar simulação");
-        var csv=Find<Button>(form,"Salvar CSV de simulação…");
-        var line=Find<Button>(form,"Salvar DST experimental (linha)…");
-        var decorations=Find<Button>(form,"Salvar DST de adornos (teste)…");
-        var compare=Find<Button>(form,"Comparar DXF e PLT…");
-        var inspect=Find<Button>(form,"Visualizar DST (somente leitura)…");
+        var csv=Item(form,"Salvar CSV de simulação…");
+        var line=Item(form,"Salvar DST experimental (linha)…");
+        var decorations=Item(form,"Salvar DST de adornos (teste)…");
+        var compare=Item(form,"Comparar DXF e PLT…");
+        var inspect=Item(form,"Visualizar DST (somente leitura)…");
         var thread=Find<CheckBox>(form,"Linha (Tatami)");
         var sequin=Find<CheckBox>(form,"Lantejoulas");
         var bead=Find<CheckBox>(form,"Miçangas");
@@ -185,7 +188,7 @@ internal static partial class Program
         await Wait(()=>sample.Enabled&&thread.Enabled,"sample import");
         Check(!generate.Enabled,"Import must not choose materials.");
         NoExports();
-        foreach(var control in new Control[]{thread,sequin,bead,compare,inspect})NamedAndTabbable(control);
+        foreach(var control in new Control[]{thread,sequin,bead,Find<Button>(form,"Ferramentas"),Find<Button>(form,"Mais opções")})NamedAndTabbable(control);
         Console.WriteLine("PASS initial state and sample button");
 
         for(int mask=1;mask<8;mask++){
@@ -201,9 +204,9 @@ internal static partial class Program
             Console.WriteLine($"PASS material combination {mask}");
         }
 
-        CancelCoverage(form,csv);
+        CancelCoverage(form,csv.PerformClick);
         Check(csv.Enabled&&decorations.Enabled,"Canceling review should preserve available plan.");
-        CancelDecoration(form,decorations);
+        CancelDecoration(form,decorations.PerformClick);
         Check(csv.Enabled&&decorations.Enabled,"Canceling decoration dialog should preserve plan.");
         Console.WriteLine("PASS cancellation of coverage and material mapping dialogs");
 

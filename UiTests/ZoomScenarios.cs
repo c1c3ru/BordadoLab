@@ -11,11 +11,11 @@ internal static partial class Program
     /// <summary>Zoom e deslocamento da prévia por botão, roda, arrasto e teclado, sem alterar o plano.</summary>
     private static async Task ExerciseZoom(Form form)
     {
-        var sample=Find<Button>(form,"Abrir exemplo");
+        var sample=Item(form,"Abrir exemplo");
         sample.PerformClick();await Wait(()=>sample.Enabled,"sample for zoom");
         Find<CheckBox>(form,"Lantejoulas").Checked=true;
         Find<Button>(form,"Gerar simulação").PerformClick();
-        var csv=Find<Button>(form,"Salvar CSV de simulação…");
+        var csv=Item(form,"Salvar CSV de simulação…");
         await Wait(()=>csv.Enabled,"simulation for zoom");
         var preview=Descendants(form).Single(c=>c.AccessibleName=="Prévia do desenho");
         Button Command(string name)=>Descendants(form).OfType<Button>().Single(b=>b.AccessibleName==name);

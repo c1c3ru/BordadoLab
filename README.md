@@ -24,7 +24,7 @@ A versão aparece no título da janela. Para voltar à anterior, abra o executá
 
 ### Atualizar
 
-A partir da 0.4.0, o programa consulta as releases deste repositório ao abrir, se houver internet, e mostra **Atualizar para a versão…** quando existe uma mais nova. **Procurar atualização** repete a consulta. Depois da sua confirmação, ele baixa o arquivo, confere o SHA-256, troca o executável no mesmo lugar e reabre. A versão anterior fica na mesma pasta. A consulta não envia desenhos nem dados seus.
+A partir da 0.4.0, o programa consulta as releases deste repositório ao abrir, se houver internet, e mostra **Atualizar para a versão…** quando existe uma mais nova. **Ferramentas > Procurar atualização** repete a consulta. Depois da sua confirmação, ele baixa o arquivo, confere o SHA-256, troca o executável no mesmo lugar e reabre. A versão anterior fica na mesma pasta. A consulta não envia desenhos nem dados seus.
 
 ## Executar a partir do código
 
@@ -43,14 +43,14 @@ O núcleo e os testes também podem ser executados no Linux. A interface usa Win
 
 ## Preparar uma arte do operador
 
-1. Clique em **Abrir desenho…** (CDR, DXF ou PLT) ou arraste o arquivo para a janela. Qualquer arte que respeite os formatos abaixo pode ser usada. O botão **Abrir exemplo** é opcional e carrega uma moldura sintética.
+1. Clique em **Abrir meu desenho…** (CDR, DXF ou PLT) ou arraste o arquivo para a janela. Qualquer arte que respeite os formatos abaixo pode ser usada. **Testar com o exemplo** é opcional e carrega uma moldura sintética. Depois, **Trocar…** abre outro desenho.
 2. Confira dimensões e contornos. Caminhos abertos aparecem tracejados e ficam fora do cálculo. Se necessário, feche os contornos no editor e importe novamente.
-3. Em **2. Materiais**, marque **Linha (Tatami)**, **Lantejoulas**, **Miçangas** ou uma combinação. As medidas de cada material aparecem quando ele é marcado. Escolha os diâmetros e a folga conforme as peças reais. Cada arquivo novo começa sem seleção.
-4. Clique em **Converter para bordadeira…** para simular, revisar a cobertura e salvar o DST em sequência. Com adornos, a reserva de 0,2 mm é marcada automaticamente. Os passos abaixo mostram as mesmas etapas, uma a uma. **Como usar** reabre as instruções da tela inicial.
+3. Em **Materiais**, ligue a chave de **Linha (Tatami)**, **Lantejoulas**, **Miçangas** ou uma combinação. As medidas de cada material aparecem quando ele é marcado. Escolha os diâmetros e a folga conforme as peças reais. Cada arquivo novo começa sem seleção.
+4. Clique em **Converter para bordadeira…** para simular, revisar a cobertura e salvar o DST em sequência. Com adornos, a reserva de 0,2 mm é marcada automaticamente. Os passos abaixo mostram as mesmas etapas, uma a uma. Em **Ferramentas**, **Como usar** reabre as instruções da tela inicial.
 5. Para analisar um DST com adornos, marque **Reservar 0,2 mm por lado para DST** antes de clicar em **Gerar simulação**. A reserva pode reduzir a quantidade de peças. As miçangas aparecem em violeta, as lantejoulas em verde e a linha em traços. Na combinação de adornos, as posições alternam na mesma malha, calculada com o maior diâmetro. Essa escolha pode deixar áreas estreitas sem peças. Se algum material ficar sem posições no desenho inteiro, o cálculo avisa e bloqueia a exportação.
-6. Use **Salvar CSV de simulação…** para analisar as posições em um arquivo novo com extensão .csv. Os tipos são `tatami`, `lantejoula` e `micanga`. Os trajetos são independentes e a ordem do CSV não determina a sequência da bordadeira.
-7. **Salvar DST experimental (linha)…** só fica disponível para linha isolada. A escolha dos materiais é feita no computador. O painel da máquina, a fixação e os dosadores ainda precisam de validação.
-8. Para trabalhos com adornos, clique em **Salvar DST de adornos (teste)…**. Marque as saídas do dosador (A, B, C, D) de cada material; o programa mostra o código correspondente. Marque também o lado do primeiro ponto, que não é pedido com **Miçangas no contorno**. Se desconhecer o mapeamento, cancele e mantenha o CSV. Abra a saída em **Visualizar DST (somente leitura)…** para inspeção. Consulte o [perfil experimental e os limites](docs/BL010_DST_ADORNOS.md).
+6. Em **Mais opções**, use **Salvar CSV de simulação…** para analisar as posições em um arquivo novo com extensão .csv. Os tipos são `tatami`, `lantejoula` e `micanga`. Os trajetos são independentes e a ordem do CSV não determina a sequência da bordadeira.
+7. **Mais opções > Salvar DST experimental (linha)…** só fica disponível para linha isolada. A escolha dos materiais é feita no computador. O painel da máquina, a fixação e os dosadores ainda precisam de validação.
+8. Para trabalhos com adornos, use **Mais opções > Salvar DST de adornos (teste)…**. Marque as saídas do dosador (A, B, C, D) de cada material; o programa mostra o código correspondente. Marque também o lado do primeiro ponto, que não é pedido com **Miçangas no contorno**. Se desconhecer o mapeamento, cancele e mantenha o CSV. Abra a saída em **Ferramentas > Visualizar DST (somente leitura)…** para inspeção. Consulte o [perfil experimental e os limites](docs/BL010_DST_ADORNOS.md).
 
 ### Escolher o que será bordado
 
@@ -58,7 +58,7 @@ Para o acabamento de aplicação, marque **Miçangas no contorno**. As miçangas
 
 Na revisão da cobertura, todos os contornos começam marcados. Para bordar só alguns, clique na coluna **Bordar** da lista ou na peça da prévia, ou selecione linhas e tecle espaço. **Marcar todos** e **Desmarcar todos** ajudam em artes com muitas peças. Depois clique em **Aplicar escolha**: o programa simula de novo só com as peças marcadas e reabre a revisão. Buracos continuam vazios, e as peças não mudam de lugar.
 
-Os materiais valem para todos os contornos marcados. A ferramenta **Comparar DXF e PLT…** permite ajustar as medidas de Tatami e lantejoulas em uma janela separada, sem alterar a simulação atual.
+Os materiais valem para todos os contornos marcados. **Ferramentas > Comparar DXF e PLT…** permite ajustar as medidas de Tatami e lantejoulas em uma janela separada, sem alterar a simulação atual.
 
 ### Conferir o bastidor antes de salvar o DST
 

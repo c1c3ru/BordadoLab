@@ -185,10 +185,10 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   ou de adornos conforme os materiais marcados. Com adornos, marca a reserva de
   0,2 mm, visível ao operador. Revisão de cobertura, avisos, mapeamento dos dosadores
   e conferência do bastidor continuam obrigatórios.
-- Sem desenho aberto, a área da prévia mostra os quatro passos, a orientação para o
-  CorelDRAW e os atalhos para abrir um desenho ou o exemplo. Não há janela extra nem
+- Sem desenho aberto, a área da prévia recebe o arquivo arrastado e mostra o que fazer, a
+  orientação para o CorelDRAW e os atalhos para abrir um desenho ou o exemplo. Não há janela extra nem
   registro no computador. **Como usar** mostra as instruções de novo, sem perder a arte.
-- Cada etapa indica concluída (✓) ou atual (▶) também em texto acessível. Salvar conta
+- Cada etapa indica concluída (✓) ou atual (número em destaque) também em texto acessível. Salvar conta
   como concluído só depois de gravar CSV ou DST, e volta a pendente se o plano mudar.
 - Mensagens finais levam título com símbolo e palavra: Pronto, Atenção ou Não foi
   possível concluir. Uma barra indica operação em andamento, sem porcentagem.
@@ -427,6 +427,24 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   Volta para todos ao abrir outra arte ou, com aviso, quando a simulação falha.
 - Os materiais valem para todos os contornos marcados. O contorno importado não é
   alterado. O DST continua experimental.
+
+## BL-032 — tela principal com etapas, cartões e menus
+
+- As etapas Desenho, Materiais, Conferir e Salvar ficam no alto, fora da rolagem.
+  Conferir só termina quando o operador fecha a revisão de cobertura ou continua
+  dela para salvar. Simular não basta. Mudar material, medida ou arte a reabre.
+- Cada material tem um cartão com chave e medidas em mm. A chave é uma caixa de
+  seleção: Espaço alterna, e a posição e o ✓ indicam o estado além da cor.
+- **Converter para bordadeira…** e os comandos abaixo dele ficam fora da rolagem.
+  **Gerar simulação** e **Revisar cobertura…** dividem o mesmo lugar: o segundo
+  aparece quando há resultado.
+- **Ferramentas** e **Mais opções** são menus nativos com os comandos restantes. O
+  menu de salvamento diz por que um arquivo não está disponível.
+- Quantidades por material ficam em cartões. A legenda mostra só o que há na prévia.
+  Em janela estreita, os cartões mostram só o número e o nome, para não tirar altura
+  da prévia.
+- Em alto contraste, as cores são as do Windows. O aviso Experimental não some.
+- Cálculo, CSV, DST e conferências antes de salvar não mudam.
 
 ## BL-031 — tela de adornos com botões
 

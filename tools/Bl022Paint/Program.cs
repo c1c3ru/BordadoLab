@@ -57,7 +57,12 @@ internal static class Program
         T Find<T>(Func<T,bool> match) where T:Control=>All(main).OfType<T>().Single(match);
         var generate=Find<Button>(b=>b.Text=="Gerar simulação");
         var cancel=Find<Button>(b=>b.Text=="Cancelar operação");
-        var csv=Find<Button>(b=>b.Text=="Salvar CSV de simulação…");
+        var csv=All(main).Select(c=>c.ContextMenuStrip).OfType<ContextMenuStrip>().SelectMany(m=>m.Items.Cast<ToolStripItem>()).Single(i=>i.Text=="Salvar CSV de simulação…");
+        // Com resultado pronto, a revisão ocupa o lugar da simulação; mudar uma medida pede outra.
+        void Start(){
+            if(!generate.Visible){var gap=Find<NumericUpDown>(n=>n.AccessibleName=="Folga entre peças (mm)");gap.Value=gap.Value==.1m?.11m:.1m;}
+            generate.PerformClick();
+        }
         async Task Idle(){
             var limit=Stopwatch.StartNew();
             while(cancel.Enabled||!generate.Enabled){Check(limit.Elapsed<TimeSpan.FromSeconds(20),"operação não terminou");await Task.Delay(1);}
@@ -72,14 +77,14 @@ internal static class Program
                 Find<NumericUpDown>(n=>n.AccessibleName==name).Value=value;
             var latency=new List<double>();int late=0;
             for(int cycle=0;cycle<6;cycle++){
-                generate.PerformClick();
+                Start();
                 await Task.Delay(1+5*cycle);
                 if(!cancel.Enabled){late++;await Idle();continue;}
                 var watch=Stopwatch.StartNew();cancel.PerformClick();
                 await Idle();latency.Add(watch.Elapsed.TotalMilliseconds);
                 Check(!csv.Enabled,"cálculo cancelado liberou exportação");
             }
-            generate.PerformClick();await Idle();
+            Start();await Idle();
             Check(csv.Enabled,"cálculo após cancelamentos não ficou disponível");
             Check(latency.Count>0,"nenhum cancelamento foi medido");
             Console.WriteLine($"cancelar cálculo perto do limite: pior {latency.Max():F0} ms em {latency.Count} cancelamentos; {late} terminaram antes do pedido");

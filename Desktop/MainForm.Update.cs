@@ -7,8 +7,8 @@ namespace BordadoLab.Desktop;
 /// <summary>Aviso e instalação da última release publicada (BL-028).</summary>
 internal sealed partial class MainForm
 {
-    private readonly Button findUpdate=new(){Text="Procurar atualização",AutoSize=true};
-    private readonly Button updateNow=new(){AutoSize=true,Visible=false};
+    private readonly ToolStripMenuItem findUpdate=new("Procurar atualização");
+    private readonly ActionButton updateNow=new(){Visible=false,Margin=new Padding(0,0,0,8)};
     private readonly CancellationTokenSource closing=new();
     private readonly Version current=Version.Parse(Application.ProductVersion.Split('+','-')[0]);
     // Substituídos nos testes de janela, que não usam rede nem trocam o programa.

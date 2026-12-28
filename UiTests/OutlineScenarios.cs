@@ -8,8 +8,8 @@ internal static partial class Program
     private static async Task ExerciseOutline(Form form,string path)
     {
         var generate=Find<Button>(form,"Gerar simulação");
-        var decorations=Find<Button>(form,"Salvar DST de adornos (teste)…");
-        var csv=Find<Button>(form,"Salvar CSV de simulação…");
+        var decorations=Item(form,"Salvar DST de adornos (teste)…");
+        var csv=Item(form,"Salvar CSV de simulação…");
         var sequin=Find<CheckBox>(form,"Lantejoulas");
         var bead=Find<CheckBox>(form,"Miçangas");
         var outline=Find<CheckBox>(form,"Miçangas no contorno");

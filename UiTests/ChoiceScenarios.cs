@@ -8,8 +8,8 @@ internal static partial class Program
         var generate=Find<Button>(form,"Gerar simulação");
         var convert=Find<Button>(form,"Converter para bordadeira…");
         var review=Find<Button>(form,"Revisar cobertura…");
-        var csv=Find<Button>(form,"Salvar CSV de simulação…");
-        var line=Find<Button>(form,"Salvar DST experimental (linha)…");
+        var csv=Item(form,"Salvar CSV de simulação…");
+        var line=Item(form,"Salvar DST experimental (linha)…");
         var thread=Find<CheckBox>(form,"Linha (Tatami)");
         var spacing=Descendants(form).OfType<NumericUpDown>().Single(n=>n.AccessibleName=="Distância entre linhas (mm)");
         bool Says(string text)=>Descendants(form).OfType<Label>().Any(l=>l.Visible&&l.Text.Contains(text,StringComparison.Ordinal));
@@ -27,7 +27,7 @@ internal static partial class Program
             return closed=next!;
         }
         // O clique que abre a janela modal só retorna quando ela fecha.
-        void Click(Button button)=>form.BeginInvoke(button.PerformClick);
+        void Click(Action command)=>form.BeginInvoke(command);
         ListView List(Form dialog)=>Descendants(dialog).OfType<ListView>().Single();
         string Marks(Form dialog)=>string.Join(" ",Enumerable.Range(0,List(dialog).VirtualListSize).Select(i=>List(dialog).Items[i].Text.Split(' ')[^1]));
         void Expect(Form dialog,string marks,string count,bool apply,bool proceed){
@@ -56,7 +56,7 @@ internal static partial class Program
 
         await LoadSelectedFile(form,art);
         thread.Checked=true;spacing.Value=.4m;
-        Click(convert);
+        Click(convert.PerformClick);
         var dialog=await Review();
         Expect(dialog,"Sim — Sim Sim Sim","4 de 4",false,true);
         ClickRow(dialog,1);ClickArt(dialog,15,15);
@@ -88,7 +88,7 @@ internal static partial class Program
         spacing.Value=.5m;generate.PerformClick();
         await Wait(()=>csv.Enabled,"simulate again with the choice");
         Check(Says("Só 2 contornos escolhidos.")&&Positions()<few,"Choice lost after changing a measure.");
-        Click(csv);
+        Click(csv.PerformClick);
         dialog=await Review();
         Expect(dialog,"Não — Sim Não Sim","2 de 4",false,true);
         Find<Button>(dialog,"Desmarcar todos").PerformClick();ClickRow(dialog,4);
@@ -107,7 +107,7 @@ internal static partial class Program
         Check(!Says("escolhido")&&Positions()>few,"All contours must be back.");
 
         // Marcar todos desfaz a escolha; outra arte começa inteira.
-        Click(review);
+        Click(review.PerformClick);
         dialog=await Review();ClickRow(dialog,3);
         Find<Button>(dialog,"Aplicar escolha").PerformClick();
         dialog=await Review();

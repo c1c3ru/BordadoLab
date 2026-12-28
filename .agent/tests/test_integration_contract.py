@@ -22,7 +22,7 @@ class IntegrationContractTests(unittest.TestCase):
         if not (ROOT / "Desktop/DstInspectionForm.cs").exists():
             return
         source = (ROOT / "Desktop/Program.cs").read_text(encoding="utf-8")
-        for expected in ("Button inspectDst", "Controls.Add(inspectDst)",
+        for expected in ("ToolStripMenuItem inspectDst", "Items.Add(inspectDst)",
                          "inspectDst.Click+=", "inspectDst.Enabled=!value",
                          "new DstInspectionForm("):
             with self.subTest(expected=expected):

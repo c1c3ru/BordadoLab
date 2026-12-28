@@ -24,7 +24,7 @@ internal static partial class Program
     {
         void Set(string field,object? value)=>form.GetType().GetField(field,BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(form,value);
         bool Says(string text)=>Descendants(form).OfType<Label>().Any(l=>l.Visible&&l.Text.Contains(text,StringComparison.Ordinal));
-        var search=Find<Button>(form,"Procurar atualização");
+        var search=Item(form,"Procurar atualização");
         var cancel=Find<Button>(form,"Cancelar operação");
         Button? Offer()=>Descendants(form).OfType<Button>().SingleOrDefault(b=>b.Visible&&b.Text.StartsWith("Atualizar para a versão",StringComparison.Ordinal));
         async Task Search(){search.PerformClick();await Wait(()=>search.Enabled,"search for updates");}

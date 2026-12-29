@@ -23,6 +23,9 @@ internal static partial class Program
         generate.PerformClick();await Wait(()=>csv.Enabled,"simulation for the realistic view");
         Check(real.Enabled,"The realistic view must be available with a result.");NamedAndTabbable(real);
 
+        // O aviso tem a altura do texto: a sobra pertence à prévia.
+        int bar=Descendants(form).OfType<ProgressBar>().Single().Parent!.Height;
+        Check(bar<=12*form.DeviceDpi/96,$"The message card must not keep spare height: {bar} px.");
         var plan=Plan();var technical=await Pixels(preview);
         real.Checked=true;
         var realistic=await Pixels(preview);

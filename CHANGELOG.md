@@ -2,6 +2,16 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.10.0
+
+Fundo sem falhas com miçangas no contorno. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- As lantejoulas acompanham a borda e o meio é preenchido por dentro. Os vazios que sobravam junto das curvas recebem mais uma peça, sempre que a agulha consegue prendê-la.
+- Depois de converter, a tela mostra **Fundo coberto**, em porcentagem. A meta é 98%; abaixo disso, o programa avisa e diz se a causa é o passo ou uma parte estreita do desenho.
+- Pontas finas recebem miçangas dos dois lados.
+- Com **Miçangas no contorno**, a mesma arte gera posições e um DST diferentes dos da 0.9.0. Sem essa opção, os arquivos são os mesmos. Um passo maior que a lantejoula continua deixando as peças separadas.
+- A mensagem do resultado ocupa só a altura do texto, e a prévia fica maior em telas pequenas.
+
 ## 0.9.0
 
 Desenho mais coberto com miçangas no contorno. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

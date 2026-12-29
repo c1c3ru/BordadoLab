@@ -26,15 +26,16 @@ public static class OutlinePlanner
     /// <param name="chosen">Contornos escolhidos, ou nulo para todos.</param>
     /// <param name="pitch">Passo desejado; o usado entre dois cantos é igual ou um pouco maior.</param>
     /// <param name="separation">Menor distância aceita entre duas peças quaisquer.</param>
+    /// <param name="room">Largura entre duas linhas em que cabe uma fileira de lantejoulas, ou zero sem elas.</param>
     public static SequinPlan Beads(Drawing drawing,IReadOnlySet<int>? chosen,double diameter,double pitch,double separation,
-        CancellationToken token=default)
+        double room=0,CancellationToken token=default)
     {
         token.ThrowIfCancellationRequested();
         if(!double.IsFinite(pitch)||!double.IsFinite(separation)||separation<=0||pitch<separation)
             throw new ArgumentOutOfRangeException(nameof(pitch),"Folga entre miçangas inválida.");
         var lines=Lines(drawing,chosen,token);
         var walks=lines.Select(line=>new Walk(line)).ToArray();
-        var facing=new Facing(lines,separation,token);
+        var facing=new Facing(drawing,chosen,lines,diameter,separation,room,token);
         var runs=walks.SelectMany((walk,i)=>Runs(i,walk,facing,separation,token)).ToArray();
         List<(double S,Pt At)>[] Place(bool parts){
             var kept=lines.Select(_=>new List<(double S,Pt At)>()).ToArray();
@@ -104,13 +105,14 @@ public static class OutlinePlanner
     /// <summary>Fileiras em vaivém de borda a borda, na direção que mais cobre cada peça do desenho.</summary>
     /// <param name="step">Maior passo desejado; o usado fica entre <see cref="LeastStep"/> e ele, salvo onde nada mais cabe.</param>
     /// <param name="clearance">Menor distância de um furo às linhas da arte e aos furos das miçangas.</param>
-    public static SequinPlan Rows(Drawing drawing,IReadOnlySet<int>? chosen,SequinPlan beads,double diameter,double step,double clearance,
+    /// <param name="separation">Menor distância aceita entre duas miçangas.</param>
+    public static SequinPlan Rows(Drawing drawing,IReadOnlySet<int>? chosen,SequinPlan beads,double diameter,double step,double clearance,double separation,
         CancellationToken token=default)
     {
         double least=LeastStep(diameter),point=diameter/2+.25;
         var owners=new ContourOwners(drawing);
-        var obstacles=drawing.Contours.Where(c=>c.Closed).SelectMany(c=>c.Points.Select((a,i)=>
-                new Obstacle(a,c.Points[(i+1)%c.Points.Count],clearance)))
+        var facing=new Facing(drawing,chosen,Lines(drawing,chosen,token),beads.Diameter,separation,2*clearance,token);
+        var obstacles=Edges(drawing,facing,clearance,token)
             .Concat(beads.Centers.Select(p=>new Obstacle(p,p,clearance)))
             // As miçangas vêm depois: a fixação delas não pode atingir uma lantejoula já colocada.
             .Concat(beads.FixingPoints().Select(p=>new Obstacle(p,p,point))).ToArray();
@@ -163,9 +165,14 @@ public static class OutlinePlanner
                 }
                 // As melhores tentativas recebem o acabamento; fica a que mais cobre.
                 var fine=new Field(Sample(minX,maxX,minY,maxY,diameter,Inside,12_000,stop),diameter/2);
-                var barrier=new Barrier(near,stop);var valid=fine.Points.Where(barrier.Allows).ToArray();
+                var barrier=new Barrier(near,stop);
+                // Em peça pequena para a lantejoula, fileiras deixam sobras: vale também colocar uma a uma onde mais cobre,
+                // procurando o lugar em malha mais fina.
+                bool few=tried.Max(e=>e.Chains.Sum(c=>c.Count))<=Few;
+                var valid=(few?Sample(minX,maxX,minY,maxY,diameter,Inside,30_000,stop,16):fine.Points).Where(barrier.Allows).ToArray();
                 int most=-1;
-                foreach(var start in tried.OrderByDescending(e=>e.Seen).Take(2).Select(e=>e.Chains).Prepend(best).Distinct().ToArray()){
+                var finalists=tried.OrderByDescending(e=>e.Seen).Take(few?4:2).Select(e=>e.Chains).Prepend(best);
+                foreach(var start in (few?finalists.Append([]):finalists).Distinct().ToArray()){
                     var chains=Complete(start,fine,valid,step,least,diameter,stop);int seen=fine.Seen(chains,stop);
                     for(int n=0;n<12&&seen<fine.Points.Length*.998;n++){
                         var moved=Complete(Join(Settle(chains,fine,barrier,least,diameter,stop),step,diameter,stop),fine,valid,step,least,diameter,stop);
@@ -175,6 +182,7 @@ public static class OutlinePlanner
                     }
                     if(seen>most+fine.Points.Length/200){best=chains;most=seen;}
                 }
+                if(few)best=Rework(best,fine,valid,barrier,step,least,diameter,stop);
                 best=Patch(best,fine,p=>Inside(p)&&barrier.Allows(p),step,least,diameter,stop);
             }
             return best;
@@ -457,6 +465,13 @@ public static class OutlinePlanner
                 if(cells.TryGetValue((i,j),out var cell))foreach(int n in cell)if(Points[n].Distance(p)<radius)result.Add(n);
             return result;
         }
+        /// <summary>Pontos descobertos que uma lantejoula em <paramref name="p"/> cobriria.</summary>
+        public int Uncovered(Pt p,int[] over){
+            var (x,y)=Key(p);int count=0;
+            for(long i=x-1;i<=x+1;i++)for(long j=y-1;j<=y+1;j++)
+                if(cells.TryGetValue((i,j),out var cell))foreach(int n in cell)if(over[n]==0&&Points[n].Distance(p)<radius)count++;
+            return count;
+        }
         public int[] Over(List<List<Pt>> chains,CancellationToken token){
             var over=new int[Points.Length];
             foreach(var p in chains.SelectMany(c=>c)){token.ThrowIfCancellationRequested();foreach(int n in Under(p))over[n]++;}
@@ -481,9 +496,13 @@ public static class OutlinePlanner
                 var cells=new Dictionary<(long,long),List<Pt>>();
                 foreach(var p in chains.SelectMany(c=>c))Put(cells,p,apart);
                 var over=field.Over(chains,token);
-                int Gain(Pt p)=>field.Under(p).Count(n=>over[n]==0);
+                int Gain(Pt p)=>field.Uncovered(p,over);
+                // Só interessa o lugar que alcança algum ponto descoberto.
+                var open=new Dictionary<(long,long),List<Pt>>();
+                for(int n=0;n<over.Length;n++)if(over[n]==0)Put(open,field.Points[n],diameter/2);
+                if(open.Count==0)break;
                 var extra=new List<Pt>();
-                foreach(var (p,_) in valid.Where(p=>!Near(cells,p,apart)&&!refused.Contains(p)).Select(p=>(p,Gain:Gain(p)))
+                foreach(var (p,_) in valid.Where(p=>!Near(cells,p,apart)&&Near(open,p,diameter/2)&&!refused.Contains(p)).Select(p=>(p,Gain:Gain(p)))
                     .Where(e=>e.Gain>0&&e.Gain*Worth>=whole).OrderByDescending(e=>e.Gain).ToArray()){
                     token.ThrowIfCancellationRequested();
                     if(Near(cells,p,apart)||Gain(p)*Worth<whole)continue;
@@ -528,7 +547,7 @@ public static class OutlinePlanner
             }
             var gaps=around.Order().Select(k=>(Key:k,At:new Pt(k.X*pace,k.Y*pace)))
                 .Where(e=>!Near(cells,e.At,apart)&&!Near(refused,e.At,diameter/8)&&Valid(e.Key))
-                .Select(e=>(e.At,Gain:field.Under(e.At).Count(n=>over[n]==0))).Where(e=>e.Gain>0&&e.Gain*8>=whole).OrderByDescending(e=>e.Gain).ToArray();
+                .Select(e=>(e.At,Gain:field.Uncovered(e.At,over))).Where(e=>e.Gain>0&&e.Gain*8>=whole).OrderByDescending(e=>e.Gain).ToArray();
             foreach(var (place,_) in gaps){
                 if(Near(refused,place,diameter/8))continue;
                 foreach(var option in Options(place)){
@@ -554,6 +573,30 @@ public static class OutlinePlanner
         }
     }
 
+    // Até esta quantidade de lantejoulas, compensa refazer trechos inteiros de uma peça do desenho.
+    private const int Few=150;
+    /// <summary>Tira as lantejoulas em volta de um vazio e preenche de novo; fica quando cobre mais. Sempre dá o mesmo resultado.</summary>
+    private static List<List<Pt>> Rework(List<List<Pt>> chains,Field field,Pt[] valid,Barrier barrier,double step,double least,double diameter,CancellationToken token)
+    {
+        int covered=field.Seen(chains,token),count=chains.Sum(c=>c.Count);
+        for(int n=0,left=Math.Clamp(2000/Math.Max(1,count),12,80);n<left&&covered<field.Points.Length*.998;n++){
+            token.ThrowIfCancellationRequested();
+            var over=field.Over(chains,token);var gaps=Enumerable.Range(0,over.Length).Where(i=>over[i]==0).ToArray();
+            // Percorre os vazios em saltos regulares, com raios diferentes, sem sorteio.
+            var center=field.Points[gaps[(int)(n*.618034%1*gaps.Length)]];double radius=diameter*(.7+.3*(n%4));
+            var rest=chains.Select(c=>c.Where(p=>p.Distance(center)>=radius).ToList()).Where(c=>c.Count>0).ToList();
+            // Só os lugares em volta do trecho refeito.
+            var close=valid.Where(p=>p.Distance(center)<radius+diameter/2).ToArray();
+            var next=Complete(Join(rest,step,diameter,token),field,close,step,least,diameter,token);
+            int seen=field.Seen(next,token);
+            // O ajuste fino só compensa quando o trecho refeito chega perto do melhor.
+            if(seen<=covered-field.Points.Length/200)continue;
+            next=Join(Settle(next,field,barrier,least,diameter,token),step,diameter,token);seen=field.Seen(next,token);
+            if(seen>covered){chains=next;covered=seen;}
+        }
+        return chains;
+    }
+
     /// <summary>Move um pouco as lantejoulas vizinhas de um vazio, só quando isso cobre mais. As outras ficam no lugar.</summary>
     private static List<List<Pt>> Settle(List<List<Pt>> chains,Field field,Barrier barrier,double least,double diameter,CancellationToken token)
     {
@@ -573,7 +616,7 @@ public static class OutlinePlanner
             for(int turn=0;turn<12;turn++){
                 var next=from+new Pt(Math.Cos(turn*Math.PI/6),Math.Sin(turn*Math.PI/6))*(diameter*move);
                 if(Near(places,next,least))continue;
-                int gain=field.Under(next).Count(n=>over[n]==0)-kept;
+                int gain=field.Uncovered(next,over)-kept;
                 if(gain>best&&barrier.Allows(next)){best=gain;to=next;}
             }
             chain[i]=to;Put(places,to,least);
@@ -583,9 +626,9 @@ public static class OutlinePlanner
     }
 
     /// <summary>Pontos da peça que as miçangas do contorno não cobrem, para comparar direções.</summary>
-    private static Pt[] Sample(double minX,double maxX,double minY,double maxY,double diameter,Func<Pt,bool> inside,int samples,CancellationToken token)
+    private static Pt[] Sample(double minX,double maxX,double minY,double maxY,double diameter,Func<Pt,bool> inside,int samples,CancellationToken token,double parts=8)
     {
-        double pace=Math.Max(diameter/8,Math.Sqrt((maxX-minX)*(maxY-minY)/samples));
+        double pace=Math.Max(diameter/parts,Math.Sqrt((maxX-minX)*(maxY-minY)/samples));
         int across=(int)((maxX-minX)/pace)+1,up=(int)((maxY-minY)/pace)+1;
         var result=new List<Pt>();
         for(int i=0;i<across;i++)for(int j=0;j<up;j++){
@@ -741,14 +784,20 @@ public static class OutlinePlanner
         }
     }
 
-    /// <summary>Encontra a linha em frente. Onde duas linhas ficam próximas demais para duas fileiras,
-    /// uma fileira no meio cobre as duas.</summary>
+    /// <summary>Encontra a linha em frente e ajusta a posição das miçangas nas partes estreitas. Onde não cabem duas
+    /// fileiras, uma no meio cobre as duas linhas. Onde cabem duas, mas nenhuma lantejoula entre elas, as miçangas
+    /// se afastam para abrir espaço ou se aproximam para fechar o vão, sempre sobre a linha.</summary>
     private sealed class Facing
     {
         private readonly Dictionary<(long,long),HashSet<(Pt A,Pt B)>> cells=new();
-        private readonly double reach;
-        public Facing(List<Line> lines,double reach,CancellationToken token){
-            this.reach=reach;long work=0;
+        // Folga além da largura exata, para a lantejoula caber em toda a faixa e não só em um ponto.
+        private const double Ease=.4;
+        private readonly double reach,separation,room,open,close;
+        private readonly ContourOwners owners;
+        private readonly IReadOnlySet<int>? chosen;
+        public Facing(Drawing drawing,IReadOnlySet<int>? chosen,List<Line> lines,double diameter,double separation,double room,CancellationToken token){
+            this.separation=separation;this.room=room;this.chosen=chosen;owners=new(drawing);
+            reach=Math.Max(separation,room+(room>0?Ease:0));open=diameter*.25;close=diameter*.4;long work=0;
             foreach(var line in lines)for(int i=0;i<(line.Closed?line.Points.Count:line.Points.Count-1);i++){
                 token.ThrowIfCancellationRequested();
                 var a=line.Points[i];var b=line.Points[(i+1)%line.Points.Count];
@@ -766,18 +815,91 @@ public static class OutlinePlanner
             var p=walk.Point(s,out int edge);
             var a=walk.Line.Points[edge];var b=walk.Line.Points[(edge+1)%walk.Line.Points.Count];
             var normal=new Pt(a.Y-b.Y,b.X-a.X)*(1/a.Distance(b));
-            double best=reach;var (x,y)=Key(p);
+            return p+normal*Shift(p,normal).Move;
+        }
+        /// <summary>Deslocamento da miçanga na direção da normal e quanto dele abre espaço para a lantejoula.</summary>
+        private (double Move,double Opened) Shift(Pt p,Pt normal){
+            double ahead=reach,behind=-reach;var (x,y)=Key(p);
             for(long i=x-2;i<=x+2;i++)for(long j=y-2;j<=y+2;j++){
                 if(!cells.TryGetValue((i,j),out var cell))continue;
                 foreach(var (c,d) in cell){
                     var v=d-c;double cross=normal.X*v.Y-normal.Y*v.X;
                     if(Math.Abs(cross)<1e-12)continue;
                     var w=c-p;double distance=(w.X*v.Y-w.Y*v.X)/cross,along=(w.X*normal.Y-w.Y*normal.X)/cross;
-                    if(along is >=0 and <=1&&Math.Abs(distance)>1e-6&&Math.Abs(distance)<Math.Abs(best)-1e-9)best=distance;
+                    if(along is <0 or >1||Math.Abs(distance)<=1e-6)continue;
+                    if(distance>0)ahead=Math.Min(ahead,distance-1e-9);else behind=Math.Max(behind,distance+1e-9);
                 }
             }
-            return Math.Abs(best)<reach?p+normal*(best/2):p;
+            double best=ahead<=-behind?ahead:behind;
+            if(Math.Abs(best)<separation)return (best/2,0);
+            // Só dentro do bordado: o vão entre duas peças separadas não precisa de lantejoula.
+            foreach(double width in ahead<=-behind?new[]{ahead,behind}:new[]{behind,ahead}){
+                double size=Math.Abs(width);var middle=p+normal*(width/2);
+                if(size>=room+Ease-1e-6||!owners.Fills(middle)||chosen!=null&&!(owners.At(middle) is { } owner&&chosen.Contains(owner)))continue;
+                double needed=(room-size)/2;
+                double wide=Math.Min(open,needed+Ease/2);
+                return needed<=open?(-Math.Sign(width)*(wide+1e-6),wide):(Math.Sign(width)*Math.Min(close,(size-separation)/2),0);
+            }
+            return (0,0);
         }
+        /// <summary>Quanto as miçangas se afastam da peça no ponto <paramref name="at"/> do segmento, para a lantejoula caber.</summary>
+        public double Opened(Pt a,Pt b,double at)=>Shift(a+(b-a)*at,new Pt(a.Y-b.Y,b.X-a.X)*(1/a.Distance(b))).Opened;
+    }
+
+    /// <summary>Distância que os furos guardam das linhas, menor só onde as miçangas se afastaram delas.</summary>
+    private static IEnumerable<Obstacle> Edges(Drawing drawing,Facing facing,double clearance,CancellationToken token)
+    {
+        foreach(var contour in drawing.Contours.Where(c=>c.Closed))for(int i=0;i<contour.Points.Count;i++){
+            var a=contour.Points[i];var b=contour.Points[(i+1)%contour.Points.Count];double length=a.Distance(b);
+            if(length==0){yield return new(a,b,clearance);continue;}
+            int parts=(int)Math.Clamp(Math.Ceiling(length*2),1,10_000),from=0;
+            double Radius(int k)=>clearance-Math.Max(facing.Opened(a,b,(double)k/parts),facing.Opened(a,b,(k+1d)/parts));
+            double radius=Radius(0);
+            for(int k=1;k<=parts;k++){
+                token.ThrowIfCancellationRequested();
+                double next=k<parts?Radius(k):double.NaN;
+                if(Math.Abs(next-radius)<1e-6)continue;
+                yield return new(a+(b-a)*((double)from/parts),a+(b-a)*((double)k/parts),radius);
+                from=k;radius=next;
+            }
+        }
+    }
+
+    /// <summary>Acrescenta miçangas nos vãos em que nenhuma lantejoula cabe. Elas vêm por último, cada uma presa sozinha.</summary>
+    public static SequinPlan Fillers(Drawing drawing,IReadOnlySet<int>? chosen,SequinPlan beads,SequinPlan sequins,double separation,double clearance,
+        CancellationToken token=default)
+    {
+        double radius=beads.Diameter/2,reach=SequinPlan.Reach(beads.Diameter),point=sequins.Diameter/2+.25,clear=radius+.2;
+        var owners=new ContourOwners(drawing);
+        var centers=beads.Centers.ToList();var starts=beads.Starts!.ToList();var contours=beads.Contours!.ToList();
+        var laid=new Dictionary<(long,long),List<Pt>>();var apart=new Dictionary<(long,long),List<Pt>>();var fixing=new Dictionary<(long,long),List<Pt>>();
+        var holes=new Dictionary<(long,long),List<Pt>>();var points=new Dictionary<(long,long),List<Pt>>();var cover=new Dictionary<(long,long),List<Pt>>();
+        void Lay(Pt p){Put(laid,p,radius);Put(apart,p,separation);Put(fixing,p,clear);}
+        foreach(var p in centers)Lay(p);
+        foreach(var p in sequins.Centers){Put(holes,p,clearance);Put(points,p,point);Put(cover,p,sequins.Diameter/2);}
+        for(int index=0;index<drawing.Contours.Count;index++){
+            var contour=drawing.Contours[index];
+            if(!contour.Closed||contour.Points.Count<3||chosen?.Contains(index)==false)continue;
+            bool Inside(Pt p)=>owners.At(p)==index&&owners.Fills(p);
+            bool Fixed(Pt p)=>!Near(fixing,p,clear)&&!Near(points,p,point);
+            bool Fits(Pt p)=>!Near(apart,p,separation)&&!Near(holes,p,clearance)&&Fixed(p-new Pt(reach,0))&&Fixed(p+new Pt(reach,0))&&Inside(p);
+            var open=Sample(contour.Points.Min(p=>p.X),contour.Points.Max(p=>p.X),contour.Points.Min(p=>p.Y),contour.Points.Max(p=>p.Y),
+                beads.Diameter,Inside,40_000,token).Where(p=>!Near(laid,p,radius)&&!Near(cover,p,sequins.Diameter/2)).ToArray();
+            if(open.Length==0)continue;
+            var field=new Field(open,radius);var over=new int[open.Length];
+            // Uma peça inteira cobre estes pontos; o vão precisa valer ao menos meia.
+            double spacing=Math.Max(beads.Diameter/8,Math.Sqrt((contour.Points.Max(p=>p.X)-contour.Points.Min(p=>p.X))*(contour.Points.Max(p=>p.Y)-contour.Points.Min(p=>p.Y))/40_000));
+            double whole=Math.PI*radius*radius/(spacing*spacing);
+            int Gain(Pt p)=>field.Uncovered(p,over);
+            foreach(var (p,_) in open.Where(Fits).Select(p=>(p,Gain:Gain(p))).Where(e=>e.Gain*2>=whole).OrderByDescending(e=>e.Gain).ToArray()){
+                token.ThrowIfCancellationRequested();
+                if(Gain(p)*2<whole||!Fits(p))continue;
+                if(centers.Count>=MaxItems)throw new InvalidOperationException("Limite de miçangas excedido; aumente o diâmetro ou a folga.");
+                starts.Add(centers.Count);centers.Add(p);contours.Add(index);Lay(p);
+                foreach(int n in field.Under(p))over[n]++;
+            }
+        }
+        return new(beads.Diameter,centers){Starts=starts,Contours=contours};
     }
 
     private static List<Run> Runs(int index,Walk walk,Facing facing,double separation,CancellationToken token)

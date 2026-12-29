@@ -503,11 +503,10 @@ internal sealed partial class MainForm : AppWindow
             preview.Runs=result.Runs;preview.Sequins=result.Sequins;preview.Beads=result.Beads;
             var items=new List<string>();
             if(chosen!=null)items.Add(chosen.Count==1?"Só 1 contorno escolhido.":$"Só {chosen.Count} contornos escolhidos.");
-            // Abaixo da meta, sobra fundo à vista entre as lantejoulas. A porcentagem não é arredondada para cima.
-            bool loose=result.Coverage<OutlinePlanner.CoverageGoal;
+            // Só o passo é aviso: o recheio já cobre o que a lantejoula escolhida alcança. A porcentagem não é arredondada para cima.
+            bool loose=result.Coverage<OutlinePlanner.CoverageGoal&&(decimal)options.SequinStep>SuggestedStep;
             string covered=result.Coverage is not { } percent?"":$" Fundo coberto: {Math.Floor(percent*10)/10:F1}%"+(!loose?".":
-                $" (meta: {OutlinePlanner.CoverageGoal:F0}%). "+((decimal)options.SequinStep>SuggestedStep?
-                    $"O passo deixa vazios; use {SuggestedStep:F2} mm.":"Sobram frestas ou partes estreitas."));
+                $" (meta: {OutlinePlanner.CoverageGoal:F0}%). O passo deixa vazios; use {SuggestedStep:F2} mm.");
             if(options.BeadOutline)items.Add("Miçangas no contorno."+covered);
             else if(options.Sequins&&options.Beads)items.Add("Adornos alternados na malha do maior diâmetro.");
             if(d.OpenCount>0)items.Add(d.OpenCount+" contornos abertos excluídos.");

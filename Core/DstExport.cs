@@ -151,9 +151,9 @@ public static class DstExport
                 for (int i = first; i < end; i++)
                 {
                     token.ThrowIfCancellationRequested();
-                    var way = pieces.Way(i, first, end);
-                    int dx = (int)Math.Round(reach * way.X, MidpointRounding.AwayFromZero);
-                    int dy = (int)Math.Round(reach * way.Y, MidpointRounding.AwayFromZero);
+                    var ahead = pieces.Ahead(i, first, end, reach);
+                    int dx = (int)Math.Round(ahead.X, MidpointRounding.AwayFromZero);
+                    int dy = (int)Math.Round(ahead.Y, MidpointRounding.AwayFromZero);
                     var center = Quantize(pieces.Centers[i]);
                     if (Math.Abs(center.X) + Math.Abs(dx) > MaxCoordinate || Math.Abs(center.Y) + Math.Abs(dy) > MaxCoordinate)
                         throw new ArgumentException("Fixação fora dos limites DST.");

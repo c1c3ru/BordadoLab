@@ -41,6 +41,9 @@ internal static partial class Program
         step.Value=1.1m;generate.PerformClick();
         await Wait(()=>decorations.Enabled,"simulate the suggested step");
         Check(!Says("deixa vazios")&&Says("Fundo coberto: "),"The suggested step leaves no gaps; coverage stays visible.");
+        diameter.Value=5m;generate.PerformClick();
+        await Wait(()=>decorations.Enabled,"simulate a large sequin");
+        Check(Says("Fundo coberto: ")&&!Says("(meta: ")&&diameter.Value==5m,"The chosen sequin is kept, without a coverage warning.");
         diameter.Value=3m;Check(step.Value==2.25m,"The step must follow the diameter back.");
 
         step.Value=1.8m;generate.PerformClick();

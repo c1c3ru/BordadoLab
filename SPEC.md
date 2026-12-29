@@ -479,7 +479,7 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - Símbolo e cor de cada material são os da legenda da prévia. A situação usa também
   símbolo e texto, e o alto contraste mantém as cores do Windows.
 
-## BL-030, BL-034 e BL-035 — miçangas no contorno com lantejoulas sobrepostas
+## BL-030, BL-034, BL-035 e BL-036 — miçangas no contorno com lantejoulas sobrepostas
 
 - Opção desligada por padrão. Desligada, plano, CSV e DST são idênticos aos anteriores.
 - As miçangas ficam centradas nas linhas que limitam a área bordada, inclusive a
@@ -490,40 +490,52 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   comum a duas peças recebe uma só fileira. Onde duas linhas ficam próximas demais
   para duas fileiras, como em uma haste, uma fileira no meio cobre as duas. Cantos a
   menos de uma peça de distância dividem uma só, no meio deles.
-- As lantejoulas formam fileiras de borda a borda em cada peça do desenho. O programa
-  testa fileiras retas em várias direções, fileiras que acompanham o contorno e uma
-  fileira na borda com retas ou malha alternada dentro. Conta só as peças que podem
-  ser presas. Em arte muito detalhada, só a horizontal é testada.
-- As melhores tentativas recebem acabamento: uma peça em cada vazio onde ela cabe e
-  pequenos deslocamentos das vizinhas de um vazio, só quando cobrem mais. Fica a que
-  mais cobre; em empate, a mais simples. O acabamento respeita as distâncias da
-  agulha. Fica vazio o lugar em que a peça só seria presa furando uma vizinha.
-- Meta: 98% do fundo coberto. O fundo é a área escolhida entre as fileiras de
-  miçangas, a mais de meia miçanga das linhas, com as partes estreitas incluídas. A
-  tela mostra a porcentagem, sem arredondar para cima, e avisa abaixo da meta. Não
-  bloqueia: hastes e pontas mais estreitas que a peça podem impedir a meta.
+- Partes estreitas demais para uma lantejoula, em peça bordada: se faltar até um
+  quarto do diâmetro da miçanga de cada lado, as miçangas das duas linhas se afastam
+  e a lantejoula cabe. Se faltar mais, elas se aproximam até 40% do diâmetro, ainda
+  sobre a linha, para fechar o vão.
+- O recheio de cada peça do desenho tem duas etapas. Primeiro o programa procura as
+  posições que mais cobrem: parte de fileiras retas, fileiras que acompanham o
+  contorno e malhas que avançam de ponta a ponta, e melhora as mais promissoras
+  movendo, pondo e tirando peças. Depois decide a ordem de fixação, da última para a
+  primeira, para nenhum ponto atingir peça já colocada. Fica o resultado que mais
+  cobre. A busca é determinística: a mesma arte dá o mesmo resultado. Em arte muito
+  detalhada, só fileiras horizontais são testadas.
+- Depois das lantejoulas, miçangas do contorno perto de um vão podem se mover até 40%
+  do diâmetro delas, e miçangas extras entram onde cobrem ao menos um quarto da
+  própria área. As extras vêm por último, cada uma presa sozinha.
+- Referência: 95 a 98% do fundo coberto com qualquer lantejoula. O fundo é a área
+  escolhida a mais de meia miçanga das linhas, com as partes estreitas incluídas. A
+  tela mostra a porcentagem, sem arredondar para cima. Não há aviso pelo tamanho da
+  lantejoula, e o programa não a troca. Partes mais estreitas que a peça ou que duas
+  miçangas podem impedir a referência.
 - O passo informado é o maior desejado. O usado fica entre o mínimo e ele, para a
   fileira terminar na borda. Só onde nada mais cabe a distância é maior.
 - Escolher uma peça do desenho não altera o recheio de outra, exceto pelas miçangas
   de linhas que se tocam.
 - O furo da lantejoula fica a pelo menos o raio dela mais 0,4 mm (ou um quarto da
-  miçanga, se for maior) das linhas da arte e do furo das miçangas. A borda entra um
-  pouco sob a miçanga, colocada depois. A folga entre peças vale só entre miçangas.
+  miçanga, se for maior) das linhas da arte e do furo das miçangas. A distância até
+  a linha só diminui no trecho em que as miçangas se afastaram, na mesma medida, e só
+  para a peça do desenho de que se afastaram; até o furo das miçangas, nunca. A borda
+  entra um pouco sob a miçanga, colocada depois. A folga entre peças vale só entre
+  miçangas.
 - Passo mínimo: raio da lantejoula + 0,4 mm. Com menos, a agulha atingiria a peça
   já colocada, e o cálculo é recusado. Passo sugerido: 75% do diâmetro, sem ficar
   abaixo do mínimo. A tela aplica o sugerido quando o diâmetro muda, e o operador
   pode alterá-lo. Um passo maior que a lantejoula é aceito com aviso de vazios, e as
   peças continuam separadas: não há acabamento.
-- A cobertura é testada em desenhos sintéticos (`Tests/FillCoverageTests.cs`): 98% do
+- A cobertura é testada em desenhos sintéticos. `Tests/FillCoverageTests.cs`: 98% do
   fundo com lantejoulas de 2 e 3 mm, nenhum lugar onde caiba uma peça com metade ou
-  mais descoberta (2 a 4 mm), área mínima por desenho e diâmetro, e no máximo 8% das
-  linhas sem miçanga. É a
-  geometria planejada, não o resultado físico. Pontas mais estreitas que a peça ficam
-  sem lantejoula.
+  mais descoberta (2 a 4 mm) e no máximo 8% das linhas sem miçanga.
+  `Tests/AnySizeTests.cs`: seis formas de 40 e 55 mm com lantejoulas de 2 a 5 mm; cada
+  caso cobre ao menos 92% do que uma lantejoula alcança sem quebrar as distâncias, e a
+  média passa de 96%. É a geometria planejada, não o resultado físico.
 - No DST, cada peça é presa pelo furo: ponto logo além da borda, em direção à
   próxima, volta ao furo e nova peça por cima. Uma fileira ou um trecho de contorno
   é uma cadeia dentro de um só modo especial; entre cadeias há salto convencional.
   O lado do primeiro ponto não se aplica. Nenhum ponto atinge peça já colocada.
+  Gravação e conferência fazem a mesma conta da fixação, para arredondar igual em
+  direções inclinadas.
 - A cobertura conta cada miçanga no contorno em que foi colocada; estar sobre a
   linha não é incerteza. A escolha da BL-029 vale também neste modo.
 - Não há corte ou arremate. Códigos, fixação e

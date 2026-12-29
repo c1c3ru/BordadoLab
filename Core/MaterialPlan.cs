@@ -21,6 +21,9 @@ public sealed class MaterialPlan
     /// <summary>Contornos escolhidos, pela posição na arte; nulo quando todos entram.</summary>
     public IReadOnlySet<int>? Contours { get; private init; }
 
+    /// <summary>Porcentagem do fundo coberta no modo de contorno com lantejoulas; nulo nos outros.</summary>
+    public double? Coverage { get; private init; }
+
     private MaterialPlan(IReadOnlyList<TatamiRun>? runs, SequinPlan? sequins, SequinPlan? beads, bool reserve = false)
     {
         Runs = runs;
@@ -88,7 +91,11 @@ public sealed class MaterialPlan
             if (rows is { Centers.Count: 0 })
                 throw new InvalidOperationException($"As lantejoulas não cabem {place} dentro do contorno de miçangas. Revise medidas e folga.");
             cancellationToken.ThrowIfCancellationRequested();
-            return new(runs, rows, outline, options.ReserveFixing) { Contours = chosen };
+            return new(runs, rows, outline, options.ReserveFixing)
+            {
+                Contours = chosen,
+                Coverage = rows == null ? null : OutlinePlanner.Coverage(drawing, chosen, rows, outline, cancellationToken)
+            };
         }
         // Uma única malha evita a sobreposição de peças de materiais diferentes.
         double envelope = Math.Max(sequin, bead) + (options.ReserveFixing ? 0.4 : 0);

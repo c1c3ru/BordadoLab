@@ -277,7 +277,10 @@ internal sealed partial class MainForm : AppWindow
         // Sem largura para uma só linha, ficam o número e o nome; as medidas continuam nos materiais.
         Detail(true);if(Numbers()>results.Width)Detail(false);
         bool beside=shown.Length==0||results.Width-Numbers()>=LogicalToDeviceUnits(300);
-        tiles.WrapContents=!beside;tiles.MaximumSize=beside?Size.Empty:new Size(Math.Max(1,results.Width),0);
+        int width=Math.Max(1,results.Width);
+        // Sem a largura mínima, uma mensagem curta faz os números serem medidos em várias linhas e a altura sobra no aviso.
+        tiles.MinimumSize=Size.Empty;tiles.MaximumSize=beside?Size.Empty:new Size(width,0);
+        tiles.WrapContents=!beside;if(!beside)tiles.MinimumSize=new Size(Math.Min(width,Numbers()),0);
         var place=beside?new TableLayoutPanelCellPosition(1,0):new TableLayoutPanelCellPosition(0,1);
         if(results.GetCellPosition(feedback)!=place){
             results.SetCellPosition(feedback,place);
@@ -500,11 +503,13 @@ internal sealed partial class MainForm : AppWindow
             preview.Runs=result.Runs;preview.Sequins=result.Sequins;preview.Beads=result.Beads;
             var items=new List<string>();
             if(chosen!=null)items.Add(chosen.Count==1?"Só 1 contorno escolhido.":$"Só {chosen.Count} contornos escolhidos.");
-            if(options.BeadOutline)items.Add("Miçangas no contorno."+(options.Sequins?$" Lantejoulas em fileiras a cada {options.SequinStep:F2} mm, no máximo.":""));
+            // Abaixo da meta, sobra fundo à vista entre as lantejoulas. A porcentagem não é arredondada para cima.
+            bool loose=result.Coverage<OutlinePlanner.CoverageGoal;
+            string covered=result.Coverage is not { } percent?"":$" Fundo coberto: {Math.Floor(percent*10)/10:F1}%"+(!loose?".":
+                $" (meta: {OutlinePlanner.CoverageGoal:F0}%). "+((decimal)options.SequinStep>SuggestedStep?
+                    $"O passo deixa vazios; use {SuggestedStep:F2} mm.":"Sobram frestas ou partes estreitas."));
+            if(options.BeadOutline)items.Add("Miçangas no contorno."+covered);
             else if(options.Sequins&&options.Beads)items.Add("Adornos alternados na malha do maior diâmetro.");
-            // Passo maior que a peça: sobra fundo à vista entre as lantejoulas.
-            bool loose=options.BeadOutline&&options.Sequins&&options.SequinStep>Math.Max(options.SequinDiameter,(double)SuggestedStep);
-            if(loose)items.Add($"Atenção: o passo é maior que a lantejoula e deixa vazios. Para cobrir o fundo, use {SuggestedStep:F2} mm.");
             if(d.OpenCount>0)items.Add(d.OpenCount+" contornos abertos excluídos.");
             items.Add(diagnostic.HasWarnings?"Atenção: revise a cobertura por região.":"Revise a cobertura antes de salvar.");
             status.Text=string.Join(Environment.NewLine,items);

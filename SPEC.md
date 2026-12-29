@@ -479,7 +479,7 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - Símbolo e cor de cada material são os da legenda da prévia. A situação usa também
   símbolo e texto, e o alto contraste mantém as cores do Windows.
 
-## BL-030 e BL-034 — miçangas no contorno com lantejoulas sobrepostas
+## BL-030, BL-034 e BL-035 — miçangas no contorno com lantejoulas sobrepostas
 
 - Opção desligada por padrão. Desligada, plano, CSV e DST são idênticos aos anteriores.
 - As miçangas ficam centradas nas linhas que limitam a área bordada, inclusive a
@@ -491,9 +491,17 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   para duas fileiras, como em uma haste, uma fileira no meio cobre as duas. Cantos a
   menos de uma peça de distância dividem uma só, no meio deles.
 - As lantejoulas formam fileiras de borda a borda em cada peça do desenho. O programa
-  testa fileiras retas em várias direções e fileiras que acompanham o contorno, conta
-  só as peças que podem ser presas e usa a que mais cobre; em empate de até 1%, fica
-  a primeira, que é a horizontal. Em arte muito detalhada, só a horizontal é testada.
+  testa fileiras retas em várias direções, fileiras que acompanham o contorno e uma
+  fileira na borda com retas ou malha alternada dentro. Conta só as peças que podem
+  ser presas. Em arte muito detalhada, só a horizontal é testada.
+- As melhores tentativas recebem acabamento: uma peça em cada vazio onde ela cabe e
+  pequenos deslocamentos das vizinhas de um vazio, só quando cobrem mais. Fica a que
+  mais cobre; em empate, a mais simples. O acabamento respeita as distâncias da
+  agulha. Fica vazio o lugar em que a peça só seria presa furando uma vizinha.
+- Meta: 98% do fundo coberto. O fundo é a área escolhida entre as fileiras de
+  miçangas, a mais de meia miçanga das linhas, com as partes estreitas incluídas. A
+  tela mostra a porcentagem, sem arredondar para cima, e avisa abaixo da meta. Não
+  bloqueia: hastes e pontas mais estreitas que a peça podem impedir a meta.
 - O passo informado é o maior desejado. O usado fica entre o mínimo e ele, para a
   fileira terminar na borda. Só onde nada mais cabe a distância é maior.
 - Escolher uma peça do desenho não altera o recheio de outra, exceto pelas miçangas
@@ -504,9 +512,12 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - Passo mínimo: raio da lantejoula + 0,4 mm. Com menos, a agulha atingiria a peça
   já colocada, e o cálculo é recusado. Passo sugerido: 75% do diâmetro, sem ficar
   abaixo do mínimo. A tela aplica o sugerido quando o diâmetro muda, e o operador
-  pode alterá-lo. Um passo maior que a lantejoula é aceito com aviso de vazios.
-- A cobertura é testada em desenhos sintéticos (`Tests/FillCoverageTests.cs`): área
-  mínima coberta por desenho e diâmetro, e no máximo 8% das linhas sem miçanga. É a
+  pode alterá-lo. Um passo maior que a lantejoula é aceito com aviso de vazios, e as
+  peças continuam separadas: não há acabamento.
+- A cobertura é testada em desenhos sintéticos (`Tests/FillCoverageTests.cs`): 98% do
+  fundo com lantejoulas de 2 e 3 mm, nenhum lugar onde caiba uma peça com metade ou
+  mais descoberta (2 a 4 mm), área mínima por desenho e diâmetro, e no máximo 8% das
+  linhas sem miçanga. É a
   geometria planejada, não o resultado físico. Pontas mais estreitas que a peça ficam
   sem lantejoula.
 - No DST, cada peça é presa pelo furo: ponto logo além da borda, em direção à

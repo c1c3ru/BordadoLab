@@ -110,8 +110,9 @@ internal static class FillCoverageTests
             var plan=Suggested(name,art,3);double measured=Between(art,plan);
             Check(plan.Coverage is { } told&&Math.Abs(told-measured)<=1,$"{name}: informado {plan.Coverage:F1}%, medido {measured:F1}%");
         }
-        // A haste estreita não aceita lantejoula: o programa precisa dizer que ficou abaixo da meta.
-        Check(Plan(Arts[1].Art,4,3).Coverage<OutlinePlanner.CoverageGoal,"haste estreita dada como coberta");
+        // Na faixa de 3,9 mm não cabe lantejoula de 4 mm nem fecham as miçangas: a porcentagem precisa mostrar.
+        var strip=new Drawing(new[]{Rect(-1.95,0,3.9,30),Circle(0,-9,9)});
+        Check(Plan(strip,4,3).Coverage<OutlinePlanner.CoverageGoal,"faixa estreita dada como coberta");
         // Peças separadas deixam vazios, e escolher só uma parte mede só essa parte.
         Check(Plan(Slice(),3,4).Coverage<OutlinePlanner.CoverageGoal,"passo maior que a lantejoula dado como coberto");
         var one=MaterialPlan.Create(Arts[0].Art,new(false,true,true,.4,3,3,2,.4,true,new HashSet<int>{0},true,2.25));

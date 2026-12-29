@@ -2,6 +2,16 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.11.0
+
+Fundo coberto com lantejoulas de qualquer tamanho. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- Com **Miçangas no contorno**, o programa procura as posições que mais cobrem o desenho com a lantejoula escolhida, pequena ou grande, e só depois decide a ordem em que a agulha prende cada uma.
+- Onde falta pouco para a lantejoula caber, as miçangas dos dois lados se afastam até um quarto do diâmetro delas. Onde não cabe, elas se aproximam para fechar o vão, sempre sobre a linha, e miçangas extras preenchem o que sobra.
+- A tela mostra **Fundo coberto** sem aviso por causa do tamanho da lantejoula. O aviso continua só quando o passo escolhido deixa vazios. Partes mais estreitas que a lantejoula ou que duas miçangas ainda podem ficar com frestas.
+- Corrigido: em algumas linhas inclinadas, como as de 30° e 60°, o programa recusava salvar o próprio DST por uma diferença de 0,1 mm no arredondamento.
+- Com **Miçangas no contorno**, a mesma arte gera posições e um DST diferentes dos da 0.10.0. Sem essa opção, os arquivos são os mesmos.
+
 ## 0.10.0
 
 Fundo sem falhas com miçangas no contorno. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

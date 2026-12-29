@@ -25,12 +25,14 @@ public sealed record SequinPlan(double Diameter, IReadOnlyList<Pt> Centers)
     /// <summary>Distância, em mm, do furo ao ponto que prende a peça logo além da borda.</summary>
     public static double Reach(double diameter) => (Math.Floor(diameter * 5) + 2) / 10;
 
-    /// <summary>Direção da fixação da peça: para a próxima da cadeia, ou a mesma da anterior na última.</summary>
-    public Pt Way(int index, int first, int end)
+    /// <summary>Do furo à fixação da peça: na direção da próxima da cadeia, ou na da anterior quando é a última.</summary>
+    public Pt Ahead(int index, int first, int end, double length)
     {
         var way = end - first == 1 ? new Pt(1, 0)
             : index + 1 < end ? Centers[index + 1] - Centers[index] : Centers[index] - Centers[index - 1];
-        return way * (1 / way.Distance(default));
+        // Multiplicar antes de dividir, como o conferidor: em 30° ou 60° a outra ordem cai do outro lado do meio décimo.
+        double size = Math.Sqrt(way.X * way.X + way.Y * way.Y);
+        return new(length * way.X / size, length * way.Y / size);
     }
 
     /// <summary>Entrada de cada cadeia e ponto de fixação de cada peça, em mm.</summary>
@@ -41,7 +43,7 @@ public sealed record SequinPlan(double Diameter, IReadOnlyList<Pt> Centers)
             int first = Starts![c], end = c + 1 < Starts.Count ? Starts[c + 1] : Centers.Count;
             for (int i = first; i < end; i++)
             {
-                var ahead = Way(i, first, end) * Reach(Diameter);
+                var ahead = Ahead(i, first, end, Reach(Diameter));
                 if (i == first) yield return Centers[i] - ahead;
                 yield return Centers[i] + ahead;
             }

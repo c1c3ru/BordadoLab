@@ -112,18 +112,20 @@ public static class OutlinePlanner
         double least=LeastStep(diameter),point=diameter/2+.25;
         var owners=new ContourOwners(drawing);
         var facing=new Facing(drawing,chosen,Lines(drawing,chosen,token),beads.Diameter,separation,2*clearance,token);
-        var obstacles=Edges(drawing,facing,clearance,token)
-            .Concat(beads.Centers.Select(p=>new Obstacle(p,p,clearance)))
-            // As miçangas vêm depois: a fixação delas não pode atingir uma lantejoula já colocada.
-            .Concat(beads.FixingPoints().Select(p=>new Obstacle(p,p,point))).ToArray();
+        var limits=Edges(drawing,facing,clearance,token).Concat(beads.Centers.Select(p=>new Obstacle(p,p,clearance))).ToArray();
+        // As miçangas vêm depois: a fixação delas não pode atingir uma lantejoula já colocada.
+        var fixing=beads.FixingPoints().Select(p=>new Obstacle(p,p,point)).ToArray();
         var pieces=new List<Func<CancellationToken,List<List<Pt>>>>();long work=0;double searched=0;
         for(int i=0;i<drawing.Contours.Count;i++){
             // Cópia por volta: o cálculo de cada peça roda depois, em paralelo.
             int index=i;var contour=drawing.Contours[index];
             if(!contour.Closed||contour.Points.Count<3||chosen?.Contains(index)==false)continue;
             double minX=contour.Points.Min(p=>p.X),maxX=contour.Points.Max(p=>p.X),minY=contour.Points.Min(p=>p.Y),maxY=contour.Points.Max(p=>p.Y);
-            var near=obstacles.Where(o=>Math.Max(o.A.X,o.B.X)>minX-o.Radius&&Math.Min(o.A.X,o.B.X)<maxX+o.Radius&&
-                Math.Max(o.A.Y,o.B.Y)>minY-o.Radius&&Math.Min(o.A.Y,o.B.Y)<maxY+o.Radius).ToArray();
+            Obstacle[] Reach(Obstacle[] all)=>all.Where(o=>Math.Max(o.A.X,o.B.X)>minX-clearance&&Math.Min(o.A.X,o.B.X)<maxX+clearance&&
+                Math.Max(o.A.Y,o.B.Y)>minY-clearance&&Math.Min(o.A.Y,o.B.Y)<maxY+clearance).ToArray();
+            // A distância menor vale só para a peça do desenho de que as miçangas se afastaram, não para a vizinha.
+            var around=Reach(limits).Select(o=>o.Opened is { } opened&&opened!=index?o with{Radius=clearance}:o).ToArray();
+            Obstacle[] near=[..around,..Reach(fixing)];
             var middle=new Pt((minX+maxX)/2,(minY+maxY)/2);
             double size=new Pt(minX,minY).Distance(new(maxX,maxY));
             double cost=(size/step+2*size/(diameter/8))*near.Length;
@@ -134,7 +136,9 @@ public static class OutlinePlanner
             bool turn=searched+cost*Angles.Length<MaxWork/2;
             if(turn)searched+=cost*Angles.Length;
             pieces.Add(stop=>{
-            var sample=turn?Sample(minX,maxX,minY,maxY,diameter,Inside,6000,stop):[];
+            // Só o fundo entre as miçangas: o que elas já cobrem não precisa de lantejoula.
+            var bare=new Barrier(around.Select(o=>o with{Radius=beads.Diameter/2}).ToArray(),stop);
+            var sample=turn?Ground(minX,maxX,minY,maxY,Math.Max(diameter/8,Math.Sqrt((maxX-minX)*(maxY-minY)/6000)),bare,Inside,stop):[];
             List<List<Pt>> best=[];int covered=-1;
             // A cobertura é medida só com as peças que a agulha consegue prender.
             var tried=new List<(int Seen,List<List<Pt>> Chains)>();
@@ -147,7 +151,7 @@ public static class OutlinePlanner
             }
             List<List<Pt>> Straight(Obstacle[] around,double angle,bool stagger)=>
                 Fill(around,Turn.By(angle,middle),minX,maxX,minY,maxY,step,least,diameter,Inside,stagger,MaxItems,stop);
-            double[] angles=turn?[..Angles,Longest(contour)]:[0];
+            double[] angles=turn?[..(step<=diameter?Angles.Take(4):Angles),Longest(contour)]:[0];
             foreach(double angle in angles)Compare(Straight(near,angle,false));
             if(turn)Compare(Echo(contour,near,step,least,clearance,Inside,false,stop));
             // Com passo maior que a lantejoula, os vãos são escolha do operador e não recebem acabamento.
@@ -156,34 +160,36 @@ public static class OutlinePlanner
                 foreach(double along in new[]{step,least}){
                     var border=Echo(contour,near,along,least,clearance,Inside,true,stop);
                     if(border.Count==0)break;
-                    var around=near.Concat(border.SelectMany(b=>b).Select(p=>new Obstacle(p,p,least))).ToArray();
-                    var within=around.Select(o=>o.A==o.B?o:o with{Radius=o.Radius+Math.Max(least,step*.87)}).ToArray();
+                    var filled=near.Concat(border.SelectMany(b=>b).Select(p=>new Obstacle(p,p,least))).ToArray();
+                    var within=filled.Select(o=>o.A==o.B?o:o with{Radius=o.Radius+Math.Max(least,step*.87)}).ToArray();
                     foreach(double angle in angles){
                         Compare([..Straight(within,angle,false),..border]);
-                        Compare([..Straight(around,angle,true),..border]);
+                        Compare([..Straight(filled,angle,true),..border]);
                     }
                 }
-                // As melhores tentativas recebem o acabamento; fica a que mais cobre.
-                var fine=new Field(Sample(minX,maxX,minY,maxY,diameter,Inside,12_000,stop),diameter/2);
+                // As melhores tentativas e as que avançam de ponta a ponta recebem o acabamento; fica a que mais cobre.
                 var barrier=new Barrier(near,stop);
-                // Em peça pequena para a lantejoula, fileiras deixam sobras: vale também colocar uma a uma onde mais cobre,
-                // procurando o lugar em malha mais fina.
-                bool few=tried.Max(e=>e.Chains.Sum(c=>c.Count))<=Few;
-                var valid=(few?Sample(minX,maxX,minY,maxY,diameter,Inside,30_000,stop,16):fine.Points).Where(barrier.Allows).ToArray();
-                int most=-1;
-                var finalists=tried.OrderByDescending(e=>e.Seen).Take(few?4:2).Select(e=>e.Chains).Prepend(best);
-                foreach(var start in (few?finalists.Append([]):finalists).Distinct().ToArray()){
-                    var chains=Complete(start,fine,valid,step,least,diameter,stop);int seen=fine.Seen(chains,stop);
-                    for(int n=0;n<12&&seen<fine.Points.Length*.998;n++){
-                        var moved=Complete(Join(Settle(chains,fine,barrier,least,diameter,stop),step,diameter,stop),fine,valid,step,least,diameter,stop);
-                        int now=fine.Seen(moved,stop);
-                        if(now<=seen+fine.Points.Length/2000)break;
-                        chains=moved;seen=now;
-                    }
-                    if(seen>most+fine.Points.Length/200){best=chains;most=seen;}
+                double pace=Math.Max(diameter/12,Math.Sqrt((maxX-minX)*(maxY-minY)/250_000)),apart=Math.Max(least,step*.75);
+                var fine=new Field(Ground(minX,maxX,minY,maxY,pace,bare,Inside,stop),pace,diameter/2);
+                if(fine.Points.Length==0)return best;
+                double wide=Math.Max(apart,step),enough=fine.Points.Length*.998;
+                IEnumerable<List<Pt>> Starts(){
+                    foreach(var chains in tried.OrderByDescending(e=>e.Seen).Take(3).Select(e=>e.Chains).Prepend(best).Distinct())yield return chains.SelectMany(c=>c).ToList();
+                    var places=Places(minX,maxX,minY,maxY,Math.Max(diameter/40,Math.Sqrt((maxX-minX)*(maxY-minY)/100_000)),barrier,Inside,stop);
+                    foreach(double d in new[]{apart,(apart+wide)/2,wide}.Distinct())yield return Advance(places,d);
                 }
-                if(few)best=Rework(best,fine,valid,barrier,step,least,diameter,stop);
-                best=Patch(best,fine,p=>Inside(p)&&barrier.Allows(p),step,least,diameter,stop);
+                var improved=new List<(List<Pt> Centers,int Seen)>();
+                foreach(var start in Starts()){
+                    improved.Add(Improve(start,fine,barrier,apart,diameter,10_000+4*start.Count,1,stop));
+                    if(improved[^1].Seen>=enough)break;
+                }
+                int most=-1;
+                foreach(var start in improved.OrderByDescending(e=>e.Seen).Take(3)){
+                    var (centers,_)=Improve(start.Centers,fine,barrier,apart,diameter,start.Seen>=enough?0:30_000+40*start.Centers.Count,2,stop);
+                    var chains=Sequence(centers,fine,step,diameter,stop);int seen=fine.Points.Length-fine.Open;
+                    if(seen>most+fine.Points.Length/1000){best=chains;most=seen;}
+                    if(seen>=enough)break;
+                }
             }
             return best;
             });
@@ -198,7 +204,7 @@ public static class OutlinePlanner
         return new(diameter,centers){Starts=starts};
     }
 
-    /// <summary>Menor porcentagem do fundo coberta sem aviso.</summary>
+    /// <summary>Referência de fundo coberto, em porcentagem: abaixo dela, um passo maior que o sugerido recebe aviso.</summary>
     public const double CoverageGoal=98;
 
     /// <summary>Porcentagem do fundo coberta por alguma peça. O fundo é a área escolhida dentro da fileira de miçangas,
@@ -216,7 +222,7 @@ public static class OutlinePlanner
         var all=closed.SelectMany(c=>c.Points).ToArray();
         if(all.Length==0)return 0;
         double minX=all.Min(p=>p.X),maxX=all.Max(p=>p.X),minY=all.Min(p=>p.Y),maxY=all.Max(p=>p.Y);
-        double pace=Math.Max(sequins.Diameter/12,Math.Sqrt((maxX-minX)*(maxY-minY)/150_000));
+        double pace=Math.Max(Math.Min(sequins.Diameter,beads.Diameter)/12,Math.Sqrt((maxX-minX)*(maxY-minY)/150_000));
         int inside=0,covered=0;
         for(double x=minX+pace/2;x<maxX;x+=pace)for(double y=minY+pace/2;y<maxY;y+=pace){
             token.ThrowIfCancellationRequested();
@@ -228,30 +234,38 @@ public static class OutlinePlanner
     }
 
     private static readonly double[] Angles=[0,90,45,135,30,60,120,150,15,75,105,165];
-    private readonly record struct Obstacle(Pt A,Pt B,double Radius);
-    /// <summary>Responde se um furo respeita a distância de todos os obstáculos, olhando só os que estão perto.</summary>
+    /// <param name="Opened">Peça do desenho em que vale a distância menor, onde as miçangas se afastaram dela; nulo se vale em todas.</param>
+    private readonly record struct Obstacle(Pt A,Pt B,double Radius,int? Opened=null);
+    /// <summary>Responde se um furo respeita a distância de todos os obstáculos, olhando só os que alcançam a célula dele.</summary>
     private sealed class Barrier
     {
-        private readonly Dictionary<(long,long),HashSet<Obstacle>> cells=new();
+        private readonly Dictionary<(int,int),List<Obstacle>> cells=new();
         private readonly double size;
         public Barrier(Obstacle[] all,CancellationToken token){
-            size=all.Length==0?1:all.Max(o=>o.Radius);
+            size=all.Length==0?1:all.Max(o=>o.Radius)/2;
             foreach(var o in all){
                 token.ThrowIfCancellationRequested();
-                int n=(int)Math.Min(1_000_000,Math.Ceiling(o.A.Distance(o.B)/size*2));
-                for(int k=0;k<=n;k++){
-                    var key=Key(n==0?o.A:o.A+(o.B-o.A)*((double)k/n));
-                    if(!cells.TryGetValue(key,out var cell))cells[key]=cell=new();
-                    cell.Add(o);
+                double reach=o.Radius+size*.75;
+                int Row(double y)=>(int)Math.Floor(y/size);
+                for(int y=Row(Math.Min(o.A.Y,o.B.Y)-reach);y<=Row(Math.Max(o.A.Y,o.B.Y)+reach);y++){
+                    // Parte do trecho que passa perto desta fileira de células.
+                    double low=y*size-reach,high=(y+1)*size+reach,rise=o.B.Y-o.A.Y,from=0,to=1;
+                    if(Math.Abs(rise)>1e-12){
+                        double one=(low-o.A.Y)/rise,two=(high-o.A.Y)/rise;
+                        from=Math.Clamp(Math.Min(one,two),0,1);to=Math.Clamp(Math.Max(one,two),0,1);
+                    }
+                    double left=o.A.X+(o.B.X-o.A.X)*from,right=o.A.X+(o.B.X-o.A.X)*to;
+                    for(int x=Row(Math.Min(left,right)-reach);x<=Row(Math.Max(left,right)+reach);x++){
+                        if(Away(new((x+.5)*size,(y+.5)*size),o.A,o.B)>=reach)continue;
+                        if(!cells.TryGetValue((x,y),out var cell))cells[(x,y)]=cell=new();
+                        cell.Add(o);
+                    }
                 }
             }
         }
-        private (long,long) Key(Pt p)=>((long)Math.Floor(p.X/size),(long)Math.Floor(p.Y/size));
         public bool Allows(Pt p){
-            // O trecho mais próximo pode estar registrado a até um quarto de célula além do raio.
-            var (x,y)=Key(p);
-            for(long i=x-2;i<=x+2;i++)for(long j=y-2;j<=y+2;j++)
-                if(cells.TryGetValue((i,j),out var cell))foreach(var o in cell)if(Away(p,o.A,o.B)<o.Radius)return false;
+            if(cells.TryGetValue(((int)Math.Floor(p.X/size),(int)Math.Floor(p.Y/size)),out var cell))
+                foreach(var o in cell)if(Away(p,o.A,o.B)<o.Radius)return false;
             return true;
         }
     }
@@ -445,198 +459,244 @@ public static class OutlinePlanner
         return p.Distance(length==0?a:a+v*Math.Clamp((w.X*v.X+w.Y*v.Y)/length,0,1));
     }
 
-    /// <summary>Pontos do fundo de uma peça do desenho e quantas lantejoulas cobrem cada um.</summary>
+    /// <summary>Pontos do fundo que as lantejoulas precisam cobrir e quantas cobrem cada um.</summary>
     private sealed class Field
     {
-        private readonly Dictionary<(long,long),List<int>> cells=new();
-        private readonly double radius;
+        private readonly int[] from;
+        private readonly double radius,minX,minY;
+        private readonly int across,up;
+        private readonly int[] over,open,place;
+        private int count;
         public Pt[] Points { get; }
-        public Field(Pt[] points,double radius){
-            Points=points;this.radius=radius;
-            for(int i=0;i<points.Length;i++){
-                if(!cells.TryGetValue(Key(points[i]),out var cell))cells[Key(points[i])]=cell=new();
-                cell.Add(i);
+        /// <summary>Quantos pontos nenhuma lantejoula cobre.</summary>
+        public int Open => count;
+        /// <summary>Pontos sob uma peça inteira.</summary>
+        public double Whole { get; }
+        public Field(Pt[] points,double pace,double radius){
+            this.radius=radius;Whole=Math.PI*radius*radius/(pace*pace);
+            if(points.Length>0){minX=points.Min(p=>p.X);minY=points.Min(p=>p.Y);}
+            across=points.Length==0?1:(int)((points.Max(p=>p.X)-minX)/radius)+1;up=points.Length==0?1:(int)((points.Max(p=>p.Y)-minY)/radius)+1;
+            // Pontos agrupados por célula: a contagem embaixo de uma peça lê só trechos seguidos da memória.
+            int Cell(Pt p)=>(int)((p.Y-minY)/radius)*across+(int)((p.X-minX)/radius);
+            Points=points.OrderBy(Cell).ToArray();
+            from=new int[across*up+1];
+            foreach(var p in Points)from[Cell(p)+1]++;
+            for(int i=0;i<across*up;i++)from[i+1]+=from[i];
+            over=new int[points.Length];open=new int[points.Length];place=new int[points.Length];
+            Clear();
+        }
+        public void Clear(){count=Points.Length;for(int i=0;i<count;i++){over[i]=0;open[i]=place[i]=i;}}
+        public Pt Uncovered(int index)=>Points[open[index]];
+        /// <summary>Pontos sob uma peça em <paramref name="p"/> que hoje têm exatamente <paramref name="times"/> peças.</summary>
+        public int Under(Pt p,int times)=>Walk(p,times,0);
+        public void Put(Pt p)=>Walk(p,-1,1);
+        public void Remove(Pt p)=>Walk(p,-1,-1);
+        private int Walk(Pt p,int times,int change){
+            int x=(int)Math.Floor((p.X-minX)/radius),y=(int)Math.Floor((p.Y-minY)/radius),found=0;double limit=radius*radius;
+            int left=Math.Max(0,x-1),right=Math.Min(across-1,x+1);
+            if(left>right)return 0;
+            for(int j=Math.Max(0,y-1);j<=Math.Min(up-1,y+1);j++)for(int n=from[j*across+left];n<from[j*across+right+1];n++){
+                double dx=Points[n].X-p.X,dy=Points[n].Y-p.Y;
+                if(dx*dx+dy*dy>=limit)continue;
+                if(change==0){if(over[n]==times)found++;continue;}
+                bool was=over[n]==0;over[n]+=change;
+                if(was){int last=open[--count];open[place[n]]=last;place[last]=place[n];}
+                else if(over[n]==0){open[count]=n;place[n]=count++;}
             }
+            return found;
         }
-        private (long,long) Key(Pt p)=>((long)Math.Floor(p.X/radius),(long)Math.Floor(p.Y/radius));
-        public List<int> Under(Pt p){
-            var (x,y)=Key(p);var result=new List<int>();
-            for(long i=x-1;i<=x+1;i++)for(long j=y-1;j<=y+1;j++)
-                if(cells.TryGetValue((i,j),out var cell))foreach(int n in cell)if(Points[n].Distance(p)<radius)result.Add(n);
-            return result;
-        }
-        /// <summary>Pontos descobertos que uma lantejoula em <paramref name="p"/> cobriria.</summary>
-        public int Uncovered(Pt p,int[] over){
-            var (x,y)=Key(p);int count=0;
-            for(long i=x-1;i<=x+1;i++)for(long j=y-1;j<=y+1;j++)
-                if(cells.TryGetValue((i,j),out var cell))foreach(int n in cell)if(over[n]==0&&Points[n].Distance(p)<radius)count++;
-            return count;
-        }
-        public int[] Over(List<List<Pt>> chains,CancellationToken token){
-            var over=new int[Points.Length];
-            foreach(var p in chains.SelectMany(c=>c)){token.ThrowIfCancellationRequested();foreach(int n in Under(p))over[n]++;}
-            return over;
-        }
-        public int Seen(List<List<Pt>> chains,CancellationToken token)=>Over(chains,token).Count(n=>n>0);
+        /// <summary>Quantos pontos estas cadeias cobrem.</summary>
+        public int Seen(IEnumerable<Pt> pieces){Clear();foreach(var p in pieces)Put(p);return Points.Length-count;}
     }
 
-    // Um lugar vale uma peça quando ela cobre ao menos 1/Worth de área nova.
-    private const int Worth=25;
-
-    /// <summary>Põe uma lantejoula em cada lugar vazio onde ela cabe e pode ser presa, do maior vazio para o menor.</summary>
-    private static List<List<Pt>> Complete(List<List<Pt>> chains,Field field,Pt[] valid,double step,double least,double diameter,CancellationToken token)
+    // Lantejoulas já postas, para achar depressa as vizinhas.
+    private sealed class Pieces(double size)
     {
-        if(valid.Length==0)return chains;
-        double apart=Math.Max(least,step*.75);
-        int whole=valid.Where((_,i)=>i%(1+valid.Length/50)==0).Max(p=>field.Under(p).Count),covered=field.Seen(chains,token);
-        // As novas vêm antes ou depois das outras, conforme a ordem em que a agulha consegue prendê-las.
-        foreach(bool first in new[]{false,true}){
-            var refused=new HashSet<Pt>();
-            for(int round=0;round<10;round++){
-                var cells=new Dictionary<(long,long),List<Pt>>();
-                foreach(var p in chains.SelectMany(c=>c))Put(cells,p,apart);
-                var over=field.Over(chains,token);
-                int Gain(Pt p)=>field.Uncovered(p,over);
-                // Só interessa o lugar que alcança algum ponto descoberto.
-                var open=new Dictionary<(long,long),List<Pt>>();
-                for(int n=0;n<over.Length;n++)if(over[n]==0)Put(open,field.Points[n],diameter/2);
-                if(open.Count==0)break;
-                var extra=new List<Pt>();
-                foreach(var (p,_) in valid.Where(p=>!Near(cells,p,apart)&&Near(open,p,diameter/2)&&!refused.Contains(p)).Select(p=>(p,Gain:Gain(p)))
-                    .Where(e=>e.Gain>0&&e.Gain*Worth>=whole).OrderByDescending(e=>e.Gain).ToArray()){
-                    token.ThrowIfCancellationRequested();
-                    if(Near(cells,p,apart)||Gain(p)*Worth<whole)continue;
-                    extra.Add(p);Put(cells,p,apart);
-                    foreach(int n in field.Under(p))over[n]++;
-                }
-                if(extra.Count==0)break;
-                var path=new List<Pt>();var rest=new List<Pt>(extra);var at=chains.Count==0?rest[0]:first?chains[0][0]:chains[^1][^1];
-                while(rest.Count>0){token.ThrowIfCancellationRequested();at=rest.MinBy(p=>p.Distance(at));rest.Remove(at);path.Add(at);}
-                var next=Join(first?[path,..chains]:[..chains,path],step,diameter,token);
-                var kept=next.SelectMany(c=>c).ToHashSet();
-                int seen=field.Seen(next,token);
-                if(seen>covered){chains=next;covered=seen;refused.UnionWith(extra.Where(p=>!kept.Contains(p)));}
-                else refused.UnionWith(extra);
-            }
+        private readonly Dictionary<(int,int),List<Pt>> cells=new();
+        public int Count { get; private set; }
+        private (int X,int Y) Key(Pt p)=>((int)Math.Floor(p.X/size),(int)Math.Floor(p.Y/size));
+        public void Put(Pt p){if(!cells.TryGetValue(Key(p),out var cell))cells[Key(p)]=cell=new();cell.Add(p);Count++;}
+        public void Remove(Pt p){if(cells[Key(p)].Remove(p))Count--;}
+        public IEnumerable<Pt> All=>cells.Values.SelectMany(c=>c);
+        public bool Near(Pt p,double radius){
+            var (x,y)=Key(p);int n=(int)Math.Ceiling(radius/size);
+            for(int i=x-n;i<=x+n;i++)for(int j=y-n;j<=y+n;j++)
+                if(cells.TryGetValue((i,j),out var cell))foreach(var q in cell)if(q.Distance(p)<radius-1e-9)return true;
+            return false;
         }
-        return chains;
-    }
-
-    /// <summary>Tenta cada vazio que sobrou, um por vez, em outros momentos da sequência: no começo, no fim, ao lado de uma
-    /// vizinha ou junto com ela em uma cadeia própria, para a agulha ter por onde prender as duas.</summary>
-    private static List<List<Pt>> Patch(List<List<Pt>> chains,Field field,Func<Pt,bool> valid,double step,double least,double diameter,CancellationToken token)
-    {
-        int count=chains.Sum(c=>c.Count);
-        if(count==0)return chains;
-        double apart=Math.Max(least,step*.75);
-        int whole=chains.SelectMany(c=>c).Take(50).Max(p=>field.Under(p).Count),covered=field.Seen(chains,token);
-        // O lugar livre pode ser menor que a distância entre os pontos do fundo: procura em malha fina, só em volta dos vazios.
-        double pace=diameter/16;var known=new Dictionary<(int,int),bool>();
-        bool Valid((int X,int Y) k)=>known.TryGetValue(k,out bool ok)?ok:known[k]=valid(new(k.X*pace,k.Y*pace));
-        var refused=new Dictionary<(long,long),List<Pt>>();
-        // Cada tentativa refaz a sequência inteira; o limite mantém o tempo curto em peças grandes.
-        int left=Math.Max(400,200_000/count);
-        for(bool found=true;found&&left>0;){
-            token.ThrowIfCancellationRequested();found=false;
-            var cells=new Dictionary<(long,long),List<Pt>>();foreach(var p in chains.SelectMany(c=>c))Put(cells,p,apart);
-            var over=field.Over(chains,token);
-            var around=new HashSet<(int X,int Y)>();
-            for(int n=0;n<over.Length;n++)if(over[n]==0){
-                int x=(int)Math.Round(field.Points[n].X/pace),y=(int)Math.Round(field.Points[n].Y/pace);
-                for(int i=-8;i<=8;i++)for(int j=-8;j<=8;j++)around.Add((x+i,y+j));
-            }
-            var gaps=around.Order().Select(k=>(Key:k,At:new Pt(k.X*pace,k.Y*pace)))
-                .Where(e=>!Near(cells,e.At,apart)&&!Near(refused,e.At,diameter/8)&&Valid(e.Key))
-                .Select(e=>(e.At,Gain:field.Uncovered(e.At,over))).Where(e=>e.Gain>0&&e.Gain*8>=whole).OrderByDescending(e=>e.Gain).ToArray();
-            foreach(var (place,_) in gaps){
-                if(Near(refused,place,diameter/8))continue;
-                foreach(var option in Options(place)){
-                    if(left--<=0)return chains;
-                    var next=Join(option,step,diameter,token);int seen=field.Seen(next,token);
-                    if(seen<=covered)continue;
-                    chains=next;covered=seen;found=true;break;
-                }
-                if(found)break;
-                Put(refused,place,diameter/8);
-            }
-        }
-        return chains;
-        IEnumerable<List<List<Pt>>> Options(Pt place){
-            yield return [..chains,[place]];
-            yield return [[place],..chains];
-            foreach(var side in chains.SelectMany(c=>c).Where(p=>p.Distance(place)<2*step).OrderBy(p=>p.Distance(place)).Take(6).ToArray()){
-                yield return chains.Select(c=>c.SelectMany(p=>p==side?new[]{place,p}:[p]).ToList()).ToList();
-                yield return chains.Select(c=>c.SelectMany(p=>p==side?new[]{p,place}:[p]).ToList()).ToList();
-                var rest=chains.Select(c=>c.Where(p=>p!=side).ToList()).Where(c=>c.Count>0).ToList();
-                foreach(var pair in new List<Pt>[]{[place,side],[side,place]}){yield return [pair,..rest];yield return [..rest,pair];}
-            }
+        public void Around(Pt p,double radius,List<Pt> found){
+            found.Clear();var (x,y)=Key(p);int n=(int)Math.Ceiling(radius/size);
+            for(int i=x-n;i<=x+n;i++)for(int j=y-n;j<=y+n;j++)
+                if(cells.TryGetValue((i,j),out var cell))foreach(var q in cell)if(q.Distance(p)<radius)found.Add(q);
         }
     }
 
-    // Até esta quantidade de lantejoulas, compensa refazer trechos inteiros de uma peça do desenho.
-    private const int Few=150;
-    /// <summary>Tira as lantejoulas em volta de um vazio e preenche de novo; fica quando cobre mais. Sempre dá o mesmo resultado.</summary>
-    private static List<List<Pt>> Rework(List<List<Pt>> chains,Field field,Pt[] valid,Barrier barrier,double step,double least,double diameter,CancellationToken token)
+    /// <summary>Preenche avançando de uma ponta à outra, cada lantejoula o mais perto possível das anteriores. Em uma faixa
+    /// estreita isso forma um ziguezague fechado, que as fileiras retas não conseguem.</summary>
+    private static List<Pt> Advance((double Far,Pt At)[] places,double apart)
     {
-        int covered=field.Seen(chains,token),count=chains.Sum(c=>c.Count);
-        for(int n=0,left=Math.Clamp(2000/Math.Max(1,count),12,80);n<left&&covered<field.Points.Length*.998;n++){
-            token.ThrowIfCancellationRequested();
-            var over=field.Over(chains,token);var gaps=Enumerable.Range(0,over.Length).Where(i=>over[i]==0).ToArray();
-            // Percorre os vazios em saltos regulares, com raios diferentes, sem sorteio.
-            var center=field.Points[gaps[(int)(n*.618034%1*gaps.Length)]];double radius=diameter*(.7+.3*(n%4));
-            var rest=chains.Select(c=>c.Where(p=>p.Distance(center)>=radius).ToList()).Where(c=>c.Count>0).ToList();
-            // Só os lugares em volta do trecho refeito.
-            var close=valid.Where(p=>p.Distance(center)<radius+diameter/2).ToArray();
-            var next=Complete(Join(rest,step,diameter,token),field,close,step,least,diameter,token);
-            int seen=field.Seen(next,token);
-            // O ajuste fino só compensa quando o trecho refeito chega perto do melhor.
-            if(seen<=covered-field.Points.Length/200)continue;
-            next=Join(Settle(next,field,barrier,least,diameter,token),step,diameter,token);seen=field.Seen(next,token);
-            if(seen>covered){chains=next;covered=seen;}
-        }
-        return chains;
-    }
-
-    /// <summary>Move um pouco as lantejoulas vizinhas de um vazio, só quando isso cobre mais. As outras ficam no lugar.</summary>
-    private static List<List<Pt>> Settle(List<List<Pt>> chains,Field field,Barrier barrier,double least,double diameter,CancellationToken token)
-    {
-        var over=field.Over(chains,token);var holes=new Dictionary<(long,long),List<Pt>>();
-        for(int n=0;n<over.Length;n++)if(over[n]==0&&!Near(holes,field.Points[n],diameter/4))Put(holes,field.Points[n],diameter/4);
-        var wide=new Dictionary<(long,long),List<Pt>>();
-        foreach(var p in holes.Values.SelectMany(c=>c))Put(wide,p,diameter);
-        var result=chains.Select(c=>c.ToList()).ToList();var places=new Dictionary<(long,long),List<Pt>>();
-        foreach(var p in result.SelectMany(c=>c))Put(places,p,least);
-        foreach(double move in new[]{.2,.1,.05})foreach(var chain in result)for(int i=0;i<chain.Count;i++){
-            token.ThrowIfCancellationRequested();
-            if(!Near(wide,chain[i],diameter))continue;
-            var from=chain[i];int best=0;var to=from;
-            var under=field.Under(from);foreach(int n in under)over[n]--;
-            places[((long)Math.Floor(from.X/least),(long)Math.Floor(from.Y/least))].Remove(from);
-            int kept=under.Count(n=>over[n]==0);
-            for(int turn=0;turn<12;turn++){
-                var next=from+new Pt(Math.Cos(turn*Math.PI/6),Math.Sin(turn*Math.PI/6))*(diameter*move);
-                if(Near(places,next,least))continue;
-                int gain=field.Uncovered(next,over)-kept;
-                if(gain>best&&barrier.Allows(next)){best=gain;to=next;}
-            }
-            chain[i]=to;Put(places,to,least);
-            foreach(int n in field.Under(to))over[n]++;
-        }
+        var pieces=new Pieces(apart);var result=new List<Pt>();
+        foreach(var (_,p) in places)if(!pieces.Near(p,apart)){pieces.Put(p);result.Add(p);}
         return result;
     }
 
-    /// <summary>Pontos da peça que as miçangas do contorno não cobrem, para comparar direções.</summary>
-    private static Pt[] Sample(double minX,double maxX,double minY,double maxY,double diameter,Func<Pt,bool> inside,int samples,CancellationToken token,double parts=8)
+    /// <summary>Lugares em que cabe um furo, do mais próximo ao mais distante de uma ponta da peça, medindo por dentro dela.</summary>
+    private static (double Far,Pt At)[] Places(double minX,double maxX,double minY,double maxY,double pace,Barrier barrier,Func<Pt,bool> inside,CancellationToken token)
     {
-        double pace=Math.Max(diameter/parts,Math.Sqrt((maxX-minX)*(maxY-minY)/samples));
-        int across=(int)((maxX-minX)/pace)+1,up=(int)((maxY-minY)/pace)+1;
-        var result=new List<Pt>();
-        for(int i=0;i<across;i++)for(int j=0;j<up;j++){
+        var (at,free,across,up)=Raster(minX,maxX,minY,maxY,pace,barrier,inside,token);
+        // Passos retos, diagonais e em L: a frente avança quase por igual em todas as direções.
+        var moves=(from i in Enumerable.Range(-2,5) from j in Enumerable.Range(-2,5) where Math.Abs(i)+Math.Abs(j) is 1 or 3||i*i+j*j==2
+            select (X:i,Y:j,Length:pace*Math.Sqrt(i*i+j*j))).ToArray();
+        double[] Walk(int from,out int last){
+            var far=new double[free.Length];Array.Fill(far,double.MaxValue);far[from]=0;last=from;
+            var queue=new PriorityQueue<int,double>();queue.Enqueue(from,0);
+            while(queue.TryDequeue(out int n,out double length)){
+                if(length>far[n])continue;
+                last=n;
+                foreach(var (i,j,step) in moves){
+                    int x=n%across+i,y=n/across+j;
+                    if(x<0||y<0||x>=across||y>=up||!free[y*across+x]||far[y*across+x]<=length+step)continue;
+                    far[y*across+x]=length+step;queue.Enqueue(y*across+x,length+step);
+                }
+            }
+            return far;
+        }
+        var result=new List<(double,Pt)>();var done=new bool[free.Length];
+        for(int n=0;n<free.Length;n++){
+            if(!free[n]||done[n])continue;
             token.ThrowIfCancellationRequested();
-            var p=new Pt((minX+maxX)/2+(i-(across-1)/2d)*pace,(minY+maxY)/2+(j-(up-1)/2d)*pace);
-            if(inside(p))result.Add(p);
+            Walk(n,out int end);var far=Walk(end,out _);var part=new List<(double Far,Pt At)>();
+            for(int k=0;k<free.Length;k++)if(far[k]<double.MaxValue){done[k]=true;part.Add((far[k],at[k]));}
+            if(part.Count==0){done[n]=true;continue;}
+            result.AddRange(part.OrderBy(e=>e.Far));
         }
         return result.ToArray();
+    }
+
+    /// <summary>Procura posições que cubram mais: põe, tira e move lantejoulas em volta dos vazios. No começo aceita perder um
+    /// pouco para sair de um arranjo ruim; no fim, só melhora. A sequência de tentativas é fixa: a mesma arte dá o mesmo resultado.</summary>
+    private static (List<Pt> Centers,int Seen) Improve(IEnumerable<Pt> start,Field field,Barrier barrier,double apart,double diameter,int tries,uint seed,CancellationToken token)
+    {
+        var pieces=new Pieces(apart);field.Clear();
+        foreach(var p in start){pieces.Put(p);field.Put(p);}
+        ulong state=seed*0x9E3779B97F4A7C15UL+1;
+        double Next(){state^=state<<13;state^=state>>7;state^=state<<17;return (state>>11)*(1d/(1UL<<53));}
+        Pt Within(double radius){double angle=Next()*2*Math.PI,r=radius*Math.Sqrt(Next());return new(r*Math.Cos(angle),r*Math.Sin(angle));}
+        double whole=Math.Max(1,field.Whole);
+        var around=new List<Pt>();
+        for(int n=0;n<tries&&field.Open>0;n++){
+            if((n&255)==0)token.ThrowIfCancellationRequested();
+            double left=1-(double)n/tries,heat=whole*.03*left*left;
+            var hole=field.Uncovered((int)(Next()*field.Open));double kind=Next();
+            if(kind<.3){
+                var place=hole+Within(diameter*.5);
+                if(pieces.Near(place,apart)||field.Under(place,0)*50<whole||!barrier.Allows(place))continue;
+                pieces.Put(place);field.Put(place);continue;
+            }
+            pieces.Around(hole,diameter*1.5,around);
+            if(around.Count==0)continue;
+            var from=around[(int)(Next()*around.Count)];
+            Pt to=kind<.45?hole+Within(diameter*.5):kind<.65?from+(hole-from)*(Next()*.3):from+Within(diameter*(.02+.28*left));
+            if(!barrier.Allows(to))continue;
+            pieces.Remove(from);
+            if(pieces.Near(to,apart)){pieces.Put(from);continue;}
+            field.Remove(from);
+            int change=field.Under(to,0)-field.Under(from,0);
+            if(change<0&&Next()>=Math.Exp(change/heat)){pieces.Put(from);field.Put(from);continue;}
+            pieces.Put(to);field.Put(to);
+        }
+        // Uma peça que não cobre nada sozinha só acrescenta trabalho à máquina.
+        foreach(var p in pieces.All.OrderBy(p=>field.Under(p,1)).ThenBy(p=>p.X).ThenBy(p=>p.Y).ToArray())
+            if(field.Under(p,1)*200<whole){pieces.Remove(p);field.Remove(p);}
+        return (pieces.All.ToList(),field.Points.Length-field.Open);
+    }
+
+    /// <summary>Ordem em que a agulha prende todas as peças. É montada de trás para a frente: a última é uma que pode ser presa
+    /// com todas as outras no lugar, e cada peça retirada deixa mais espaço para as anteriores.</summary>
+    private static List<List<Pt>> Sequence(List<Pt> centers,Field field,double step,double diameter,CancellationToken token)
+    {
+        double clear=diameter/2+.2,reach=SequinPlan.Reach(diameter);
+        var laid=new Pieces(clear);foreach(var p in centers)laid.Put(p);
+        bool Clear(Pt p)=>!laid.Near(p,clear);
+        Pt Way(Pt from,Pt to)=>(to-from)*(reach/from.Distance(to));
+        var found=new List<Pt>();
+        int Crowd(Pt p){laid.Around(p,diameter*1.1,found);return found.Count;}
+        var near=new List<Pt>();
+        // A vizinha que vem antes de p: a mais solta, para a borda ser desfeita primeiro.
+        Pt? Before(Pt p,Pt? after){
+            laid.Around(p,2*step,near);Pt? best=null;double least=double.MaxValue;
+            foreach(var q in near.ToArray()){
+                if(q==p)continue;
+                var way=Way(q,p);
+                // Sem peça depois, p é a última e é presa na mesma direção.
+                if(after==null&&!Clear(p+way))continue;
+                laid.Remove(q);bool fits=Clear(q+way);laid.Put(q);
+                if(!fits)continue;
+                double score=Crowd(q)+q.Distance(p)/diameter;
+                if(score<least){least=score;best=q;}
+            }
+            return best;
+        }
+        List<Pt> Back(Pt last){
+            var chain=new List<Pt>{last};int kept=0;laid.Remove(last);
+            if(Clear(last+new Pt(reach,0))&&Clear(last-new Pt(reach,0)))kept=1;
+            for(;;){
+                token.ThrowIfCancellationRequested();
+                if(Before(chain[^1],chain.Count>1?chain[^2]:null) is not { } q)break;
+                laid.Remove(q);chain.Add(q);
+                // A entrada da cadeia fica do lado oposto ao da próxima peça.
+                if(Clear(q-Way(q,chain[^2])))kept=chain.Count;
+            }
+            for(int i=kept;i<chain.Count;i++)laid.Put(chain[i]);
+            chain.RemoveRange(kept,chain.Count-kept);
+            return chain;
+        }
+        var chains=new List<List<Pt>>();var at=default(Pt);var wait=new List<Pt>(centers);
+        while(laid.Count>0){
+            token.ThrowIfCancellationRequested();
+            wait=wait.Where(p=>{laid.Around(p,1e-6,found);return found.Count>0;}).ToList();
+            var order=wait.Select(p=>(p,Crowd:Crowd(p))).OrderBy(e=>e.Crowd).ThenBy(e=>chains.Count==0?0:e.p.Distance(at)).ThenBy(e=>e.p.X).ThenBy(e=>e.p.Y).ToArray();
+            List<Pt>? best=null;int looked=0;
+            foreach(var (p,_) in order){
+                var chain=Back(p);
+                if(chain.Count==0)continue;
+                foreach(var q in chain)laid.Put(q);
+                if(best==null||chain.Count>best.Count)best=chain;
+                if(++looked>=3||best.Count>40)break;
+            }
+            if(best==null){
+                // Nenhuma pode ser a última: sai a que menos cobre.
+                var spare=wait.MinBy(p=>field.Under(p,1));laid.Remove(spare);field.Remove(spare);continue;
+            }
+            foreach(var q in best)laid.Remove(q);
+            at=best[^1];best.Reverse();chains.Add(best);
+        }
+        chains.Reverse();
+        return chains;
+    }
+
+    /// <summary>Malha regular sobre uma peça do desenho: quais pontos ficam dentro dela e fora do raio dos obstáculos.</summary>
+    private static (Pt[] At,bool[] Free,int Across,int Up) Raster(double minX,double maxX,double minY,double maxY,double pace,Barrier barrier,Func<Pt,bool> inside,CancellationToken token)
+    {
+        int across=(int)((maxX-minX)/pace)+1,up=(int)((maxY-minY)/pace)+1;
+        var at=new Pt[across*up];var free=new bool[across*up];
+        for(int j=0;j<up;j++){
+            token.ThrowIfCancellationRequested();
+            // Dois pontos seguidos longe das linhas estão do mesmo lado delas.
+            bool? same=null;
+            for(int i=0;i<across;i++){
+                var p=new Pt((minX+maxX)/2+(i-(across-1)/2d)*pace,(minY+maxY)/2+(j-(up-1)/2d)*pace);at[j*across+i]=p;
+                if(barrier.Allows(p))free[j*across+i]=same??=inside(p);else same=null;
+            }
+        }
+        return (at,free,across,up);
+    }
+
+    /// <summary>Pontos de uma peça do desenho que as miçangas do contorno não cobrem.</summary>
+    private static Pt[] Ground(double minX,double maxX,double minY,double maxY,double pace,Barrier bare,Func<Pt,bool> inside,CancellationToken token)
+    {
+        var (at,free,_,_)=Raster(minX,maxX,minY,maxY,pace,bare,inside,token);
+        return at.Where((_,n)=>free[n]).ToArray();
     }
 
     private static int Covered(Pt[] sample,List<List<Pt>> rows,double radius,CancellationToken token)
@@ -684,7 +744,7 @@ public static class OutlinePlanner
     private static List<(double From,double To)> Free(Obstacle[] edges,double y,CancellationToken token)
     {
         var blocked=new List<(double From,double To)>();
-        foreach(var (a,b,radius) in edges){
+        foreach(var (a,b,radius,_) in edges){
             token.ThrowIfCancellationRequested();
             if(y<=Math.Min(a.Y,b.Y)-radius||y>=Math.Max(a.Y,b.Y)+radius)continue;
             double from=double.MaxValue,to=double.MinValue;
@@ -818,7 +878,7 @@ public static class OutlinePlanner
             return p+normal*Shift(p,normal).Move;
         }
         /// <summary>Deslocamento da miçanga na direção da normal e quanto dele abre espaço para a lantejoula.</summary>
-        private (double Move,double Opened) Shift(Pt p,Pt normal){
+        private (double Move,double Opened,int? Owner) Shift(Pt p,Pt normal){
             double ahead=reach,behind=-reach;var (x,y)=Key(p);
             for(long i=x-2;i<=x+2;i++)for(long j=y-2;j<=y+2;j++){
                 if(!cells.TryGetValue((i,j),out var cell))continue;
@@ -831,19 +891,23 @@ public static class OutlinePlanner
                 }
             }
             double best=ahead<=-behind?ahead:behind;
-            if(Math.Abs(best)<separation)return (best/2,0);
+            if(Math.Abs(best)<separation)return (best/2,0,null);
             // Só dentro do bordado: o vão entre duas peças separadas não precisa de lantejoula.
-            foreach(double width in ahead<=-behind?new[]{ahead,behind}:new[]{behind,ahead}){
+            // Com larguras iguais dos dois lados, uma linha repetida em duas peças precisa dar a mesma resposta nos dois sentidos.
+            bool front=Math.Abs(ahead+behind)>1e-6?ahead<-behind:normal.X>1e-9||Math.Abs(normal.X)<=1e-9&&normal.Y>0;
+            foreach(double width in front?new[]{ahead,behind}:new[]{behind,ahead}){
                 double size=Math.Abs(width);var middle=p+normal*(width/2);
-                if(size>=room+Ease-1e-6||!owners.Fills(middle)||chosen!=null&&!(owners.At(middle) is { } owner&&chosen.Contains(owner)))continue;
+                if(size>=room+Ease-1e-6||!owners.Fills(middle)||owners.At(middle) is not { } owner||chosen?.Contains(owner)==false)continue;
                 double needed=(room-size)/2;
                 double wide=Math.Min(open,needed+Ease/2);
-                return needed<=open?(-Math.Sign(width)*(wide+1e-6),wide):(Math.Sign(width)*Math.Min(close,(size-separation)/2),0);
+                return needed<=open?(-Math.Sign(width)*(wide+1e-6),wide,owner):(Math.Sign(width)*Math.Min(close,(size-separation)/2),0,null);
             }
-            return (0,0);
+            return (0,0,null);
         }
         /// <summary>Quanto as miçangas se afastam da peça no ponto <paramref name="at"/> do segmento, para a lantejoula caber.</summary>
-        public double Opened(Pt a,Pt b,double at)=>Shift(a+(b-a)*at,new Pt(a.Y-b.Y,b.X-a.X)*(1/a.Distance(b))).Opened;
+        public (double Wide,int? Owner) Opened(Pt a,Pt b,double at){
+            var (_,wide,owner)=Shift(a+(b-a)*at,new Pt(a.Y-b.Y,b.X-a.X)*(1/a.Distance(b)));return (wide,owner);
+        }
     }
 
     /// <summary>Distância que os furos guardam das linhas, menor só onde as miçangas se afastaram delas.</summary>
@@ -853,52 +917,111 @@ public static class OutlinePlanner
             var a=contour.Points[i];var b=contour.Points[(i+1)%contour.Points.Count];double length=a.Distance(b);
             if(length==0){yield return new(a,b,clearance);continue;}
             int parts=(int)Math.Clamp(Math.Ceiling(length*2),1,10_000),from=0;
-            double Radius(int k)=>clearance-Math.Max(facing.Opened(a,b,(double)k/parts),facing.Opened(a,b,(k+1d)/parts));
-            double radius=Radius(0);
+            (double Radius,int? Owner) At(int k){
+                // Vale o menor afastamento entre as pontas: a distância nunca diminui mais que as miçangas se moveram.
+                var one=facing.Opened(a,b,(double)k/parts);var two=facing.Opened(a,b,(k+1d)/parts);
+                return one.Owner==null||one.Owner!=two.Owner?(clearance,null):(clearance-Math.Min(one.Wide,two.Wide),one.Owner);
+            }
+            var now=At(0);
             for(int k=1;k<=parts;k++){
                 token.ThrowIfCancellationRequested();
-                double next=k<parts?Radius(k):double.NaN;
-                if(Math.Abs(next-radius)<1e-6)continue;
-                yield return new(a+(b-a)*((double)from/parts),a+(b-a)*((double)k/parts),radius);
-                from=k;radius=next;
+                var next=k<parts?At(k):(double.NaN,null);
+                if(Math.Abs(next.Item1-now.Radius)<1e-6&&next.Item2==now.Owner)continue;
+                yield return new(a+(b-a)*((double)from/parts),a+(b-a)*((double)k/parts),now.Radius,now.Owner);
+                from=k;now=next;
             }
         }
     }
 
-    /// <summary>Acrescenta miçangas nos vãos em que nenhuma lantejoula cabe. Elas vêm por último, cada uma presa sozinha.</summary>
+    /// <summary>Depois das lantejoulas, aproxima miçangas do contorno dos vãos que sobraram, sem que saiam de cima da linha, e
+    /// acrescenta outras onde nenhuma lantejoula cabe. As acrescentadas vêm por último, cada uma presa sozinha.</summary>
     public static SequinPlan Fillers(Drawing drawing,IReadOnlySet<int>? chosen,SequinPlan beads,SequinPlan sequins,double separation,double clearance,
         CancellationToken token=default)
     {
         double radius=beads.Diameter/2,reach=SequinPlan.Reach(beads.Diameter),point=sequins.Diameter/2+.25,clear=radius+.2;
         var owners=new ContourOwners(drawing);
         var centers=beads.Centers.ToList();var starts=beads.Starts!.ToList();var contours=beads.Contours!.ToList();
-        var laid=new Dictionary<(long,long),List<Pt>>();var apart=new Dictionary<(long,long),List<Pt>>();var fixing=new Dictionary<(long,long),List<Pt>>();
-        var holes=new Dictionary<(long,long),List<Pt>>();var points=new Dictionary<(long,long),List<Pt>>();var cover=new Dictionary<(long,long),List<Pt>>();
-        void Lay(Pt p){Put(laid,p,radius);Put(apart,p,separation);Put(fixing,p,clear);}
-        foreach(var p in centers)Lay(p);
-        foreach(var p in sequins.Centers){Put(holes,p,clearance);Put(points,p,point);Put(cover,p,sequins.Diameter/2);}
-        for(int index=0;index<drawing.Contours.Count;index++){
-            var contour=drawing.Contours[index];
+        var holes=new Pieces(clearance);foreach(var p in sequins.Centers)holes.Put(p);
+        Obstacle[] Lines(double near)=>drawing.Contours.Where(c=>c.Closed).SelectMany(c=>c.Points.Select((a,i)=>new Obstacle(a,c.Points[(i+1)%c.Points.Count],near))).ToArray();
+        var ground=new Barrier([..Lines(radius),..sequins.Centers.Select(p=>new Obstacle(p,p,sequins.Diameter/2))],token);
+        var away=new Barrier(Lines(beads.Diameter*.4),token);
+        var fields=new List<(Field Open,Func<Pt,bool> Inside,int Index)>();
+        for(int i=0;i<drawing.Contours.Count;i++){
+            int index=i;var contour=drawing.Contours[index];
             if(!contour.Closed||contour.Points.Count<3||chosen?.Contains(index)==false)continue;
+            double minX=contour.Points.Min(p=>p.X),maxX=contour.Points.Max(p=>p.X),minY=contour.Points.Min(p=>p.Y),maxY=contour.Points.Max(p=>p.Y);
+            double pace=Math.Max(beads.Diameter/16,Math.Sqrt((maxX-minX)*(maxY-minY)/150_000));
             bool Inside(Pt p)=>owners.At(p)==index&&owners.Fills(p);
-            bool Fixed(Pt p)=>!Near(fixing,p,clear)&&!Near(points,p,point);
-            bool Fits(Pt p)=>!Near(apart,p,separation)&&!Near(holes,p,clearance)&&Fixed(p-new Pt(reach,0))&&Fixed(p+new Pt(reach,0))&&Inside(p);
-            var open=Sample(contour.Points.Min(p=>p.X),contour.Points.Max(p=>p.X),contour.Points.Min(p=>p.Y),contour.Points.Max(p=>p.Y),
-                beads.Diameter,Inside,40_000,token).Where(p=>!Near(laid,p,radius)&&!Near(cover,p,sequins.Diameter/2)).ToArray();
-            if(open.Length==0)continue;
-            var field=new Field(open,radius);var over=new int[open.Length];
-            // Uma peça inteira cobre estes pontos; o vão precisa valer ao menos meia.
-            double spacing=Math.Max(beads.Diameter/8,Math.Sqrt((contour.Points.Max(p=>p.X)-contour.Points.Min(p=>p.X))*(contour.Points.Max(p=>p.Y)-contour.Points.Min(p=>p.Y))/40_000));
-            double whole=Math.PI*radius*radius/(spacing*spacing);
-            int Gain(Pt p)=>field.Uncovered(p,over);
-            foreach(var (p,_) in open.Where(Fits).Select(p=>(p,Gain:Gain(p))).Where(e=>e.Gain*2>=whole).OrderByDescending(e=>e.Gain).ToArray()){
-                token.ThrowIfCancellationRequested();
-                if(Gain(p)*2<whole||!Fits(p))continue;
-                if(centers.Count>=MaxItems)throw new InvalidOperationException("Limite de miçangas excedido; aumente o diâmetro ou a folga.");
-                starts.Add(centers.Count);centers.Add(p);contours.Add(index);Lay(p);
-                foreach(int n in field.Under(p))over[n]++;
+            var open=new Field(Ground(minX,maxX,minY,maxY,pace,ground,Inside,token),pace,radius);
+            foreach(var p in centers)open.Put(p);
+            if(open.Open>0)fields.Add((open,Inside,index));
+        }
+        if(fields.Count==0)return beads;
+        int First(int i){int k=starts.BinarySearch(i);return starts[k<0?~k-1:k];}
+        int End(int i){int k=starts.BinarySearch(i);k=k<0?~k:k+1;return k<starts.Count?starts[k]:centers.Count;}
+        IEnumerable<Pt> Fixing(int i){
+            int first=First(i),end=End(i);
+            var way=(end-first==1?new Pt(1,0):i+1<end?centers[i+1]-centers[i]:centers[i]-centers[i-1]);way=way*(reach/way.Distance(default));
+            if(i==first)yield return centers[i]-way;
+            yield return centers[i]+way;
+        }
+        // Vizinhas de cada miçanga, inclusive as que se aproximarem depois.
+        var cells=new Dictionary<(int,int),List<int>>();double size=3*separation;
+        (int,int) Key(Pt p)=>((int)Math.Floor(p.X/size),(int)Math.Floor(p.Y/size));
+        void Enter(int i){if(!cells.TryGetValue(Key(centers[i]),out var cell))cells[Key(centers[i])]=cell=new();cell.Add(i);}
+        for(int i=0;i<centers.Count;i++)Enter(i);
+        bool Free(int i){
+            var p=centers[i];var (x,y)=Key(p);
+            var near=new List<int>();
+            for(int a=x-1;a<=x+1;a++)for(int b=y-1;b<=y+1;b++)if(cells.TryGetValue((a,b),out var cell))near.AddRange(cell);
+            if(near.Any(j=>j!=i&&centers[j].Distance(p)<separation-1e-9))return false;
+            // Mudam junto o ponto da própria peça, o da anterior e, na penúltima da cadeia, o da última. Nenhum pode atingir peça já colocada.
+            int first=First(i),end=End(i);
+            for(int k=Math.Max(first,i-1);k<=(i+2==end?i+1:i);k++)foreach(var fix in Fixing(k))
+                if(holes.Near(fix,point)||near.Any(j=>j<k&&centers[j].Distance(fix)<clear))return false;
+            return !near.Any(j=>j>i&&Fixing(j).Any(fix=>fix.Distance(p)<clear));
+        }
+        void Add(double worth){
+            var apart=new Pieces(separation);var laid=new Pieces(clear);foreach(var p in centers){apart.Put(p);laid.Put(p);}
+            foreach(var (open,inside,index) in fields){
+                bool Fixed(Pt p)=>!laid.Near(p,clear)&&!holes.Near(p,point);
+                bool Fits(Pt p)=>!apart.Near(p,separation)&&!holes.Near(p,clearance)&&Fixed(p-new Pt(reach,0))&&Fixed(p+new Pt(reach,0))&&inside(p);
+                // O centro pode ficar ao lado do vão, até junto da linha.
+                IEnumerable<Pt> Around(Pt p)=>Enumerable.Range(0,25).Select(k=>k==0?p:p+new Pt(Math.Cos(k*Math.PI/6),Math.Sin(k*Math.PI/6))*(radius*(k<=12?.4:.8)));
+                foreach(var (p,_) in Enumerable.Range(0,open.Open).Select(open.Uncovered).SelectMany(Around).Where(Fits).Select(p=>(p,Gain:open.Under(p,0)))
+                    .Where(e=>e.Gain>=open.Whole*worth).OrderByDescending(e=>e.Gain).ToArray()){
+                    token.ThrowIfCancellationRequested();
+                    if(open.Under(p,0)<open.Whole*worth||!Fits(p))continue;
+                    if(centers.Count>=MaxItems)throw new InvalidOperationException("Limite de miçangas excedido; aumente o diâmetro ou a folga.");
+                    starts.Add(centers.Count);centers.Add(p);contours.Add(index);Enter(centers.Count-1);apart.Put(p);laid.Put(p);open.Put(p);
+                }
             }
         }
+        // Primeiro as que cobrem muito, depois o ajuste, e por fim os vãos que valem ao menos um quarto de peça.
+        Add(.5);
+        for(int round=0;round<3;round++){
+            bool moved=false;
+            for(int i=0;i<beads.Centers.Count;i++){
+                token.ThrowIfCancellationRequested();
+                var from=centers[i];
+                var around=fields.Where(f=>f.Open.Under(from,1)>0||Enumerable.Range(0,8).Any(k=>f.Open.Under(from+new Pt(Math.Cos(k*Math.PI/4),Math.Sin(k*Math.PI/4))*(radius*.8),0)>0)).ToArray();
+                if(around.Length==0)continue;
+                foreach(var f in around)f.Open.Remove(from);
+                double Gain(Pt p)=>around.Sum(f=>f.Open.Under(p,0)/f.Open.Whole);
+                double most=Gain(from)+.02;var best=from;
+                foreach(double move in new[]{.1,.2,.3,.4})for(int k=0;k<16;k++){
+                    var to=from+new Pt(Math.Cos(k*Math.PI/8),Math.Sin(k*Math.PI/8))*(beads.Diameter*move);
+                    double gain=Gain(to)-.05*move;
+                    if(gain<=most||away.Allows(to)||holes.Near(to,clearance))continue;
+                    centers[i]=to;bool free=Free(i);centers[i]=from;
+                    if(free){most=gain;best=to;}
+                }
+                centers[i]=best;moved|=best!=from;
+                foreach(var f in around)f.Open.Put(best);
+            }
+            if(!moved)break;
+        }
+        Add(.25);
         return new(beads.Diameter,centers){Starts=starts,Contours=contours};
     }
 

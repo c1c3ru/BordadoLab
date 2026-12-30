@@ -256,6 +256,8 @@ public static class OutlinePlanner
                             if(worth>score+fine.Points.Length/200){neat=chains;ordered=seen;score=worth;gap=hole;}
                         }
                         if(ordered>=fine.Points.Length*Enough&&gap<=fine.Whole*Visible)return neat;
+                        // Com o fundo já coberto, ceder mais só entorta as fileiras e gasta tempo.
+                        if(ordered>=fine.Points.Length*Enough&&stiff<=8)break;
                         // Só as mais promissoras continuam: ceder custa bem mais tempo que medir.
                         fields=worths.OrderByDescending(e=>e.Worth).Take(3).Select(e=>e.Rows).ToList();
                     }

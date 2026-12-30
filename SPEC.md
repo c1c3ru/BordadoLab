@@ -510,6 +510,7 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   peças a mais entram onde ainda falta. Entre os arranjos, pesam o fundo coberto, o maior
   vão e o alinhamento. A procura para no primeiro nível que cobre 98% do fundo entre as miçangas
   sem deixar um vão concentrado (mais de 7% da área de uma lantejoula).
+  Com o fundo já coberto, ela não passa do segundo nível de flexibilidade.
 - Se nenhum nível basta, o programa procura também posições livres. O arranjo ordenado
   ainda vence se cobrir 98% e perder no máximo 2 pontos percentuais, ou 1 ponto abaixo de
   98%, sem vão maior que 12% de uma lantejoula, salvo se o arranjo livre tiver um igual ou maior.

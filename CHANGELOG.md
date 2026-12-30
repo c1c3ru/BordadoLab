@@ -2,6 +2,18 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.12.0
+
+Acabamento do recheio com miçangas no contorno. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- Com **Miçangas no contorno**, as lantejoulas seguem anéis nas formas redondas e fileiras nas outras, com a sobreposição em uma só direção. Peças a mais entram só onde sobraria vão.
+- O contorno de miçangas fica alinhado: para fechar um vão, elas deslizam pela linha e saem dela no máximo 10% do diâmetro. Em faixas estreitas, onde as duas linhas quase se tocam, elas continuam se afastando ou se aproximando como na 0.11.0.
+- O contorno mantém o mesmo ritmo ao lado de outra linha: as miçangas dividem por igual o trecho entre as vizinhas. A forma maior recebe a fileira contínua e as menores encostam nela.
+- Pontas arredondadas recebem uma miçanga bem na ponta, como já acontecia com os cantos vivos, e uma vizinha de cada lado.
+- No vão vazio entre duas formas, as miçangas ficam na linha em vez de ir para o meio.
+- Em troca do contorno alinhado, a cobertura fica um pouco menor em partes muito estreitas.
+- Com **Miçangas no contorno**, a mesma arte gera posições e um DST diferentes dos da 0.11.0. Sem essa opção, os arquivos são os mesmos.
+
 ## 0.11.0
 
 Fundo coberto com lantejoulas de qualquer tamanho. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

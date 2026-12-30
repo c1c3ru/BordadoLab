@@ -29,7 +29,9 @@ internal static class AnySizeTests
         ("folha",new[]{Rect(-.8,0,1.6,22),Petal(22,.4,.5,20,4),Petal(8,2.6,.9,18,4)}),
         ("estrela",new[]{Shape(Enumerable.Range(0,10).Select(i=>new Pt((i%2==0?25:11)*Math.Sin(i*Math.PI/5),(i%2==0?25:11)*Math.Cos(i*Math.PI/5))))}),
         ("anel",new[]{Circle(20),Circle(13)}),
-        ("triângulo",new[]{Shape(new Pt[]{new(0,0),new(30,0),new(15,26)})})
+        ("triângulo",new[]{Shape(new Pt[]{new(0,0),new(30,0),new(15,26)})}),
+        // Estreita aos poucos: tem um trecho em que só uma miçanga extra cabe entre as duas linhas.
+        ("cunha",new[]{Shape(new Pt[]{new(0,0),new(40,-6),new(40,6)})})
     };
     private static Drawing Scaled(Contour[] art,double width){
         var x=art.SelectMany(c=>c.Points).Select(p=>p.X).ToArray();double scale=width/(x.Max()-x.Min());
@@ -111,7 +113,7 @@ internal static class AnySizeTests
     private static void Lines(){
         foreach(var c in All){
             var beads=c.Plan.Beads!;var starts=beads.Starts!;
-            // Entre duas linhas muito próximas, uma miçanga no meio cobre as duas; no resto, o ajuste vai até 40% do diâmetro.
+            // Entre duas linhas muito próximas, uma miçanga no meio cobre as duas; em faixa estreita, o deslocamento vai até 40% do diâmetro.
             int last=0;
             for(int k=0;k<starts.Count;k++){
                 int end=k+1<starts.Count?starts[k+1]:beads.Centers.Count;

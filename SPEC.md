@@ -479,30 +479,36 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - Símbolo e cor de cada material são os da legenda da prévia. A situação usa também
   símbolo e texto, e o alto contraste mantém as cores do Windows.
 
-## BL-030, BL-034, BL-035 e BL-036 — miçangas no contorno com lantejoulas sobrepostas
+## BL-030 e BL-034 a BL-037 — miçangas no contorno com lantejoulas sobrepostas
 
 - Opção desligada por padrão. Desligada, plano, CSV e DST são idênticos aos anteriores.
 - As miçangas ficam centradas nas linhas que limitam a área bordada, inclusive a
-  de um buraco. Há uma peça em cada canto (curva acima de 30° entre segmentos), e
-  o passo entre dois cantos é regular: diâmetro mais a maior entre folga e reserva
-  (0,4 mm), ou um pouco mais para fechar o trecho.
+  de um buraco. Há uma peça em cada canto (curva acima de 30° entre segmentos) e em
+  cada ponta arredondada (curva de 50° ou mais no comprimento de uma peça, com trechos
+  mais retos dos dois lados). O passo entre dois cantos é regular: diâmetro mais a maior
+  entre folga e reserva (0,4 mm), ou um pouco mais para fechar o trecho.
+- Onde linhas de contornos diferentes se encostam, a forma de maior área recebe a
+  fileira contínua, e as outras dividem por igual o trecho entre as peças já postas.
 - Duas miçangas nunca ficam a menos de um diâmetro (mais a reserva). Uma linha
   comum a duas peças recebe uma só fileira. Onde duas linhas ficam próximas demais
-  para duas fileiras, como em uma haste, uma fileira no meio cobre as duas. Cantos a
+  para duas fileiras dentro do bordado, como em uma haste, uma fileira no meio cobre as
+  duas; no vão vazio entre duas formas, a peça fica na linha. Cantos a
   menos de uma peça de distância dividem uma só, no meio deles.
 - Partes estreitas demais para uma lantejoula, em peça bordada: se faltar até um
   quarto do diâmetro da miçanga de cada lado, as miçangas das duas linhas se afastam
   e a lantejoula cabe. Se faltar mais, elas se aproximam até 40% do diâmetro, ainda
   sobre a linha, para fechar o vão.
-- O recheio de cada peça do desenho tem duas etapas. Primeiro o programa procura as
-  posições que mais cobrem: parte de fileiras retas, fileiras que acompanham o
-  contorno e malhas que avançam de ponta a ponta, e melhora as mais promissoras
-  movendo, pondo e tirando peças. Depois decide a ordem de fixação, da última para a
-  primeira, para nenhum ponto atingir peça já colocada. Fica o resultado que mais
-  cobre. A busca é determinística: a mesma arte dá o mesmo resultado. Em arte muito
+- O recheio de cada peça do desenho prefere a ordem. Primeiro o programa testa
+  fileiras retas em várias direções e anéis que acompanham o contorno. Onde sobra vão,
+  cada peça pode sair um pouco do lugar dela na fileira, no máximo meio diâmetro, e
+  peças a mais entram. Para no menor deslocamento que cobre 98% do fundo entre as
+  miçangas sem deixar um vão concentrado (mais de 7% da área de uma lantejoula). Se nenhum cobre, procura também posições livres, que só ganham quando
+  cobrem mais que 1 ponto percentual além das ordenadas.
+- A ordem de fixação é decidida da última peça para a primeira, para nenhum ponto
+  atingir peça já colocada, e segue a fileira ou o anel sempre que possível. A busca é determinística: a mesma arte dá o mesmo resultado. Em arte muito
   detalhada, só fileiras horizontais são testadas.
-- Depois das lantejoulas, miçangas do contorno perto de um vão podem se mover até 40%
-  do diâmetro delas, e miçangas extras entram onde cobrem ao menos um quarto da
+- Depois das lantejoulas, miçangas do contorno perto de um vão podem deslizar pela
+  linha, saindo dela no máximo 10% do diâmetro, e miçangas extras entram onde cobrem ao menos um quarto da
   própria área. As extras vêm por último, cada uma presa sozinha.
 - Referência: 95 a 98% do fundo coberto com qualquer lantejoula. O fundo é a área
   escolhida a mais de meia miçanga das linhas, com as partes estreitas incluídas. A
@@ -527,9 +533,12 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - A cobertura é testada em desenhos sintéticos. `Tests/FillCoverageTests.cs`: 98% do
   fundo com lantejoulas de 2 e 3 mm, nenhum lugar onde caiba uma peça com metade ou
   mais descoberta (2 a 4 mm) e no máximo 8% das linhas sem miçanga.
-  `Tests/AnySizeTests.cs`: seis formas de 40 e 55 mm com lantejoulas de 2 a 5 mm; cada
+  `Tests/AnySizeTests.cs`: sete formas de 40 e 55 mm com lantejoulas de 2 a 5 mm; cada
   caso cobre ao menos 92% do que uma lantejoula alcança sem quebrar as distâncias, e a
-  média passa de 96%. É a geometria planejada, não o resultado físico.
+  média passa de 96%. `Tests/TidyFillTests.cs`: miçangas alinhadas com a linha,
+  distância igual ao lado de outra linha, fileira contínua na forma maior, miçanga na
+  ponta arredondada, sequência em anéis ou fileiras, cobertura mínima de 97% e nenhum vão concentrado em
+  formas simples. É a geometria planejada, não o resultado físico.
 - No DST, cada peça é presa pelo furo: ponto logo além da borda, em direção à
   próxima, volta ao furo e nova peça por cima. Uma fileira ou um trecho de contorno
   é uma cadeia dentro de um só modo especial; entre cadeias há salto convencional.

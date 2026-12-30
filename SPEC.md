@@ -484,7 +484,7 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - Símbolo e cor de cada material são os da legenda da prévia. A situação usa também
   símbolo e texto, e o alto contraste mantém as cores do Windows.
 
-## BL-030 e BL-034 a BL-037 — miçangas no contorno com lantejoulas sobrepostas
+## BL-030, BL-034 a BL-037 e BL-039 — miçangas no contorno com lantejoulas sobrepostas
 
 - Opção desligada por padrão. Desligada, plano, CSV e DST são idênticos aos anteriores.
 - As miçangas ficam centradas nas linhas que limitam a área bordada, inclusive a
@@ -504,11 +504,15 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   e a lantejoula cabe. Se faltar mais, elas se aproximam até 40% do diâmetro, ainda
   sobre a linha, para fechar o vão.
 - O recheio de cada peça do desenho prefere a ordem. Primeiro o programa testa
-  fileiras retas em várias direções e anéis que acompanham o contorno. Onde sobra vão,
-  cada peça pode sair um pouco do lugar dela na fileira, no máximo meio diâmetro, e
-  peças a mais entram. Para no menor deslocamento que cobre 98% do fundo entre as
-  miçangas sem deixar um vão concentrado (mais de 7% da área de uma lantejoula). Se nenhum cobre, procura também posições livres, que só ganham quando
-  cobrem mais que 1 ponto percentual além das ordenadas.
+  fileiras retas em várias direções e anéis que acompanham o contorno sem o tremor
+  dele. Onde sobra vão, a fileira se curva em conjunto: uma peça sai do lugar e as
+  vizinhas acompanham. Sair do alinhamento tem um custo, que diminui a cada tentativa, e
+  peças a mais entram onde ainda falta. Entre os arranjos, pesam o fundo coberto, o maior
+  vão e o alinhamento. A procura para no primeiro nível que cobre 98% do fundo entre as miçangas
+  sem deixar um vão concentrado (mais de 7% da área de uma lantejoula).
+- Se nenhum nível basta, o programa procura também posições livres. O arranjo ordenado
+  ainda vence se cobrir 98% e perder no máximo 2 pontos percentuais, ou 1 ponto abaixo de
+  98%, sem vão maior que 12% de uma lantejoula, salvo se o arranjo livre tiver um igual ou maior.
 - A ordem de fixação é decidida da última peça para a primeira, para nenhum ponto
   atingir peça já colocada, e segue a fileira ou o anel sempre que possível. A busca é determinística: a mesma arte dá o mesmo resultado. Em arte muito
   detalhada, só fileiras horizontais são testadas.
@@ -527,7 +531,8 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - O furo da lantejoula fica a pelo menos o raio dela mais 0,4 mm (ou um quarto da
   miçanga, se for maior) das linhas da arte e do furo das miçangas. A distância até
   a linha só diminui no trecho em que as miçangas se afastaram, na mesma medida, e só
-  para a peça do desenho de que se afastaram; até o furo das miçangas, nunca. A borda
+  para a peça do desenho de que se afastaram. Isso vale para cada linha: se uma miçanga
+  ao lado do ponto ficou para dentro, a distância ali é a inteira; até o furo das miçangas, nunca. A borda
   entra um pouco sob a miçanga, colocada depois. A folga entre peças vale só entre
   miçangas.
 - Passo mínimo: raio da lantejoula + 0,4 mm. Com menos, a agulha atingiria a peça
@@ -542,8 +547,9 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   caso cobre ao menos 92% do que uma lantejoula alcança sem quebrar as distâncias, e a
   média passa de 96%. `Tests/TidyFillTests.cs`: miçangas alinhadas com a linha,
   distância igual ao lado de outra linha, fileira contínua na forma maior, miçanga na
-  ponta arredondada, sequência em anéis ou fileiras, cobertura mínima de 97% e nenhum vão concentrado em
-  formas simples. É a geometria planejada, não o resultado físico.
+  ponta arredondada, sequência em anéis ou fileiras, cobertura mínima de 97%, nenhum vão concentrado em
+  formas simples, anéis com ao menos 85% das peças alinhadas em um círculo de borda tremida e
+  média de 80% em pétalas. É a geometria planejada, não o resultado físico.
 - No DST, cada peça é presa pelo furo: ponto logo além da borda, em direção à
   próxima, volta ao furo e nova peça por cima. Uma fileira ou um trecho de contorno
   é uma cadeia dentro de um só modo especial; entre cadeias há salto convencional.

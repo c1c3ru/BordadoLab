@@ -60,6 +60,7 @@ internal sealed class PreviewCanvas : CachedPreview
             using var fill=new SolidBrush(Color.FromArgb(226,234,245));
             g.FillPath(fill,fillable);
         }
+        var beaded=real?Beads?.Contours?.ToHashSet():null;
         // Na visão realista, as peças ficam sobre a linha do desenho, como no tecido.
         if(real)DrawContours(closed:true);
         if(Runs!=null){
@@ -100,6 +101,8 @@ internal sealed class PreviewCanvas : CachedPreview
             for(int i=0;i<d.Contours.Count;i++){
                 var contour=d.Contours[i];
                 if(closed is { } only&&contour.Closed!=only||!ShowContours&&contour.Closed)continue;
+                // No tecido não há linha do desenho: onde há miçangas, elas já mostram o contorno.
+                if(real&&contour.Closed&&beaded?.Contains(i)==true)continue;
                 var pts=contour.Points.Select(Map).ToArray();
                 if(pts.Length<2)continue;
                 if(contour.Closed&&pts.Length>=3)g.DrawPolygon(Chosen?.Contains(i)==false?skippedPen:closedPen,pts);

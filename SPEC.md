@@ -440,10 +440,15 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   ele, vale a visão técnica. A escolha se mantém até fechar o programa.
 - As peças têm o diâmetro e a posição do plano. Cor, brilho, furo, forma de barril e
   espessura da linha são ilustrativos: não vêm da arte nem do material.
-- Em cadeia, cada lantejoula cobre a anterior e a linha liga os furos. Na malha comum,
-  a linha de fixação não aparece, porque o lado só é escolhido ao salvar.
-- Os contornos fechados ficam sob as peças. O caminho aberto continua tracejado, por
+- A luz vem sempre do alto, à esquerda, para qualquer direção da peça. A miçanga mostra
+  volume, pontas chanfradas, boca do furo e sombra (BL-038).
+- Em cadeia, cada lantejoula cobre a anterior e a linha liga os furos. Nas miçangas, a
+  linha passa por dentro e, nas pontas da cadeia, vai até o ponto de fixação do DST. Na
+  malha comum, a linha de fixação não aparece, porque o lado só é escolhido ao salvar.
+- Os contornos fechados ficam sob as peças, mas não aparecem onde há miçangas no
+  contorno. O caminho aberto continua tracejado, por
   cima de tudo. A legenda mostra as peças como na prévia.
+- Com muitas peças na tela, cópias por direção mantêm a aparência.
 - Desligar a opção devolve a visão técnica idêntica. Cálculo, CSV, DST, quantidades e
   conferências não mudam. Valem as metas de resposta da BL-022.
 

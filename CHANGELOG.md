@@ -2,6 +2,17 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.13.0
+
+Bordas mais realistas na prévia. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- Na visão **Realista**, a miçanga tem volume, pontas chanfradas, boca do furo e sombra, e a luz vem do mesmo lado em todas.
+- A linha aparece como um fio redondo entre as peças. Nas pontas de cada fileira de miçangas, ela vai até o ponto que prende a última, como no DST.
+- Onde há miçangas no contorno, a linha do desenho não aparece mais por trás delas.
+- As lantejoulas ganharam uma sombra leve e um fio de luz na borda, que separam melhor as peças sobrepostas.
+- Corrigido: uma peça quase na horizontal ou na vertical podia interromper o desenho da visão **Realista**.
+- Posições, quantidades, CSV, DST e visão técnica são os mesmos da 0.12.0.
+
 ## 0.12.0
 
 Acabamento do recheio com miçangas no contorno. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

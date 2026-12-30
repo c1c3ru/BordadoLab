@@ -186,7 +186,7 @@ Nota: `ci.yml` usa `actions/checkout@v4`, `actions/setup-dotnet@v4` e `actions/s
 | BL-010 — DST de adornos | `Core/DstExport.cs` (`EncodeDecorations`), `Desktop/DecorationDialog.cs`, `docs/BL010_DST_ADORNOS.md` |
 | BL-024 — fixtures de controle | `Tests/FixturePair.cs` (par de fixtures via `--dst-fixture`) |
 | BL-023 — estrutura da importação | `Core/DxfImporter.cs` (`ValidateSections`), `Core/PltImporter.cs` |
-| BL-033 — visão realista | `Desktop/RealisticPieces.cs`, `Desktop/PreviewCanvas.cs` |
+| BL-033 e BL-038 — visão realista | `Desktop/RealisticPieces.cs`, `Desktop/PreviewCanvas.cs` |
 | BL-032 — tela principal | `Desktop/Program.cs`, `Desktop/Theme.cs`, `Desktop/ThemedControls.cs`, `Desktop/WelcomePanel.cs` |
 | BL-026 — abertura de CDR | `Core/CdrImporter.cs`, `Desktop/Program.cs` |
 | BL-020 — precisão das curvas DXF | `Core/DxfImporter.cs` (`CurveTolerance = 0.01`, `Spline`, `Circle`) |

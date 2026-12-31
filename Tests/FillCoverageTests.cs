@@ -9,6 +9,7 @@ internal static class FillCoverageTests
         ("Cobertura do bordado: nenhum lugar vazio onde caiba uma lantejoula", Vacant),
         ("Cobertura do bordado: passo maior que a lantejoula continua separado", Apart),
         ("Cobertura do bordado: porcentagem informada ao operador", Reported),
+        ("Cobertura do bordado: porcentagem com a faixa da borda", Whole),
         ("Cobertura do bordado: linhas do desenho com miçanga", Lines),
         ("Cobertura do bordado: partes estreitas recebem uma fileira no meio", Narrow),
         ("Cobertura do bordado: passo sugerido acompanha o diâmetro", Suggested)
@@ -118,6 +119,19 @@ internal static class FillCoverageTests
         var one=MaterialPlan.Create(Arts[0].Art,new(false,true,true,.4,3,3,2,.4,true,new HashSet<int>{0},true,2.25));
         Check(one.Coverage>=OutlinePlanner.CoverageGoal,$"só o miolo da flor: {one.Coverage:F1}%");
         Check(MaterialPlan.Create(Slice(),new(false,true,false,.4,3,3,2,.4,true)).Coverage==null,"porcentagem fora do modo de contorno");
+    }
+    private static void Whole(){
+        // Medida à parte, em toda a área até a linha. O buraco da moldura fica fora.
+        foreach(var (name,art,_) in Arts){
+            var plan=Suggested(name,art,3);double measured=Covered(art,plan);
+            Check(plan.TotalCoverage is { } told&&Math.Abs(told-measured)<=1,$"{name}: informado {plan.TotalCoverage:F1}%, medido {measured:F1}%");
+            Check(plan.TotalCoverage<plan.Coverage-1,$"{name}: a borda não pesou ({plan.TotalCoverage:F1}% de {plan.Coverage:F1}%)");
+        }
+        // Só a peça escolhida entra na conta: o resto do desenho, sem peças, derrubaria a porcentagem.
+        var one=MaterialPlan.Create(Arts[0].Art,new(false,true,true,.4,3,3,2,.4,true,new HashSet<int>{0},true,2.25));
+        Check(one.TotalCoverage is >90 and <100,$"só o miolo da flor: {one.TotalCoverage:F1}%");
+        Check(MaterialPlan.Create(Slice(),new(false,true,false,.4,3,3,2,.4,true)).TotalCoverage==null,"porcentagem fora do modo de contorno");
+        Check(MaterialPlan.Create(Slice(),new(false,false,true,.4,3,3,2,.4,true,null,true)).TotalCoverage==null,"porcentagem sem lantejoulas");
     }
     private static void Area(){
         foreach(var (name,art,least) in Arts){

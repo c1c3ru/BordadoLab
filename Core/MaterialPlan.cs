@@ -24,6 +24,9 @@ public sealed class MaterialPlan
     /// <summary>Porcentagem do fundo coberta no modo de contorno com lantejoulas; nulo nos outros.</summary>
     public double? Coverage { get; private init; }
 
+    /// <summary>Porcentagem de toda a área escolhida, com a faixa das miçangas até a linha; nulo onde <see cref="Coverage"/> é nulo.</summary>
+    public double? TotalCoverage { get; private init; }
+
     private MaterialPlan(IReadOnlyList<TatamiRun>? runs, SequinPlan? sequins, SequinPlan? beads, bool reserve = false)
     {
         Runs = runs;
@@ -96,10 +99,12 @@ public sealed class MaterialPlan
             if (rows != null && options.SequinStep <= sequin)
                 outline = OutlinePlanner.Fillers(drawing, chosen, outline, rows, separation, clearance, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
+            (double Ground, double Total)? covered = rows == null ? null : OutlinePlanner.Coverage(drawing, chosen, rows, outline, cancellationToken);
             return new(runs, rows, outline, options.ReserveFixing)
             {
                 Contours = chosen,
-                Coverage = rows == null ? null : OutlinePlanner.Coverage(drawing, chosen, rows, outline, cancellationToken)
+                Coverage = covered?.Ground,
+                TotalCoverage = covered?.Total
             };
         }
         // Uma única malha evita a sobreposição de peças de materiais diferentes.

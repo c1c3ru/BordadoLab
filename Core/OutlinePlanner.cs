@@ -321,9 +321,9 @@ public static class OutlinePlanner
     /// <summary>Referência de fundo coberto, em porcentagem: abaixo dela, um passo maior que o sugerido recebe aviso.</summary>
     public const double CoverageGoal=98;
 
-    /// <summary>Porcentagem do fundo coberta por alguma peça. O fundo é a área escolhida dentro da fileira de miçangas,
-    /// inclusive as partes estreitas em que nenhuma lantejoula cabe.</summary>
-    public static double Coverage(Drawing drawing,IReadOnlySet<int>? chosen,SequinPlan sequins,SequinPlan beads,CancellationToken token=default)
+    /// <summary>Porcentagens cobertas por alguma peça, vista de cima como um círculo. O fundo é a área escolhida dentro da fileira de
+    /// miçangas, inclusive as partes estreitas em que nenhuma lantejoula cabe. O total vai até a linha e inclui os vãos entre as miçangas.</summary>
+    public static (double Ground,double Total) Coverage(Drawing drawing,IReadOnlySet<int>? chosen,SequinPlan sequins,SequinPlan beads,CancellationToken token=default)
     {
         var owners=new ContourOwners(drawing);
         var closed=drawing.Contours.Where(c=>c.Closed).ToArray();
@@ -334,17 +334,18 @@ public static class OutlinePlanner
             return (Cells:cells,Radius:plan.Diameter/2);
         }).ToArray();
         var all=closed.SelectMany(c=>c.Points).ToArray();
-        if(all.Length==0)return 0;
+        if(all.Length==0)return (0,0);
         double minX=all.Min(p=>p.X),maxX=all.Max(p=>p.X),minY=all.Min(p=>p.Y),maxY=all.Max(p=>p.Y);
         double pace=Math.Max(Math.Min(sequins.Diameter,beads.Diameter)/12,Math.Sqrt((maxX-minX)*(maxY-minY)/150_000));
-        int inside=0,covered=0;
+        int inside=0,covered=0,whole=0,total=0;
         for(double x=minX+pace/2;x<maxX;x+=pace)for(double y=minY+pace/2;y<maxY;y+=pace){
             token.ThrowIfCancellationRequested();
             var p=new Pt(x,y);
-            if(!owners.Fills(p)||(chosen!=null&&!(owners.At(p) is { } owner&&chosen.Contains(owner)))||!barrier.Allows(p))continue;
-            inside++;if(near.Any(e=>Near(e.Cells,p,e.Radius)))covered++;
+            if(!owners.Fills(p)||(chosen!=null&&!(owners.At(p) is { } owner&&chosen.Contains(owner))))continue;
+            bool under=near.Any(e=>Near(e.Cells,p,e.Radius));whole++;if(under)total++;
+            if(barrier.Allows(p)){inside++;if(under)covered++;}
         }
-        return inside==0?0:100d*covered/inside;
+        return (inside==0?0:100d*covered/inside,whole==0?0:100d*total/whole);
     }
 
     private static readonly double[] Angles=[0,90,45,135,30,60,120,150,15,75,105,165];

@@ -140,7 +140,7 @@ internal static class AnySizeTests
                 var foot=Foot(s,c.Art);double missing=full-foot.Distance(s);
                 if(missing<=1e-3)continue;
                 closer++;
-                Check(missing<=Bead*.25+1e-3,$"{c.Name}: furo {missing:F2} mm mais perto da linha, máximo {Bead*.25} mm");
+                Check(missing<=Bead*.4+1e-3,$"{c.Name}: furo {missing:F2} mm mais perto da linha, máximo {Bead*.4} mm");
                 // As miçangas dos dois lados do ponto mais próximo estão do outro lado da linha.
                 var outward=(foot-s)*(1/foot.Distance(s));
                 var near=c.Plan.Beads!.Centers.Where(b=>b.Distance(foot)<=Apart/2+.8).ToArray();

@@ -2,6 +2,15 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.18.0
+
+Lantejoulas em cascas e faixas estreitas. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- Em faixa estreita, as miçangas podem se afastar da linha até 40% do diâmetro (0,8 mm, com miçanga de 2 mm) para a lantejoula caber. Antes, o limite era um quarto. Com lantejoula de 5 mm, faixas a partir de 4,4 mm passam a receber lantejoulas; antes, só a partir de 5 mm.
+- Onde outra linha passa logo atrás, o limite continua menor, para não tirar o lugar das miçangas dela.
+- A miçanga que se afastou sem que nenhuma lantejoula coubesse volta para a linha quando há um vão ao lado dela no contorno.
+- As distâncias da agulha entre furos são as mesmas. A lantejoula só chega mais perto da linha onde as miçangas se afastaram, na mesma medida.
+
 ## 0.17.0
 
 Muito menos linha solta entre as formas. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

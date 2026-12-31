@@ -149,7 +149,7 @@ public static class OutlinePlanner
             // Aproximada da linha em frente, a peça pode não caber entre as de lá: mais perto da própria linha ainda pode haver lugar.
             for(int i=0;i<walks.Length;i++)for(double s=0;s<walks[i].Length;s+=fine){
                 var foot=walks[i].Point(s,out _);var aside=facing.Middle(walks[i],s)-foot;
-                if(aside.Distance(default)<=diameter*Facing.Close+1e-6)foreach(double part in new[]{.75,.5,.25,0})if(Try(i,s,foot+aside*part))break;
+                if(aside.Distance(default)<=diameter*Facing.Limit+1e-6)foreach(double part in new[]{.75,.5,.25,0})if(Try(i,s,foot+aside*part))break;
             }
             // O que passa do passo pedido entre duas vizinhas, ao quadrado: um vão grande pesa mais que vários pequenos.
             double uneven=0;
@@ -1162,14 +1162,14 @@ public static class OutlinePlanner
         private readonly Dictionary<(long,long),HashSet<(Pt A,Pt B)>> cells=new();
         // Folga além da largura exata, para a lantejoula caber em toda a faixa e não só em um ponto.
         private const double Ease=.4;
-        /// <summary>Quanto as miçangas de uma faixa estreita se aproximam para fechar o vão, em diâmetros.</summary>
-        public const double Close=.4;
-        private readonly double reach,separation,room,open,close;
+        /// <summary>Quanto as miçangas de uma faixa estreita saem da linha, em diâmetros: afastadas para a lantejoula caber ou próximas para fechar o vão.</summary>
+        public const double Limit=.4;
+        private readonly double reach,separation,room,limit;
         private readonly ContourOwners owners;
         private readonly IReadOnlySet<int>? chosen;
         public Facing(Drawing drawing,IReadOnlySet<int>? chosen,List<Line> lines,double diameter,double separation,double room,CancellationToken token){
             this.separation=separation;this.room=room;this.chosen=chosen;owners=new(drawing);
-            reach=Math.Max(separation,room+(room>0?Ease:0));open=diameter*.25;close=diameter*Close;long work=0;
+            reach=Math.Max(separation,room+(room>0?Ease:0));limit=diameter*Limit;long work=0;
             foreach(var line in lines)for(int i=0;i<(line.Closed?line.Points.Count:line.Points.Count-1);i++){
                 token.ThrowIfCancellationRequested();
                 var a=line.Points[i];var b=line.Points[(i+1)%line.Points.Count];
@@ -1212,8 +1212,12 @@ public static class OutlinePlanner
                 double size=Math.Abs(width);var middle=p+normal*(width/2);
                 if(size>=room+Ease-1e-6||!owners.Fills(middle)||owners.At(middle) is not { } owner||chosen?.Contains(owner)==false)continue;
                 double needed=(room-size)/2;
-                double wide=Math.Min(open,needed+Ease/2);
-                return needed<=open?(-Math.Sign(width)*(wide+1e-6),wide,owner):(Math.Sign(width)*Math.Min(close,(size-separation)/2),0,null);
+                // Com outra linha logo atrás, o afastamento maior tiraria o lugar das miçangas dela: ali vale só um quarto do diâmetro.
+                // A folga é maior que a separação porque, em linhas curvas, a peça mais próxima não está em frente.
+                double back=width==ahead?-behind:ahead,most=back>=reach?limit:Math.Clamp(back-1.1*separation,limit*(.25/Limit),limit);
+                double wide=Math.Min(most,needed+Ease/2);
+                // O espaço aberto conta um pouco menos que o deslocamento, para o arredondamento não aproximar a agulha.
+                return needed<=most-1e-6?(-Math.Sign(width)*wide,wide-1e-6,owner):(Math.Sign(width)*Math.Min(limit,(size-separation)/2),0,null);
             }
             return (0,0,null);
         }
@@ -1263,6 +1267,8 @@ public static class OutlinePlanner
     /// <summary>Para abrir espaço a mais uma: quanto cada miçanga desliza, em diâmetros; maior distância entre vizinhas do
     /// contorno, em distâncias mínimas; e menor parte da área de uma peça que a mudança precisa cobrir.</summary>
     private const double Slide=1,Widest=1.6,Least=.1;
+    /// <summary>A partir desta distância entre vizinhas do contorno, em distâncias mínimas, o vão entre elas aparece.</summary>
+    private const double LooseGap=1.2;
 
     /// <summary>Depois das lantejoulas, aproxima miçangas do contorno dos vãos que sobraram, deslizando pela linha, e
     /// acrescenta outras onde nenhuma lantejoula cabe. As acrescentadas vêm por último, cada uma presa sozinha.</summary>
@@ -1339,6 +1345,26 @@ public static class OutlinePlanner
             }
         }
         Obstacle[] Beside(Pt p)=>beside.TryGetValue(Key(p),out var cell)?cell.Select(i=>lines[i]).Where(o=>Away(p,o.A,o.B)<separation).ToArray():[];
+        // Ao lado de um vão do contorno, a miçanga que se afastou à espera de uma lantejoula que não veio volta para a linha.
+        for(int i=0;i<beads.Centers.Count;i++){
+            token.ThrowIfCancellationRequested();
+            var from=centers[i];
+            bool Wide(int k)=>k>=First(i)&&k<End(i)&&centers[k].Distance(from)>LooseGap*separation;
+            if(!Wide(i-1)&&!Wide(i+1))continue;
+            var path=Beside(from);
+            if(path.Length==0)continue;
+            var foot=path.Select(o=>Closest(from,o.A,o.B)).MinBy(q=>q.Distance(from));double off=foot.Distance(from);
+            if(off<=1e-6||off>beads.Diameter*Facing.Limit+1e-6||holes.Near(foot,clearance+beads.Diameter))continue;
+            foreach(double part in new[]{0,.5}){
+                var to=foot+(from-foot)*part;
+                centers[i]=to;bool free=Free(i);centers[i]=from;
+                if(!free)continue;
+                int before=fields.Sum(f=>f.Open.Open);
+                foreach(var f in fields){f.Open.Remove(from);f.Open.Put(to);}
+                if(fields.Sum(f=>f.Open.Open)>before){foreach(var f in fields){f.Open.Remove(to);f.Open.Put(from);}continue;}
+                cells[Key(from)].Remove(i);centers[i]=to;Enter(i);break;
+            }
+        }
         // Primeiro as que cobrem muito, depois o ajuste, e por fim os vãos que valem ao menos um quarto de peça.
         Add(.5);
         for(int round=0;round<3;round++){

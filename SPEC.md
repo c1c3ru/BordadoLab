@@ -488,7 +488,7 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - Símbolo e cor de cada material são os da legenda da prévia. A situação usa também
   símbolo e texto, e o alto contraste mantém as cores do Windows.
 
-## BL-030, BL-034 a BL-037 e BL-039 — miçangas no contorno com lantejoulas sobrepostas
+## BL-030, BL-034 a BL-037, BL-039 e BL-043 — miçangas no contorno com lantejoulas sobrepostas
 
 - Opção desligada por padrão. Desligada, plano, CSV e DST são idênticos aos anteriores.
 - As miçangas ficam centradas nas linhas que limitam a área bordada, inclusive a
@@ -503,10 +503,13 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   para duas fileiras dentro do bordado, como em uma haste, uma fileira no meio cobre as
   duas; no vão vazio entre duas formas, a peça fica na linha. Cantos a
   menos de uma peça de distância dividem uma só, no meio deles.
-- Partes estreitas demais para uma lantejoula, em peça bordada: se faltar até um
-  quarto do diâmetro da miçanga de cada lado, as miçangas das duas linhas se afastam
-  e a lantejoula cabe. Se faltar mais, elas se aproximam até 40% do diâmetro, ainda
-  sobre a linha, para fechar o vão.
+- Partes estreitas demais para uma lantejoula, em peça bordada: se faltar até 40%
+  do diâmetro da miçanga de cada lado (BL-043), as miçangas das duas linhas se afastam
+  e a lantejoula cabe. Se faltar mais, elas se aproximam até os mesmos 40%, ainda
+  sobre a linha, para fechar o vão. Com outra linha logo atrás, o afastamento só passa de
+  um quarto do diâmetro se sobrar dela até a miçanga 1,1 vez a distância mínima entre
+  miçangas. Ao lado de um vão do contorno, a miçanga afastada sem lantejoula por perto
+  volta para a linha, se isso não descobrir o fundo.
 - O recheio de cada peça do desenho prefere a ordem. Primeiro o programa testa
   fileiras retas em várias direções e anéis que acompanham o contorno sem o tremor
   dele. Onde sobra vão, a fileira se curva em conjunto: uma peça sai do lugar e as

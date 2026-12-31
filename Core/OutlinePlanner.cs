@@ -146,6 +146,11 @@ public static class OutlinePlanner
             // Onde uma peça não coube na posição regular, usa a primeira posição livre da linha.
             double fine=separation/8;
             for(int i=0;i<walks.Length;i++)for(double s=0;s<walks[i].Length;s+=fine)Try(i,s,facing.Middle(walks[i],s));
+            // Aproximada da linha em frente, a peça pode não caber entre as de lá: mais perto da própria linha ainda pode haver lugar.
+            for(int i=0;i<walks.Length;i++)for(double s=0;s<walks[i].Length;s+=fine){
+                var foot=walks[i].Point(s,out _);var aside=facing.Middle(walks[i],s)-foot;
+                if(aside.Distance(default)<=diameter*Facing.Close+1e-6)foreach(double part in new[]{.75,.5,.25,0})if(Try(i,s,foot+aside*part))break;
+            }
             // O que passa do passo pedido entre duas vizinhas, ao quadrado: um vão grande pesa mais que vários pequenos.
             double uneven=0;
             foreach(var run in runs){
@@ -1157,12 +1162,14 @@ public static class OutlinePlanner
         private readonly Dictionary<(long,long),HashSet<(Pt A,Pt B)>> cells=new();
         // Folga além da largura exata, para a lantejoula caber em toda a faixa e não só em um ponto.
         private const double Ease=.4;
+        /// <summary>Quanto as miçangas de uma faixa estreita se aproximam para fechar o vão, em diâmetros.</summary>
+        public const double Close=.4;
         private readonly double reach,separation,room,open,close;
         private readonly ContourOwners owners;
         private readonly IReadOnlySet<int>? chosen;
         public Facing(Drawing drawing,IReadOnlySet<int>? chosen,List<Line> lines,double diameter,double separation,double room,CancellationToken token){
             this.separation=separation;this.room=room;this.chosen=chosen;owners=new(drawing);
-            reach=Math.Max(separation,room+(room>0?Ease:0));open=diameter*.25;close=diameter*.4;long work=0;
+            reach=Math.Max(separation,room+(room>0?Ease:0));open=diameter*.25;close=diameter*Close;long work=0;
             foreach(var line in lines)for(int i=0;i<(line.Closed?line.Points.Count:line.Points.Count-1);i++){
                 token.ThrowIfCancellationRequested();
                 var a=line.Points[i];var b=line.Points[(i+1)%line.Points.Count];
@@ -1253,6 +1260,9 @@ public static class OutlinePlanner
 
     /// <summary>Quanto uma miçanga do contorno pode sair da linha para fechar um vão, em diâmetros. Mais que isso, o contorno fica tremido.</summary>
     private const double Aside=.1;
+    /// <summary>Para abrir espaço a mais uma: quanto cada miçanga desliza, em diâmetros; maior distância entre vizinhas do
+    /// contorno, em distâncias mínimas; e menor parte da área de uma peça que a mudança precisa cobrir.</summary>
+    private const double Slide=1,Widest=1.6,Least=.1;
 
     /// <summary>Depois das lantejoulas, aproxima miçangas do contorno dos vãos que sobraram, deslizando pela linha, e
     /// acrescenta outras onde nenhuma lantejoula cabe. As acrescentadas vêm por último, cada uma presa sozinha.</summary>
@@ -1318,6 +1328,17 @@ public static class OutlinePlanner
                 }
             }
         }
+        // Trechos de linha perto de cada célula: o contorno pode ter muitos milhares deles.
+        var beside=new Dictionary<(int,int),List<int>>();
+        for(int i=0;i<lines.Length;i++){
+            token.ThrowIfCancellationRequested();
+            var (a,b)=(lines[i].A,lines[i].B);var seen=new HashSet<(int,int)>();int parts=(int)Math.Ceiling(a.Distance(b)/separation)+1;
+            for(int k=0;k<=parts;k++){
+                var (x,y)=Key(a+(b-a)*((double)k/parts));
+                for(int j=x-1;j<=x+1;j++)for(int n=y-1;n<=y+1;n++)if(seen.Add((j,n))){if(!beside.TryGetValue((j,n),out var cell))beside[(j,n)]=cell=new();cell.Add(i);}
+            }
+        }
+        Obstacle[] Beside(Pt p)=>beside.TryGetValue(Key(p),out var cell)?cell.Select(i=>lines[i]).Where(o=>Away(p,o.A,o.B)<separation).ToArray():[];
         // Primeiro as que cobrem muito, depois o ajuste, e por fim os vãos que valem ao menos um quarto de peça.
         Add(.5);
         for(int round=0;round<3;round++){
@@ -1328,7 +1349,7 @@ public static class OutlinePlanner
                 var around=fields.Where(f=>f.Open.Under(from,1)>0||Enumerable.Range(0,8).Any(k=>f.Open.Under(from+new Pt(Math.Cos(k*Math.PI/4),Math.Sin(k*Math.PI/4))*(radius*.8),0)>0)).ToArray();
                 if(around.Length==0)continue;
                 // A miçanga desliza pela linha: o que passar do desvio permitido é trazido de volta.
-                var path=lines.Where(o=>Away(from,o.A,o.B)<separation).ToArray();
+                var path=Beside(from);
                 if(path.Length==0)continue;
                 foreach(var f in around)f.Open.Remove(from);
                 double Gain(Pt p)=>around.Sum(f=>f.Open.Under(p,0)/f.Open.Whole);
@@ -1350,6 +1371,74 @@ public static class OutlinePlanner
             if(!moved)break;
         }
         Add(.25);
+        // Onde falta pouco para caber mais uma, as vizinhas abrem espaço: as do contorno deslizam pela linha, as acrescentadas andam livres.
+        // Todas as distâncias são conferidas no fim; se alguma não fecha, nada muda.
+        bool Squeeze(Pt p,int field){
+            var (open,inside,index)=fields[field];var (x,y)=Key(p);var near=new List<int>();
+            for(int a=x-1;a<=x+1;a++)for(int b=y-1;b<=y+1;b++)if(cells.TryGetValue((a,b),out var cell))near.AddRange(cell);
+            near.Sort();int own=near.Count;
+            // A nova fica por último, também na ordem de fixação.
+            var from=near.Select(i=>centers[i]).Append(p).ToArray();var at=from.ToArray();
+            var free=from.Select(q=>q.Distance(p)<2.5*separation).ToArray();
+            var path=near.Select((i,k)=>free[k]&&i<beads.Centers.Count?Beside(from[k]):[]).Append([]).ToArray();
+            Pt Foot(int k,Pt q)=>path[k].Select(o=>Closest(q,o.A,o.B)).MinBy(z=>z.Distance(q));
+            var side=from.Select((q,k)=>path[k].Length==0?0:Math.Max(beads.Diameter*Aside,Foot(k,q).Distance(q))).ToArray();
+            var fixedAt=new List<Pt>();holes.Around(p,3*separation+clearance,fixedAt);
+            bool calm=false;
+            for(int round=0;round<250&&!calm;round++){
+                calm=true;
+                for(int k=0;k<=own;k++)for(int n=k+1;n<=own;n++){
+                    if(!free[k]&&!free[n])continue;
+                    var v=at[n]-at[k];double far=v.Distance(default);
+                    if(far>=separation-1e-9)continue;
+                    calm=false;v=far<1e-9?new Pt(1,0):v*(1/far);
+                    double push=separation+1e-4-far,share=!free[k]?0:!free[n]?1:.5;
+                    at[k]-=v*(push*share);at[n]+=v*(push*(1-share));
+                }
+                for(int k=0;k<=own;k++){
+                    if(!free[k])continue;
+                    foreach(var q in fixedAt){double far=q.Distance(at[k]);if(far<clearance-1e-9){calm=false;at[k]=far<1e-9?q+new Pt(clearance+1e-4,0):q+(at[k]-q)*((clearance+1e-4)/far);}}
+                    if(path[k].Length==0)continue;
+                    var foot=Foot(k,at[k]);double off=foot.Distance(at[k]);if(off>side[k])at[k]=foot+(at[k]-foot)*(side[k]/off);
+                }
+            }
+            if(!calm||!inside(at[own]))return false;
+            var moved=Enumerable.Range(0,own).Where(k=>at[k]!=from[k]).ToArray();
+            if(moved.Any(k=>at[k].Distance(from[k])>beads.Diameter*Slide||near[k]>=beads.Centers.Count&&!inside(at[k])))return false;
+            void Shift(Pt[] old,Pt[] now){
+                foreach(int k in moved){
+                    cells[Key(centers[near[k]])].Remove(near[k]);centers[near[k]]=now[k];Enter(near[k]);
+                    foreach(var f in fields){f.Open.Remove(old[k]);f.Open.Put(now[k]);}
+                }
+            }
+            // O contorno não pode abrir um vão onde a fileira era contínua.
+            bool Parted(int k){
+                int i=near[k];
+                bool Wide(int a,int b)=>centers[a].Distance(centers[b])>Math.Max(separation*Widest,Old(a).Distance(Old(b))+1e-9);
+                Pt Old(int j){int n=near.BinarySearch(j);return n<0?centers[j]:from[n];}
+                return i<beads.Centers.Count&&(i>First(i)&&Wide(i-1,i)||i+1<End(i)&&Wide(i,i+1));
+            }
+            int before=fields.Sum(f=>f.Open.Open),added=centers.Count;
+            Shift(from,at);
+            starts.Add(added);centers.Add(at[own]);contours.Add(index);Enter(added);foreach(var f in fields)f.Open.Put(at[own]);
+            if(before-fields.Sum(f=>f.Open.Open)>=open.Whole*Least&&Free(added)&&moved.All(k=>Free(near[k])&&!Parted(k)))return true;
+            foreach(var f in fields)f.Open.Remove(at[own]);
+            cells[Key(at[own])].Remove(added);starts.RemoveAt(starts.Count-1);centers.RemoveAt(added);contours.RemoveAt(added);
+            Shift(at,from);
+            return false;
+        }
+        for(int f=0;f<fields.Count;f++){
+            var open=fields[f].Open;
+            for(bool found=true;found;){
+                found=false;var failed=new Pieces(radius/2);
+                foreach(var (p,_) in Enumerable.Range(0,open.Open).Select(open.Uncovered).Select(p=>(p,Gain:open.Under(p,0))).Where(e=>e.Gain>=open.Whole*Least).OrderByDescending(e=>e.Gain).ToArray()){
+                    token.ThrowIfCancellationRequested();
+                    if(failed.Near(p,radius/2)||open.Under(p,0)<open.Whole*Least)continue;
+                    if(centers.Count>=MaxItems)throw new InvalidOperationException("Limite de miçangas excedido; aumente o diâmetro ou a folga.");
+                    if(Squeeze(p,f))found=true;else failed.Put(p);
+                }
+            }
+        }
         return new(beads.Diameter,centers){Starts=starts,Contours=contours};
     }
 

@@ -2,6 +2,15 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.16.0
+
+Partes estreitas sem quebras. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- Em partes estreitas demais para a lantejoula, como uma casca curva ou folhas com a base junta, as miçangas vizinhas deslizam e abrem lugar para mais uma. A faixa deixa de parar no meio.
+- Trechos da linha que ficavam sem miçangas ao lado de outra linha recebem as que couberem.
+- As distâncias da agulha são as mesmas: entre miçangas, entre miçanga e lantejoula e nos pontos de fixação.
+- As posições das lantejoulas podem mudar perto das miçangas novas. Partes largas ficam quase iguais.
+
 ## 0.15.0
 
 Cobertura com a borda incluída. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

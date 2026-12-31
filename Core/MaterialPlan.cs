@@ -64,6 +64,7 @@ public sealed class MaterialPlan
             runs = runs.Where(run => Chosen((run.Points[0] + run.Points[^1]) * .5)).ToArray();
         if (runs is { Count: 0 })
             throw new InvalidOperationException($"Nenhuma linha cabe {place}. Revise o espaçamento.");
+        if (runs != null) runs = FillPlanner.Ordered(runs, options.Spacing, cancellationToken);
         if (!options.Sequins && !options.Beads) return new(runs, null, null) { Contours = chosen };
 
         static double Diameter(bool active, double value)

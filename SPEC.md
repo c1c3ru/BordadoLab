@@ -20,6 +20,10 @@ de terceiros. O núcleo .NET 10 independe da interface WinForms.
 - F1: Tatami: segmentos horizontais em linhas espaçadas, alternância de direção,
   pontos subdivididos por comprimento máximo; trajetos independentes, sem
   ligação através de vazios. Não é um plano industrial otimizado.
+  Ordem (BL-042): fileiras vizinhas que se sobrepõem uma a uma formam uma coluna,
+  terminada de uma vez; cada parte contínua da arte termina antes da seguinte, e a
+  próxima é a mais perto. Os trajetos e o sentido de cada um não mudam.
+  A escolha de contornos é aplicada antes da ordem.
 - F2: lantejoulas: centros em malha hexagonal com distância mínima diâmetro+folga
   e círculo inteiro dentro da região aproximada; folga entre peças, não comando
   de dosador.

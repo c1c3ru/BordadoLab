@@ -520,6 +520,13 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - Depois das lantejoulas, miçangas do contorno perto de um vão podem deslizar pela
   linha, saindo dela no máximo 10% do diâmetro, e miçangas extras entram onde cobrem ao menos um quarto da
   própria área. As extras vêm por último, cada uma presa sozinha.
+- Onde falta pouco para caber mais uma (BL-041), as miçangas próximas abrem espaço: as do
+  contorno deslizam pela linha, até um diâmetro por vez, e as extras andam livres. A mudança só
+  vale se todas as distâncias mínimas forem mantidas, se cobrir ao menos um décimo da área de
+  uma peça e se não abrir no contorno um vão maior que 1,6 vez a distância mínima. Abaixo
+  de cerca de 4,2 mm, com miçanga de 2 mm, cabem só duas fileiras.
+- Em faixa estreita, a miçanga que não cabe aproximada da linha em frente entra mais perto da
+  própria linha.
 - Referência: 95 a 98% do fundo coberto com qualquer lantejoula. O fundo é a área
   escolhida a mais de meia miçanga das linhas, com as partes estreitas incluídas. A
   tela mostra a porcentagem, sem arredondar para cima, e ao lado a cobertura com a

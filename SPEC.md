@@ -522,7 +522,10 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
   própria área. As extras vêm por último, cada uma presa sozinha.
 - Referência: 95 a 98% do fundo coberto com qualquer lantejoula. O fundo é a área
   escolhida a mais de meia miçanga das linhas, com as partes estreitas incluídas. A
-  tela mostra a porcentagem, sem arredondar para cima. Não há aviso pelo tamanho da
+  tela mostra a porcentagem, sem arredondar para cima, e ao lado a cobertura com a
+  borda: a mesma conta em toda a área escolhida, até a linha, com os vãos entre as
+  miçangas (BL-040). Nas duas, cada peça conta como um círculo. A referência e o aviso
+  valem só para o fundo. Não há aviso pelo tamanho da
   lantejoula, e o programa não a troca. Partes mais estreitas que a peça ou que duas
   miçangas podem impedir a referência.
 - O passo informado é o maior desejado. O usado fica entre o mínimo e ele, para a

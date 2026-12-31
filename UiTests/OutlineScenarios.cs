@@ -41,6 +41,8 @@ internal static partial class Program
         step.Value=1.1m;generate.PerformClick();
         await Wait(()=>decorations.Enabled,"simulate the suggested step");
         Check(!Says("deixa vazios")&&Says("Fundo coberto: "),"The suggested step leaves no gaps; coverage stays visible.");
+        string Down(double? value)=>$"{Math.Floor(value!.Value*10)/10:F1}%";
+        Check(Says($"Fundo coberto: {Down(Plan().Coverage)}; com a borda: {Down(Plan().TotalCoverage)}.")&&Plan().TotalCoverage<Plan().Coverage,"Both percentages must be shown, with the edge and without it.");
         diameter.Value=5m;generate.PerformClick();
         await Wait(()=>decorations.Enabled,"simulate a large sequin");
         Check(Says("Fundo coberto: ")&&!Says("(meta: ")&&diameter.Value==5m,"The chosen sequin is kept, without a coverage warning.");

@@ -2,6 +2,15 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.15.0
+
+Cobertura com a borda incluída. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- Com **Lantejoulas** e **Miçangas no contorno**, a tela mostra dois números: **Fundo coberto**, como antes, e **com a borda**, que considera o desenho inteiro até a linha.
+- O número com a borda é menor porque inclui os vãos entre as miçangas do contorno, que o outro não conta.
+- A meta de 98% e o aviso do passo continuam só sobre o fundo.
+- Posições, quantidades, CSV, DST e prévia são os mesmos da 0.14.0.
+
 ## 0.14.0
 
 Lantejoulas mais alinhadas. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

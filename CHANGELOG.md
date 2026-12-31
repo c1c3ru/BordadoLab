@@ -2,6 +2,15 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.17.0
+
+Muito menos linha solta entre as formas. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- A **Linha** termina cada forma antes de passar à próxima. Antes, cada fileira atravessava a arte inteira e deixava centenas de fios entre uma forma e outra.
+- Dentro de uma forma com braços, reentrâncias ou buracos, cada parte também é terminada antes da seguinte.
+- Os trajetos são os mesmos, em outra ordem. Uma forma simples sozinha continua idêntica.
+- O arquivo continua sem comandos de corte: as poucas viagens que sobram ainda precisam ser avaliadas.
+
 ## 0.16.0
 
 Partes estreitas sem quebras. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

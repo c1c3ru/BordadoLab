@@ -84,6 +84,73 @@ public static class FillPlanner
         return runs;
     }
 
+    /// <summary>Trajetos seguidos, um em cima do outro, sem desvio: podem ser costurados de uma vez, de baixo para cima ou de cima para baixo.</summary>
+    private sealed record Column(List<TatamiRun> Runs){public int Part;public bool Done;}
+    // Acima disto, comparar todas as colunas custaria caro: vale a ordem em que aparecem, uma parte de cada vez.
+    private const int MaxColumns=4000;
+
+    /// <summary>Os mesmos trajetos em uma ordem com menos viagens: termina cada coluna antes de passar à próxima, e cada parte
+    /// contínua da arte antes da seguinte.</summary>
+    /// <param name="runs">Trajetos horizontais, na ordem das fileiras.</param>
+    public static IReadOnlyList<TatamiRun> Ordered(IReadOnlyList<TatamiRun> runs,double spacing,CancellationToken token=default)
+    {
+        if(runs.Count<2)return runs;
+        static double Left(TatamiRun r)=>Math.Min(r.Points[0].X,r.Points[^1].X);
+        static double Right(TatamiRun r)=>Math.Max(r.Points[0].X,r.Points[^1].X);
+        var rows=runs.Select((run,i)=>(run,i)).GroupBy(e=>e.run.Points[0].Y).OrderBy(g=>g.Key)
+            .Select(g=>(Y:g.Key,Items:g.Select(e=>e.i).OrderBy(i=>Left(runs[i])).ToArray())).ToArray();
+        // Ligações entre fileiras vizinhas que se sobrepõem na horizontal.
+        var above=new List<int>[runs.Count];var below=new List<int>[runs.Count];
+        for(int i=0;i<runs.Count;i++){above[i]=new();below[i]=new();}
+        for(int r=0;r+1<rows.Length;r++){
+            token.ThrowIfCancellationRequested();
+            if(rows[r+1].Y-rows[r].Y>1.5*spacing)continue;
+            var (one,two)=(rows[r].Items,rows[r+1].Items);
+            for(int a=0,b=0;a<one.Length&&b<two.Length;){
+                var (p,q)=(runs[one[a]],runs[two[b]]);
+                if(Left(p)<Right(q)&&Left(q)<Right(p)){above[one[a]].Add(two[b]);below[two[b]].Add(one[a]);}
+                if(Right(p)<Right(q))a++;else b++;
+            }
+        }
+        var columns=new List<Column>();var column=new int[runs.Count];
+        foreach(var row in rows)foreach(int i in row.Items){
+            if(below[i].Count==1&&above[below[i][0]].Count==1)columns[column[i]=column[below[i][0]]].Runs.Add(runs[i]);
+            else{column[i]=columns.Count;columns.Add(new([runs[i]]));}
+        }
+        // Colunas que se tocam formam uma parte contínua da arte.
+        var root=Enumerable.Range(0,columns.Count).ToArray();
+        int Root(int c){while(root[c]!=c)c=root[c]=root[root[c]];return c;}
+        for(int i=0;i<runs.Count;i++)foreach(int j in above[i])root[Root(column[j])]=Root(column[i]);
+        for(int c=0;c<columns.Count;c++)columns[c].Part=Root(c);
+
+        var result=new List<TatamiRun>(runs.Count);
+        void Take(Column next,bool down){
+            next.Done=true;
+            // De cima para baixo ou de baixo para cima, as fileiras vizinhas já alternam o sentido.
+            result.AddRange(down?next.Runs.AsEnumerable().Reverse():next.Runs);
+        }
+        if(columns.Count>MaxColumns){
+            foreach(var next in columns.OrderBy(c=>c.Part)){token.ThrowIfCancellationRequested();Take(next,false);}
+            return result;
+        }
+        var parts=columns.GroupBy(c=>c.Part).ToDictionary(g=>g.Key,g=>g.ToList());
+        static double Reach(TatamiRun run,Pt from)=>run.Points[0].Distance(from);
+        // Começa na forma mais à esquerda: as outras seguem em volta dela, sem voltar.
+        var current=parts.Values.MinBy(p=>p.Min(c=>c.Runs.Min(Left)))!;
+        Take(current[0],false);
+        for(int left=columns.Count-1;left>0;left--){
+            token.ThrowIfCancellationRequested();
+            var at=result[^1].Points[^1];
+            if(current.All(c=>c.Done)){
+                parts.Remove(current[0].Part);
+                current=parts.Values.MinBy(p=>p.Min(c=>Math.Min(Reach(c.Runs[0],at),Reach(c.Runs[^1],at))))!;
+            }
+            var (next,down)=current.Where(c=>!c.Done).SelectMany(c=>new[]{(c,false),(c,true)}).MinBy(e=>Reach(e.Item2?e.c.Runs[^1]:e.c.Runs[0],at));
+            Take(next,down);
+        }
+        return result;
+    }
+
     public static SequinPlan Sequins(Drawing d,double diameter,double gap,CancellationToken cancellationToken=default){
         var token=cancellationToken;token.ThrowIfCancellationRequested();
         Positive(diameter,nameof(diameter));

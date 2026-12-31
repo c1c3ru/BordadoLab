@@ -9,6 +9,7 @@ internal static class AnySizeTests
         ("Qualquer tamanho: nenhum ponto do DST atinge peça já colocada", Needle),
         ("Qualquer tamanho: miçangas do contorno continuam sobre a linha", Lines),
         ("Qualquer tamanho: distância até a linha só diminui com a miçanga afastada", Moved),
+        ("Qualquer tamanho: distância menor só com a miçanga afastada, nos dois lados da faixa", Both),
         ("Qualquer tamanho: faixa estreita não aproxima a lantejoula da peça vizinha", Neighbor),
         ("Qualquer tamanho: a mesma arte dá o mesmo resultado", Repeatable),
         ("Qualquer direção: fixação inclinada passa na conferência do DST", Slanted)
@@ -145,6 +146,23 @@ internal static class AnySizeTests
                 var near=c.Plan.Beads!.Centers.Where(b=>b.Distance(foot)<=Apart/2+.8).ToArray();
                 Check(near.Length>0&&near.All(b=>(b.X-foot.X)*outward.X+(b.Y-foot.Y)*outward.Y>=-.05),
                     $"{c.Name}: lantejoula em ({s.X:F1}; {s.Y:F1}) perto da linha sem a miçanga afastada");
+            }
+        }
+        Check(closer>0,"nenhum caso com a distância menor");
+    }
+    private static void Both(){
+        // No meio de uma faixa, a peça fica perto de duas linhas. A regra vale para cada uma, não só para a mais próxima.
+        int closer=0;
+        foreach(var c in All.Where(c=>c.Name.StartsWith("cunha",StringComparison.Ordinal))){
+            double full=Clearance(c.Sequin);var line=c.Art.Contours[0].Points;
+            foreach(var s in c.Plan.Sequins!.Centers)for(int i=0;i<line.Count;i++){
+                var a=line[i];var v=line[(i+1)%line.Count]-a;var w=s-a;
+                var foot=a+v*Math.Clamp((v.X*w.X+v.Y*w.Y)/(v.X*v.X+v.Y*v.Y),0,1);
+                if(full-foot.Distance(s)<=1e-3)continue;
+                closer++;
+                var outward=(foot-s)*(1/foot.Distance(s));
+                var inner=c.Plan.Beads!.Centers.Where(b=>b.Distance(foot)<=Apart/2+.8&&(b.X-foot.X)*outward.X+(b.Y-foot.Y)*outward.Y<-.05).ToArray();
+                Check(inner.Length==0,$"{c.Name}: furo a {foot.Distance(s):F2} mm da linha (mínimo {full:F2}), com miçanga não afastada em ({inner.FirstOrDefault().X:F1}; {inner.FirstOrDefault().Y:F1})");
             }
         }
         Check(closer>0,"nenhum caso com a distância menor");

@@ -2,6 +2,17 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.14.0
+
+Lantejoulas mais alinhadas. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- Com **Miçangas no contorno**, as fileiras de lantejoulas ficam mais retas e os anéis mais redondos. Para fechar um vão, a fileira inteira se curva um pouco, em vez de uma peça sair do lugar.
+- Os anéis não copiam mais o tremor de um contorno traçado sobre uma imagem.
+- As peças a mais, que fecham vãos nas pontas, ficam na maioria por baixo das fileiras.
+- Corrigido: na ponta de uma faixa que se estreita, uma lantejoula podia ficar mais perto de uma das linhas do que a distância segura, em um trecho em que a miçanga não tinha se afastado. Agora a regra vale para as duas linhas. Pontas muito finas ficam com um pouco menos de fundo coberto.
+- Em alguns desenhos há mais fileiras separadas e, com isso, mais saltos entre elas.
+- Com **Miçangas no contorno**, a mesma arte gera posições e um DST diferentes dos da 0.13.0. Sem essa opção, os arquivos são os mesmos.
+
 ## 0.13.0
 
 Bordas mais realistas na prévia. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

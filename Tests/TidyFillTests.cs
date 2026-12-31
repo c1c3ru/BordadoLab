@@ -11,6 +11,8 @@ internal static class TidyFillTests
         ("Acabamento: lantejoulas presas em anéis ou fileiras", Flowing),
         ("Acabamento: forma redonda preenchida em anéis", Rings),
         ("Acabamento: ordem não tira cobertura", Covered),
+        ("Acabamento: anéis redondos mesmo com a borda tremida", Shaky),
+        ("Acabamento: pétalas com lantejoulas alinhadas, sem perder cobertura", Petals),
         ("Acabamento: miolo entre pétalas sem vão concentrado", Closed)
     };
     private const double Bead=2;
@@ -113,6 +115,41 @@ internal static class TidyFillTests
             Console.WriteLine($"{c.Name}: {border} de {all} peças de fora no mesmo anel");
             Check(border>=.85*all,$"{c.Name}: {border} de {all} peças de fora no mesmo anel");
         }
+    }
+    private static MaterialPlan Plan(Drawing art,double sequin)=>
+        MaterialPlan.Create(art,new(false,true,true,.4,3,sequin,Bead,.4,true,null,true,OutlinePlanner.SuggestedStep(sequin)));
+    /// <summary>Porcentagem das peças que seguem o passo e a direção, ou a curva, da sequência em que são presas.</summary>
+    private static double Lined(SequinPlan plan){
+        int good=0;
+        foreach(var c in Chains(plan)){
+            var turn=new double[c.Length];
+            for(int i=1;i<c.Length-1;i++){var u=c[i]-c[i-1];var v=c[i+1]-c[i];turn[i]=Math.Atan2(u.X*v.Y-u.Y*v.X,u.X*v.X+u.Y*v.Y)*180/Math.PI;}
+            bool Even(int i)=>i>0&&i<c.Length-1&&Math.Abs(c[i].Distance(c[i-1])-c[i].Distance(c[i+1]))<=.12*plan.Diameter&&(Math.Abs(turn[i])<=8||
+                Math.Abs(turn[i])<50&&(i>1&&Math.Abs(turn[i]-turn[i-1])<=8||i<c.Length-2&&Math.Abs(turn[i]-turn[i+1])<=8));
+            good+=Enumerable.Range(0,c.Length).Count(i=>Even(i-1)||Even(i)||Even(i+1));
+        }
+        return 100d*good/plan.Centers.Count;
+    }
+    private static void Shaky(){
+        // Um contorno traçado sobre uma imagem treme um décimo de milímetro. Os anéis de dentro não podem copiar nem ampliar isso.
+        var art=new Drawing(new[]{Shape(Enumerable.Range(0,280).Select(i=>{
+            double a=i*Math.PI/140,r=15+.09*Math.Sin(i*2.4)+.06*Math.Sin(i*1.1);return new Pt(r*Math.Cos(a),r*Math.Sin(a));
+        }))});
+        foreach(double sequin in new[]{3,3.8}){
+            var plan=Plan(art,sequin);double lined=Lined(plan.Sequins!);
+            Console.WriteLine($"Borda tremida, Ø{sequin}: {lined:F0}% alinhadas, fundo {plan.Coverage:F1}%");
+            Check(lined>=85&&plan.Coverage>=98,$"Ø{sequin}: {lined:F0}% alinhadas (mínimo 85%), fundo {plan.Coverage:F1}%");
+        }
+    }
+    private static void Petals(){
+        var results=(from angle in new[]{0d,25,70} from size in new[]{(24d,16d),(30,19)} from sequin in new[]{3,3.8} select (angle,size,sequin)).AsParallel().AsOrdered().Select(e=>{
+            double c=Math.Cos(e.angle*Math.PI/180),s=Math.Sin(e.angle*Math.PI/180);
+            var plan=Plan(new(new[]{Shape(Leaf(e.size.Item1,e.size.Item2).Points.Select(p=>new Pt(p.X*c-p.Y*s,p.X*s+p.Y*c)))}),e.sequin);
+            return (Name:$"pétala {e.size.Item1} x {e.size.Item2} mm a {e.angle}°, Ø{e.sequin}",Lined:Lined(plan.Sequins!),plan.Coverage);
+        }).ToArray();
+        foreach(var r in results)Console.WriteLine($"{r.Name}: {r.Lined:F0}% alinhadas, fundo {r.Coverage:F1}%");
+        Console.WriteLine($"Pétalas: média {results.Average(r=>r.Lined):F0}% alinhadas, fundo {results.Average(r=>r.Coverage):F1}%");
+        Check(results.Average(r=>r.Lined)>=80&&results.All(r=>r.Coverage>=97),$"média {results.Average(r=>r.Lined):F0}% alinhadas, mínimo 80%; menor fundo {results.Min(r=>r.Coverage):F1}%, mínimo 97%");
     }
     private static void Closed(){
         // O ponto em que cada anel fecha é onde sobrava um vão visível, mesmo com 98% cobertos.

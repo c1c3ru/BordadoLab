@@ -9,7 +9,7 @@ namespace BordadoLab.UiTests;
 /// As teclas são mensagens enviadas ao controle com foco desta janela; nada fora do processo é acionado.</summary>
 internal static partial class Program
 {
-    private const int Tab=0x09,Enter=0x0D,Space=0x20,Home=0x24,Down=0x28,Escape=0x1B;
+    private const int Tab=0x09,Enter=0x0D,Space=0x20,Home=0x24,Right=0x27,Down=0x28,Escape=0x1B;
     [DllImport("user32.dll")] private static extern IntPtr GetFocus();
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window,uint message,IntPtr key,IntPtr data);
 
@@ -122,7 +122,7 @@ internal static partial class Program
         var screen=Screen.FromControl(form).WorkingArea;
         if(!screen.Contains(form.Bounds))
             problems.Add($"{scaleName} · {name}: janela {form.Bounds} fora da área útil {screen}");
-        foreach(var control in Descendants(form).Where(c=>c.Visible&&c.Width>0&&c is ButtonBase or ComboBox or NumericUpDown or TextBox or Label or ListView)){
+        foreach(var control in Descendants(form).Where(c=>c.Visible&&c.Width>0&&c is ButtonBase or ComboBox or NumericUpDown or TrackBar or TextBox or Label or ListView)){
             if(!control.Visible||control.Parent is UpDownBase)continue;
             Hidden(form,control,"layout "+name);
             Usable(form,control,name);
@@ -191,8 +191,8 @@ internal static partial class Program
         await Wait(()=>decorations.Enabled,"simular pelo teclado");
         await Audit(form,"principal-minima");
         var reached=new HashSet<Control>();
-        for(int i=0;i<40;i++){await Key(Tab);var c=Focused();reached.Add(c);if(c.Parent is NumericUpDown n)reached.Add(n);}
-        foreach(var control in Descendants(form).Where(c=>c.Visible&&c.Enabled&&c.TabStop&&c is ButtonBase or NumericUpDown or ComboBox))
+        for(int i=0;i<60;i++){await Key(Tab);var c=Focused();reached.Add(c);if(c.Parent is NumericUpDown n)reached.Add(n);}
+        foreach(var control in Descendants(form).Where(c=>c.Visible&&c.Enabled&&c.TabStop&&c is ButtonBase or NumericUpDown or ComboBox or TrackBar))
             if(control.Visible&&control.Enabled&&!reached.Contains(control))problems.Add($"{scaleName} · principal: Tab não alcança {Describe(control)}");
 
         await ChooseByKeyboard(form,"Mais opções","Salvar DST de adornos (teste)…");
@@ -270,7 +270,7 @@ internal static partial class Program
             chained.Show(form);await Audit(chained,"adornos-contorno");chained.Close();
         }
         {
-            var box=Find<CheckBox>(form,"Miçangas no contorno");form.Activate();box.Checked=true;
+            form.Activate();Outline(form,true);
             await PressByKeyboard(form,generate);
             await Wait(()=>decorations.Enabled,"simular o contorno de miçangas");
             await AuditBoth(form,"principal-contorno");
@@ -279,7 +279,7 @@ internal static partial class Program
             // Uma segunda linha na barra tiraria altura da prévia.
             var outlines=Find<CheckBox>(form,"Contornos");var size=form.Size;form.Size=form.MinimumSize;await Task.Delay(60);
             Check(real.Top==outlines.Top,$"A barra da prévia quebrou em duas linhas na janela mínima: {string.Join(" ",real.Parent!.Controls.Cast<Control>().Select(c=>$"{c.Width}+{c.Margin.Horizontal}"))} em {real.Parent.ClientSize.Width}.");form.Size=size;
-            await AuditBoth(form,"principal-realista");real.Checked=false;box.Checked=false;
+            await AuditBoth(form,"principal-realista");real.Checked=false;Outline(form,false);
         }
         using(var update=Window("UpdateDialog",new UpdateInfo(new(0,10,0),string.Join("\n\n",Enumerable.Repeat("- Uma novidade sintética descrita em uma linha longa o bastante para quebrar.",12)),new("https://exemplo.invalid/"),52_000_000,""),new Version(0,3,0))){
             update.Show(form);await AuditBoth(update,"atualizacao");update.Close();

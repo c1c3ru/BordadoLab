@@ -2,6 +2,9 @@ using System.Runtime.ExceptionServices;
 
 namespace BordadoLab.Core;
 
+/// <summary>Arrumação das lantejoulas dentro do contorno de miçangas. Automático escolhe a que mais cobre.</summary>
+public enum SequinPattern { Automatic, Horizontal, Vertical, Diagonal, Contour }
+
 /// <summary>Miçangas sobre as linhas dos contornos e lantejoulas em fileiras sobrepostas.
 /// Geometria em mm; não emite comandos de máquina.</summary>
 public static class OutlinePlanner
@@ -24,6 +27,9 @@ public static class OutlinePlanner
 
     /// <summary>A agulha entra no centro da peça seguinte: ele precisa ficar fora da peça já colocada.</summary>
     public static double LeastStep(double diameter)=>diameter/2+.4;
+
+    /// <summary>Menor distância do furo da lantejoula até a linha: a borda dela entra um pouco sob a miçanga, e a agulha da miçanga cai fora dela.</summary>
+    public static double LeastEdge(double sequin,double bead)=>sequin/2+Math.Max(.4,bead/4);
 
     /// <param name="chosen">Contornos escolhidos, ou nulo para todos.</param>
     /// <param name="pitch">Passo desejado; o usado entre dois cantos é igual ou um pouco maior.</param>
@@ -177,15 +183,17 @@ public static class OutlinePlanner
 
     /// <summary>Fileiras em vaivém de borda a borda, na direção que mais cobre cada peça do desenho.</summary>
     /// <param name="step">Maior passo desejado; o usado fica entre <see cref="LeastStep"/> e ele, salvo onde nada mais cabe.</param>
-    /// <param name="clearance">Menor distância de um furo às linhas da arte e aos furos das miçangas.</param>
+    /// <param name="clearance">Menor distância de um furo aos furos das miçangas.</param>
     /// <param name="separation">Menor distância aceita entre duas miçangas.</param>
+    /// <param name="edge">Distância de um furo às linhas da arte, igual a <paramref name="clearance"/> ou maior.</param>
+    /// <param name="pattern">Arrumação pedida; fora do automático, nenhuma outra é usada, mesmo que cubra mais.</param>
     public static SequinPlan Rows(Drawing drawing,IReadOnlySet<int>? chosen,SequinPlan beads,double diameter,double step,double clearance,double separation,
-        CancellationToken token=default)
+        double edge,SequinPattern pattern=SequinPattern.Automatic,CancellationToken token=default)
     {
         double least=LeastStep(diameter),point=diameter/2+.25;
         var owners=new ContourOwners(drawing);
         var facing=new Facing(drawing,chosen,Lines(drawing,chosen,token),beads.Diameter,separation,2*clearance,token);
-        var limits=Edges(drawing,facing,beads.Centers,separation/2+beads.Diameter/2,clearance,token).Concat(beads.Centers.Select(p=>new Obstacle(p,p,clearance))).ToArray();
+        var limits=Edges(drawing,facing,beads.Centers,separation/2+beads.Diameter/2,edge,token).Concat(beads.Centers.Select(p=>new Obstacle(p,p,clearance))).ToArray();
         // As miçangas vêm depois: a fixação delas não pode atingir uma lantejoula já colocada.
         var fixing=beads.FixingPoints().Select(p=>new Obstacle(p,p,point)).ToArray();
         var pieces=new List<Func<CancellationToken,List<List<Pt>>>>();long work=0;double searched=0;
@@ -194,10 +202,10 @@ public static class OutlinePlanner
             int index=i;var contour=drawing.Contours[index];
             if(!contour.Closed||contour.Points.Count<3||chosen?.Contains(index)==false)continue;
             double minX=contour.Points.Min(p=>p.X),maxX=contour.Points.Max(p=>p.X),minY=contour.Points.Min(p=>p.Y),maxY=contour.Points.Max(p=>p.Y);
-            Obstacle[] Reach(Obstacle[] all)=>all.Where(o=>Math.Max(o.A.X,o.B.X)>minX-clearance&&Math.Min(o.A.X,o.B.X)<maxX+clearance&&
-                Math.Max(o.A.Y,o.B.Y)>minY-clearance&&Math.Min(o.A.Y,o.B.Y)<maxY+clearance).ToArray();
+            Obstacle[] Reach(Obstacle[] all)=>all.Where(o=>Math.Max(o.A.X,o.B.X)>minX-edge&&Math.Min(o.A.X,o.B.X)<maxX+edge&&
+                Math.Max(o.A.Y,o.B.Y)>minY-edge&&Math.Min(o.A.Y,o.B.Y)<maxY+edge).ToArray();
             // A distância menor vale só para a peça do desenho de que as miçangas se afastaram, não para a vizinha.
-            var around=Reach(limits).Select(o=>o.Opened is { } opened&&opened!=index?o with{Radius=clearance}:o).ToArray();
+            var around=Reach(limits).Select(o=>o.Opened is { } opened&&opened!=index?o with{Radius=edge}:o).ToArray();
             Obstacle[] near=[..around,..Reach(fixing)];
             var middle=new Pt((minX+maxX)/2,(minY+maxY)/2);
             double size=new Pt(minX,minY).Distance(new(maxX,maxY));
@@ -206,7 +214,10 @@ public static class OutlinePlanner
             if(work>MaxWork)throw new InvalidOperationException("Limite de cálculo excedido; aumente o passo entre lantejoulas.");
             bool Inside(Pt p)=>owners.At(p)==index&&owners.Fills(p);
             // Em peças muito detalhadas, só a horizontal: a escolha da direção custaria caro.
-            bool turn=searched+cost*Angles.Length<MaxWork/2;
+            bool turn=searched+cost*Angles.Length<MaxWork/2,free=pattern==SequinPattern.Automatic;
+            double[] Along(IEnumerable<double> all)=>pattern switch{SequinPattern.Automatic=>all.ToArray(),SequinPattern.Horizontal=>[0],
+                SequinPattern.Vertical=>[90],SequinPattern.Diagonal=>[45],_=>[]};
+            bool rings=free||pattern==SequinPattern.Contour;
             if(turn)searched+=cost*Angles.Length;
             pieces.Add(stop=>{
             // Só o fundo entre as miçangas: o que elas já cobrem não precisa de lantejoula.
@@ -238,9 +249,9 @@ public static class OutlinePlanner
                     foreach(double along in new[]{apart,(apart+step)/2,step}.Distinct()){
                         double full=Math.Clamp(Math.Sqrt(diameter*diameter-along*along),apart,step);
                         foreach(double between in new[]{apart,full,step}.Distinct()){
-                            foreach(double angle in Angles.Append(Longest(contour)))
+                            foreach(double angle in Along(Angles.Append(Longest(contour))))
                                 Offer(Fill(near,Turn.By(angle,middle),minX,maxX,minY,maxY,along,between,apart,diameter,Inside,false,MaxItems,stop),false);
-                            Offer(Echo(contour,near,along,between,apart,clearance,diameter*.35,Inside,false,stop),true);
+                            if(rings)Offer(Echo(contour,near,along,between,apart,edge,diameter*.35,Inside,false,stop),true);
                         }
                     }
                     // As duas famílias chegam à escolha: anéis cobrem bem a borda, mas quebram nas pontas de uma pétala.
@@ -250,7 +261,8 @@ public static class OutlinePlanner
                     // Primeiro as fileiras puras; elas só ficam mais flexíveis se ainda sobrar vão.
                     // Um vão concentrado aparece mais que a mesma área espalhada em frestas, por isso pesa na escolha.
                     int score=int.MinValue/2;
-                    foreach(double stiff in new[]{double.PositiveInfinity,16,8,4,2,1,.5}){
+                    // Com o padrão escolhido, as fileiras só cedem o que não o desfaz.
+                    foreach(double stiff in free?new[]{double.PositiveInfinity,16,8,4,2,1,.5}:[double.PositiveInfinity,16,8]){
                         var worths=new List<(int Worth,List<List<Pt>> Rows)>();
                         foreach(var rows in fields){
                             var settled=Settle(rows,fine,barrier,apart,diameter,stiff,stop);
@@ -266,16 +278,18 @@ public static class OutlinePlanner
                         // Só as mais promissoras continuam: ceder custa bem mais tempo que medir.
                         fields=worths.OrderByDescending(e=>e.Worth).Take(3).Select(e=>e.Rows).ToList();
                     }
+                    if(!free)return neat;
                 }
             }
-            double[] angles=turn?[..(step<=diameter?Angles.Take(4):Angles),Longest(contour)]:[0];
+            double[] angles=Along(turn?[..(step<=diameter?Angles.Take(4):Angles),Longest(contour)]:[0]);
             foreach(double angle in angles)Compare(Straight(near,angle,false));
-            if(turn)Compare(Echo(contour,near,step,step,least,clearance,0,Inside,false,stop));
+            if(turn&&rings||pattern==SequinPattern.Contour)Compare(Echo(contour,near,step,step,least,edge,0,Inside,false,stop));
+            if(!free)return best;
             // Com passo maior que a lantejoula, os vãos são escolha do operador e não recebem acabamento.
             if(turn&&step<=diameter){
                 // Uma fileira acompanha a borda e as retas ficam dentro dela: a curva não corta a última fileira.
                 foreach(double along in new[]{step,least}){
-                    var border=Echo(contour,near,along,along,least,clearance,0,Inside,true,stop);
+                    var border=Echo(contour,near,along,along,least,edge,0,Inside,true,stop);
                     if(border.Count==0)break;
                     var filled=near.Concat(border.SelectMany(b=>b).Select(p=>new Obstacle(p,p,least))).ToArray();
                     var within=filled.Select(o=>o.A==o.B?o:o with{Radius=o.Radius+Math.Max(least,step*.87)}).ToArray();
@@ -1391,7 +1405,10 @@ public static class OutlinePlanner
                     centers[i]=to;bool free=Free(i);centers[i]=from;
                     if(free){most=gain;best=to;}
                 }
-                centers[i]=best;moved|=best!=from;
+                if(best!=from){
+                    // A célula acompanha a miçanga: na antiga, o passo seguinte não a encontraria.
+                    cells[Key(from)].Remove(i);centers[i]=best;Enter(i);moved=true;
+                }
                 foreach(var f in around)f.Open.Put(best);
             }
             if(!moved)break;

@@ -1,9 +1,13 @@
 namespace BordadoLab.Core;
 
+/// <summary>Materiais e medidas de uma simulação, em mm.</summary>
+/// <param name="Pattern">Arrumação das lantejoulas; vale com as miçangas no contorno.</param>
+/// <param name="SequinEdge">Distância do furo da lantejoula até a linha, com as miçangas no contorno; zero usa a menor permitida.</param>
 public sealed record MaterialOptions(bool Thread, bool Sequins, bool Beads,
     double Spacing, double MaxLength, double SequinDiameter, double BeadDiameter, double Gap, bool ReserveFixing = false,
     IReadOnlyCollection<int>? Contours = null,
-    bool BeadOutline = false, double SequinStep = 0);
+    bool BeadOutline = false, double SequinStep = 0,
+    SequinPattern Pattern = SequinPattern.Automatic, double SequinEdge = 0);
 
 /// <summary>Simulação geométrica para a arte ou os contornos escolhidos. Não determina acionamentos.</summary>
 public sealed class MaterialPlan
@@ -86,14 +90,18 @@ public sealed class MaterialPlan
             if (options.Sequins && !(double.IsFinite(options.SequinStep) && options.SequinStep >= least - 1e-9))
                 throw new ArgumentException($"O passo entre lantejoulas precisa ser de pelo menos {least:F2} mm; " +
                     "com menos, a agulha atingiria a peça já colocada.");
-            // A borda da lantejoula entra um pouco sob a miçanga; a agulha da miçanga cai fora dela.
-            double clearance = sequin / 2 + Math.Max(0.4, bead / 4), separation = bead + reserve;
+            double clearance = OutlinePlanner.LeastEdge(sequin, bead), edge = options.SequinEdge == 0 ? clearance : options.SequinEdge;
+            if (options.Sequins && !(double.IsFinite(edge) && edge >= clearance - 1e-9))
+                throw new ArgumentException($"A distância da lantejoula até a linha precisa ser de pelo menos {clearance:F2} mm; " +
+                    "com menos, a agulha da miçanga atingiria a lantejoula.");
+            if (!Enum.IsDefined(options.Pattern)) throw new ArgumentOutOfRangeException(nameof(options), "Padrão desconhecido.");
+            double separation = bead + reserve;
             var outline = OutlinePlanner.Beads(drawing, chosen, bead, bead + Math.Max(reserve, options.Gap), separation,
                 options.Sequins ? 2 * clearance : 0, cancellationToken);
             if (outline.Centers.Count == 0)
                 throw new InvalidOperationException($"As miçangas não cabem {place}. Revise diâmetro e folga.");
             var rows = options.Sequins ? OutlinePlanner.Rows(drawing, chosen, outline, sequin, options.SequinStep,
-                clearance, separation, cancellationToken) : null;
+                clearance, separation, Math.Max(edge, clearance), options.Pattern, cancellationToken) : null;
             if (rows is { Centers.Count: 0 })
                 throw new InvalidOperationException($"As lantejoulas não cabem {place} dentro do contorno de miçangas. Revise medidas e folga.");
             // Com passo maior que a lantejoula, os vãos são escolha do operador.

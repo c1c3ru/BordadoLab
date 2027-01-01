@@ -70,6 +70,9 @@ internal static partial class Program
     }
     private static T Find<T>(Control root,string text) where T:Control =>
         Descendants(root).OfType<T>().Single(c=>c.Text==text);
+    /// <summary>Menu de opções da janela principal, pelo nome acessível.</summary>
+    private static ComboBox Menu(Form form,string name)=>Descendants(form).OfType<ComboBox>().Single(c=>c.AccessibleName==name);
+    private static void Outline(Form form,bool value)=>Menu(form,"Posição das miçangas").SelectedItem=value?"No contorno":"Preenchendo o desenho";
     /// <summary>Comando dos menus da janela principal, aberto ou não.</summary>
     private static ToolStripItem Item(Form form,string text)=>Descendants(form).Select(c=>c.ContextMenuStrip).OfType<ContextMenuStrip>()
         .SelectMany(m=>m.Items.Cast<ToolStripItem>()).Single(i=>i.Text==text);

@@ -437,6 +437,25 @@ python tools/verify_dst.py "$qa_dir/bordado-fixture.dst"
 - Os materiais valem para todos os contornos marcados. O contorno importado não é
   alterado. O DST continua experimental.
 
+## BL-044 — padrão e distâncias escolhidos na tela
+
+- **Padrão das lantejoulas**: Automático, Fileiras horizontais, verticais, diagonais (45°) ou
+  Acompanhar o contorno. Vale com lantejoulas e miçangas no contorno; fora disso, não aparece.
+- Fora do automático, só entram fileiras na direção pedida, ou anéis. Elas podem se curvar um
+  pouco e receber peças a mais nos vãos, mas não há troca por outro arranjo nem procura de
+  posições livres, mesmo que cubram mais. O nome do padrão e a cobertura ficam na tela, sem aviso.
+- Distância do furo da lantejoula até a linha: do mínimo da agulha (raio mais 0,4 mm ou um
+  quarto da miçanga) até 2 mm além dele. Abaixo do mínimo, o cálculo é recusado. A posição das
+  miçangas do contorno e a distância entre elas e as lantejoulas não dependem desse valor. Nas
+  partes que ficam sem lantejoulas, entram miçangas extras.
+- Barra e campo mostram o mesmo valor. A barra começa no mínimo da agulha para as peças
+  escolhidas; o passo digitado abaixo dele é recusado com o motivo. No contorno, com a
+  reserva do DST, a distância entre miçangas começa em 0,4 mm.
+- Mudar o diâmetro aplica o passo sugerido e mantém o que foi afastado da linha além do mínimo.
+- Mudar padrão, posição ou distância descarta a simulação. A arte nova volta ao automático e às
+  miçangas preenchendo o desenho.
+- Sem foco, a roda do mouse sobre um menu ou barra rola o painel e não muda o valor.
+
 ## BL-033 — visão realista na prévia
 
 - **Realista** é uma caixa de seleção na barra da prévia da tela principal, que cabe em

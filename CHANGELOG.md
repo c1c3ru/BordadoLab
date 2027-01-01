@@ -2,6 +2,16 @@
 
 As versões seguem o [SemVer](https://semver.org/lang/pt-BR/): correção aumenta o PATCH, recurso novo aumenta o MINOR e quebra de compatibilidade aumenta o MAJOR. A seção da versão atual vira o texto da release.
 
+## 0.19.0
+
+Padrão e distâncias das peças à sua escolha. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**
+
+- **Padrão das lantejoulas** em um menu: Automático, Fileiras horizontais, Fileiras verticais, Fileiras diagonais ou Acompanhar o contorno. O padrão escolhido é respeitado, mesmo que cubra menos que o automático. A porcentagem continua na tela.
+- **Barras em mm** para a distância entre lantejoulas, a distância da lantejoula até a linha e a distância entre miçangas. Dá para arrastar ou digitar. A barra para no mínimo da agulha: afasta as peças, mas não as aproxima além disso.
+- **Posição das miçangas** em um menu, no lugar da chave **Miçangas no contorno**: Preenchendo o desenho ou No contorno.
+- O padrão e a distância até a linha aparecem com lantejoulas e miçangas no contorno. Partes que ficam sem lantejoulas ao afastá-las da linha recebem miçangas.
+- Corrigido um erro que interrompia a simulação de alguns desenhos com miçangas no contorno. Por causa da correção, uma ou outra miçanga pode mudar de lugar no automático; fora isso, o resultado é o da 0.18.0.
+
 ## 0.18.0
 
 Lantejoulas em cascas e faixas estreitas. **Continua experimental: não carregue os arquivos DST gerados na máquina de bordar.**

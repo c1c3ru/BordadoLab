@@ -177,3 +177,46 @@ internal sealed class MarkLabel : Label
         TextRenderer.DrawText(e.Graphics,Text,Font,new Rectangle(Space,0,Width-Space,Height),Theme.Muted,TextFormatFlags.VerticalCenter);
     }
 }
+
+/// <summary>Barra em centésimos de mm ligada a um campo de número. A barra alcança só a faixa de uso; o campo aceita o resto.</summary>
+internal sealed class Slider : TrackBar
+{
+    private readonly NumericUpDown input;
+    internal Slider(NumericUpDown input,decimal least,decimal most)
+    {
+        this.input=input;AutoSize=false;TickStyle=TickStyle.None;Anchor=AnchorStyles.Left|AnchorStyles.Right;
+        Height=28;Margin=new Padding(0);BackColor=Theme.Surface;SmallChange=5;LargeChange=25;
+        Reach(least,most);
+        input.ValueChanged+=(_,_)=>Follow();
+        // Só o operador dispara este evento: acompanhar o campo não o altera de volta.
+        Scroll+=(_,_)=>input.Value=Math.Clamp(Value/100m,input.Minimum,input.Maximum);
+    }
+    /// <summary>Muda a faixa da barra. O começo é arredondado para cima: ela nunca oferece menos que o mínimo.</summary>
+    internal void Reach(decimal least,decimal most){SetRange((int)Math.Ceiling(least*100),(int)Math.Floor(most*100));Follow();}
+    private void Follow()=>Value=Math.Clamp((int)Math.Round(input.Value*100),Minimum,Maximum);
+    protected override void WndProc(ref Message m){if(!Wheel.Passed(this,ref m))base.WndProc(ref m);}
+}
+
+/// <summary>Menu de uma escolha entre as opções dadas, na ordem da enumeração ou da lista.</summary>
+internal sealed class Choice : ComboBox
+{
+    internal Choice(string name,params string[] options)
+    {
+        AccessibleName=name;DropDownStyle=ComboBoxStyle.DropDownList;Anchor=AnchorStyles.Left|AnchorStyles.Right;Margin=new Padding(3);
+        Items.AddRange(options);SelectedIndex=0;
+    }
+    protected override void WndProc(ref Message m){if(!Wheel.Passed(this,ref m))base.WndProc(ref m);}
+}
+
+/// <summary>Rolar o painel com o ponteiro sobre um campo não pode mudar uma medida: sem foco, a roda vai para o painel.</summary>
+internal static class Wheel
+{
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr window,int message,IntPtr key,IntPtr data);
+    internal static bool Passed(Control control,ref Message m)
+    {
+        const int MouseWheel=0x20A;
+        if(m.Msg!=MouseWheel||control.Focused||control.Parent is not { } parent)return false;
+        m.Result=SendMessage(parent.Handle,m.Msg,m.WParam,m.LParam);return true;
+    }
+}

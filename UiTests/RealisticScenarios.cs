@@ -21,7 +21,8 @@ internal static partial class Program
 
         await LoadSelectedFile(form,art);
         Check(!real.Checked&&!real.Enabled,"The realistic view starts off and needs a result.");
-        foreach(var name in new[]{"Linha (Tatami)","Lantejoulas","Miçangas","Miçangas no contorno"})Find<CheckBox>(form,name).Checked=true;
+        foreach(var name in new[]{"Linha (Tatami)","Lantejoulas","Miçangas"})Find<CheckBox>(form,name).Checked=true;
+        Outline(form,true);
         generate.PerformClick();await Wait(()=>csv.Enabled,"simulation for the realistic view");
         Check(real.Enabled,"The realistic view must be available with a result.");NamedAndTabbable(real);
 
@@ -66,7 +67,7 @@ internal static partial class Program
 
         // Mudar uma medida descarta o resultado; a escolha volta com a nova simulação.
         real.Checked=true;
-        var gap=Descendants(form).OfType<NumericUpDown>().Single(n=>n.AccessibleName=="Folga entre peças (mm)");
+        var gap=Descendants(form).OfType<NumericUpDown>().Single(n=>n.AccessibleName=="Distância entre miçangas (mm)");
         gap.Value+=.1m;
         Check(!real.Enabled&&real.Checked&&Count(await Pixels(preview),Dark)<samples/50,"Without a result, only the technical view applies.");
         generate.PerformClick();await Wait(()=>csv.Enabled,"second realistic simulation");

@@ -45,13 +45,18 @@ internal sealed partial class MainForm : AppWindow
     private readonly Switch thread=new(Mark.Line){Text="Linha (Tatami)"};
     private readonly Switch sequin=new(Mark.Sequin){Text="Lantejoulas"};
     private readonly Switch bead=new(Mark.Bead){Text="Miçangas"};
-    private readonly Switch beadOutline=new(){Text="Miçangas no contorno"};
+    private readonly Choice beadPlace=new("Posição das miçangas","Preenchendo o desenho","No contorno");
+    // Na ordem de SequinPattern.
+    private readonly Choice pattern=new("Padrão das lantejoulas","Automático (recomendado)","Fileiras horizontais","Fileiras verticais","Fileiras diagonais","Acompanhar o contorno");
     private readonly NumericUpDown sequinStep=Numeric(2.25m,0.10m,30m);
     private readonly NumericUpDown beadDiameter=Numeric(2m,0.10m,30m);
     private readonly NumericUpDown spacing=Numeric(0.40m,0.05m,20m);
     private readonly NumericUpDown stitch=Numeric(3m,0.10m,20m);
     private readonly NumericUpDown diameter=Numeric(3m,0.10m,30m);
     private readonly NumericUpDown gap=Numeric(0.40m,0m,20m);
+    private readonly NumericUpDown sequinEdge=Numeric(2m,2m,4m);
+    private readonly Slider stepSlider,edgeSlider,gapSlider;
+    private readonly Label gapLabel;
     private readonly CheckBox outlines=new(){Text="Contornos",AccessibleName="Mostrar contornos",Checked=true,AutoSize=true,Margin=new Padding(6,7,3,0)};
     private readonly CheckBox realistic=new(){Text="Realista",AccessibleName="Visão realista",Enabled=false,AutoSize=true,Margin=new Padding(6,7,3,0)};
     // Altura fixa: um nome longo termina em reticências, com o texto inteiro ao passar o mouse.
@@ -59,7 +64,7 @@ internal sealed partial class MainForm : AppWindow
     private readonly Label metrics=new(){Text=NoArt,AutoSize=true,ForeColor=Theme.Muted};
     private readonly TableLayoutPanel threadFields=Measures(),sequinFields=Measures(),beadFields=Measures();
     private readonly Card decorationFields=new(),feedback=new(){MinimumSize=new Size(0,66)};
-    private readonly Control stepField;
+    private readonly Control stepField,edgeField,patternField;
     private readonly (Card Card,Label Count,Label Text) threadTile=Tile(),sequinTile=Tile(),beadTile=Tile();
     private readonly FlowLayoutPanel tiles=new(){AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Margin=new Padding(0)};
     private readonly TableLayoutPanel results=new(){Dock=DockStyle.Fill,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=2,RowCount=2,Margin=new Padding(0,8,0,0)};
@@ -88,6 +93,11 @@ internal sealed partial class MainForm : AppWindow
         MinimumSize=new Size(850,660);Size=new Size(1200,800);
         StartPosition=FormStartPosition.CenterScreen;
         BackColor=Theme.Back;ForeColor=Theme.Text;
+        stepSlider=new(sequinStep,LeastStep,WidestStep);edgeSlider=new(sequinEdge,sequinEdge.Minimum,sequinEdge.Maximum);gapSlider=new(gap,0,MostGap);
+        (patternField,_)=Titled("Padrão",pattern);
+        (stepField,_)=Slide("Distância entre lantejoulas",stepSlider,sequinStep,"Passo entre lantejoulas (mm)");
+        (edgeField,_)=Slide("Distância do furo até a linha",edgeSlider,sequinEdge,"Distância da lantejoula até a linha (mm)");
+        (var gapField,gapLabel)=Slide(Gaps,gapSlider,gap,Gaps+" (mm)");
         zoom=new ZoomBar(preview){Dock=DockStyle.Fill};
         foreach(var option in new[]{outlines,realistic}){zoom.Controls.Add(option);zoom.Controls.SetChildIndex(option,zoom.Controls.Count-2);}
         zoom.SizeChanged+=(_,_)=>zoom.FitHint();
@@ -99,7 +109,7 @@ internal sealed partial class MainForm : AppWindow
         body.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,352));
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        body.Controls.Add(Sidebar(out stepField,out var materials),0,0);body.Controls.Add(Workspace(),1,0);
+        body.Controls.Add(Sidebar(gapField,out var materials),0,0);body.Controls.Add(Workspace(),1,0);
         root.Controls.Add(body,0,2);Controls.Add(root);
         AllowDrop=true;
         DragEnter+=(_,e)=>e.Effect=!busy&&DroppedFile(e)!=null?DragDropEffects.Copy:DragDropEffects.None;
@@ -107,11 +117,13 @@ internal sealed partial class MainForm : AppWindow
         DragDrop+=(_,e)=>{if(DroppedFile(e) is { } path)BeginInvoke(async ()=>await OpenFile(path));};
         foreach(var material in new[]{thread,sequin,bead})
             material.CheckedChanged+=(_,_)=>{RefreshFields();ClearPlan();};
-        foreach(var input in new[]{spacing,stitch,diameter,sequinStep,beadDiameter,gap})input.ValueChanged+=(_,_)=>ClearPlan();
+        foreach(var input in new[]{spacing,stitch,diameter,sequinStep,sequinEdge,beadDiameter,gap})input.ValueChanged+=(_,_)=>ClearPlan();
         // Um passo escolhido para outra lantejoula deixaria vazios ou seria recusado.
-        diameter.ValueChanged+=(_,_)=>sequinStep.Value=SuggestedStep;
-        reserve.CheckedChanged+=(_,_)=>ClearPlan();
-        beadOutline.CheckedChanged+=(_,_)=>{RefreshFields();ClearPlan();};
+        diameter.ValueChanged+=(_,_)=>{stepSlider.Reach(LeastStep,WidestStep);sequinStep.Value=SuggestedStep;LimitEdge();};
+        beadDiameter.ValueChanged+=(_,_)=>LimitEdge();
+        reserve.CheckedChanged+=(_,_)=>{LimitGap();ClearPlan();};
+        beadPlace.SelectedIndexChanged+=(_,_)=>{LimitGap();RefreshFields();ClearPlan();};
+        pattern.SelectedIndexChanged+=(_,_)=>ClearPlan();
         outlines.CheckedChanged+=(_,_)=>{preview.ShowContours=outlines.Checked;preview.Invalidate();};
         realistic.CheckedChanged+=(_,_)=>{preview.Realistic=realistic.Checked;preview.Invalidate();RefreshLook();};
         status.TextChanged+=(_,_)=>SetTone(Tone.None);
@@ -148,7 +160,7 @@ internal sealed partial class MainForm : AppWindow
         WrapText(materials,materials);WrapText(feedback,feedback);WrapText(welcome,welcome);WrapText(legend,legend);
         // Fora do cálculo de layout em curso, que ignoraria a mudança de lugar.
         results.SizeChanged+=(_,_)=>{if(IsHandleCreated)BeginInvoke(ArrangeResults);};
-        RefreshFields();RefreshSaveHint();
+        LimitEdge();RefreshFields();RefreshSaveHint();
         ActiveControl=welcome.OpenArt;
     }
 
@@ -185,6 +197,18 @@ internal sealed partial class MainForm : AppWindow
         field.Controls.Add(new Label{Text="mm",AutoSize=true,ForeColor=Theme.Muted,Anchor=AnchorStyles.Left,Margin=new Padding(0,0,8,0)},1,1);
         return field;
     }
+    /// <summary>Título em cima e, embaixo, o campo na largura do cartão.</summary>
+    private static (TableLayoutPanel Field,Label Title) Titled(string text,params Control[] inputs){
+        var field=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=inputs.Length,Margin=new Padding(0,4,0,0)};
+        var label=new Label{Text=text,AutoSize=true,ForeColor=Theme.Muted,Margin=new Padding(0,0,0,2)};
+        for(int i=0;i<inputs.Length;i++){field.ColumnStyles.Add(i==0?new ColumnStyle(SizeType.Percent,100):new ColumnStyle(SizeType.AutoSize));field.Controls.Add(inputs[i],i,1);}
+        field.Controls.Add(label,0,0);field.SetColumnSpan(label,inputs.Length);
+        return (field,label);
+    }
+    private static (TableLayoutPanel Field,Label Title) Slide(string text,Slider slider,NumericUpDown input,string accessibleName){
+        input.AccessibleName=accessibleName;input.Width=72;input.Anchor=AnchorStyles.Left;slider.AccessibleName=accessibleName+", barra";
+        return Titled(text,slider,input,new Label{Text="mm",AutoSize=true,ForeColor=Theme.Muted,Anchor=AnchorStyles.Left,Margin=new Padding(0)});
+    }
     private static Card MaterialCard(params Control[] rows){
         var card=new Card();card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         for(int i=0;i<rows.Length;i++){card.RowStyles.Add(new RowStyle(SizeType.AutoSize));card.Controls.Add(rows[i],0,i);}
@@ -210,17 +234,16 @@ internal sealed partial class MainForm : AppWindow
         bar.Controls.Add(path,1,0);bar.Controls.Add(tools,2,0);
         return bar;
     }
-    private Control Sidebar(out Control step,out Panel scroller){
+    private Control Sidebar(Control gaps,out Panel scroller){
         var art=new Card{ColumnCount=2};
         art.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));art.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         art.Controls.Add(fileName,0,0);art.Controls.Add(open,1,0);art.Controls.Add(metrics,0,1);art.SetColumnSpan(metrics,2);
         threadFields.Controls.Add(Measure("Distância entre linhas",spacing,"Distância entre linhas (mm)"),0,0);
         threadFields.Controls.Add(Measure("Ponto máximo",stitch,"Comprimento máx. do ponto (mm)"),1,0);
         sequinFields.Controls.Add(Measure("Diâmetro",diameter,"Diâmetro da lantejoula (mm)"),0,0);
-        step=Measure("Passo (sobrepostas)",sequinStep,"Passo entre lantejoulas (mm)");sequinFields.Controls.Add(step,1,0);
+        foreach(var (field,row) in new[]{(patternField,1),(stepField,2),(edgeField,3)}){sequinFields.Controls.Add(field,0,row);sequinFields.SetColumnSpan(field,2);}
         beadFields.Controls.Add(Measure("Diâmetro",beadDiameter,"Diâmetro da miçanga (mm)"),0,0);
-        beadFields.Controls.Add(beadOutline,0,1);beadFields.SetColumnSpan(beadOutline,2);
-        var gaps=Measures();gaps.Margin=new Padding(0);gaps.Controls.Add(Measure("Folga entre peças",gap,"Folga entre peças (mm)"),0,0);
+        var place=Titled("Posição",beadPlace).Field;beadFields.Controls.Add(place,0,1);beadFields.SetColumnSpan(place,2);
         decorationFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         decorationFields.Controls.Add(gaps,0,0);decorationFields.Controls.Add(reserve,0,1);
         // Linhas fixas: em um painel de fluxo, mostrar um campo oculto pode mudar a ordem.
@@ -342,21 +365,38 @@ internal sealed partial class MainForm : AppWindow
         plan.CanExportDecorations?"Disponíveis: CSV e DST de adornos.":
         "Disponível: CSV. Para o DST de adornos, marque a reserva de 0,2 mm e simule de novo.";
     private decimal SuggestedStep=>Math.Clamp((decimal)OutlinePlanner.SuggestedStep((double)diameter.Value),sequinStep.Minimum,sequinStep.Maximum);
+    private decimal LeastStep=>(decimal)OutlinePlanner.LeastStep((double)diameter.Value);
+    // Acima do diâmetro, as peças ficam separadas: um pouco além dele basta para a barra.
+    private decimal WidestStep=>Math.Max(LeastStep,diameter.Value)+1;
+    private const decimal MostGap=3;
+    private const string Gaps="Folga entre peças",BeadGaps="Distância entre miçangas";
+    private bool Outlined=>beadPlace.SelectedIndex==1;
+    /// <summary>A menor distância até a linha depende das duas peças. O que o operador afastou além dela é mantido.</summary>
+    private void LimitEdge(){
+        decimal least=Math.Ceiling((decimal)OutlinePlanner.LeastEdge((double)diameter.Value,(double)beadDiameter.Value)*100)/100,extra=sequinEdge.Value-sequinEdge.Minimum;
+        sequinEdge.Maximum=Math.Max(sequinEdge.Maximum,least+2);sequinEdge.Minimum=least;sequinEdge.Maximum=least+2;
+        sequinEdge.Value=least+extra;edgeSlider.Reach(least,least+2);
+    }
+    /// <summary>No contorno, a reserva do DST já afasta as miçangas em 0,4 mm: um valor menor não teria efeito.</summary>
+    private void LimitGap(){
+        gap.Minimum=Outlined&&reserve.Checked?.4m:0;gapSlider.Reach(gap.Minimum,MostGap);
+        gapLabel.Text=Outlined?BeadGaps:Gaps;gap.AccessibleName=gapLabel.Text+" (mm)";gapSlider.AccessibleName=gap.AccessibleName+", barra";
+    }
     private void RefreshFields(){
         threadFields.Visible=thread.Checked;
         sequinFields.Visible=sequin.Checked;
         beadFields.Visible=bead.Checked;
         decorationFields.Visible=sequin.Checked||bead.Checked;
-        // O passo só vale com as miçangas no contorno; na malha comum, a folga define a distância.
-        bool overlapped=sequin.Checked&&bead.Checked&&beadOutline.Checked;
-        stepField.Visible=overlapped;
+        // Padrão, passo e distância até a linha só valem com as miçangas no contorno; na malha comum, a folga define a distância.
+        bool overlapped=sequin.Checked&&bead.Checked&&Outlined;
+        patternField.Visible=stepField.Visible=edgeField.Visible=overlapped;
         bool ready=!busy&&drawing is {ClosedCount:>0};
         thread.Enabled=sequin.Enabled=bead.Enabled=ready;
         spacing.Enabled=stitch.Enabled=ready&&thread.Checked;
         diameter.Enabled=ready&&sequin.Checked;
-        beadDiameter.Enabled=beadOutline.Enabled=ready&&bead.Checked;
-        sequinStep.Enabled=ready&&overlapped;
-        reserve.Enabled=gap.Enabled=ready&&(sequin.Checked||bead.Checked);
+        beadDiameter.Enabled=beadPlace.Enabled=ready&&bead.Checked;
+        pattern.Enabled=sequinStep.Enabled=stepSlider.Enabled=sequinEdge.Enabled=edgeSlider.Enabled=ready&&overlapped;
+        reserve.Enabled=gap.Enabled=gapSlider.Enabled=ready&&(sequin.Checked||bead.Checked);
         zoom.Enabled=drawing!=null;
         convert.Enabled=generate.Enabled=ready&&(thread.Checked||sequin.Checked||bead.Checked);
         RefreshGuide();
@@ -471,7 +511,7 @@ internal sealed partial class MainForm : AppWindow
     private async Task LoadDrawing(string path){
         if(busy)return;
         showHelp=false;
-        thread.Checked=sequin.Checked=bead.Checked=beadOutline.Checked=reserve.Checked=false;
+        thread.Checked=sequin.Checked=bead.Checked=reserve.Checked=false;beadPlace.SelectedIndex=pattern.SelectedIndex=0;
         ClearPlan();drawing=null;chosen=preview.Chosen=null;preview.Drawing=null;preview.ResetView();fileName.Text="Carregando…";metrics.Text="—";preview.Invalidate();
         CancellationToken token=BeginWork();status.Text="Importando desenho…";
         try{
@@ -493,7 +533,9 @@ internal sealed partial class MainForm : AppWindow
         try{
             var options=new MaterialOptions(thread.Checked,sequin.Checked,bead.Checked,
                 (double)spacing.Value,(double)stitch.Value,(double)diameter.Value,(double)beadDiameter.Value,(double)gap.Value,reserve.Checked,chosen,
-                bead.Checked&&beadOutline.Checked,(double)sequinStep.Value);
+                bead.Checked&&Outlined,(double)sequinStep.Value,(SequinPattern)pattern.SelectedIndex,
+                // O mínimo da tela é arredondado; zero pede a menor distância exata.
+                sequinEdge.Value==sequinEdge.Minimum?0:(double)sequinEdge.Value);
             var (result,diagnostic)=await Task.Run(()=>{
                 var generated=MaterialPlan.Create(d,options,token);
                 return (generated,CoverageAnalyzer.Analyze(d,generated,cancellationToken:token));
@@ -507,8 +549,8 @@ internal sealed partial class MainForm : AppWindow
             bool loose=result.Coverage<OutlinePlanner.CoverageGoal&&(decimal)options.SequinStep>SuggestedStep;
             static string Percent(double value)=>$"{Math.Floor(value*10)/10:F1}%";
             string covered=result is not {Coverage: { } ground,TotalCoverage: { } total}?"":$" Fundo coberto: {Percent(ground)}"+
-                (loose?$" (meta: {OutlinePlanner.CoverageGoal:F0}%)":"")+$"; com a borda: {Percent(total)}."+(loose?$" O passo deixa vazios; use {SuggestedStep:F2} mm.":"");
-            if(options.BeadOutline)items.Add("Miçangas no contorno."+covered);
+                (loose?$" (meta: {OutlinePlanner.CoverageGoal:F0}%)":"")+$"; com a borda: {Percent(total)}."+(loose?$" A distância entre lantejoulas deixa vazios; use {SuggestedStep:F2} mm.":"");
+            if(options.BeadOutline)items.Add("Miçangas no contorno."+(options.Sequins&&options.Pattern!=SequinPattern.Automatic?$" Padrão: {pattern.Text.ToLower()}.":"")+covered);
             else if(options.Sequins&&options.Beads)items.Add("Adornos alternados na malha do maior diâmetro.");
             if(d.OpenCount>0)items.Add(d.OpenCount+" contornos abertos excluídos.");
             items.Add(diagnostic.HasWarnings?"Atenção: revise a cobertura por região.":"Revise a cobertura antes de salvar.");
